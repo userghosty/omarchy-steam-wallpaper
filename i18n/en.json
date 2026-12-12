@@ -20,7 +20,7 @@
   "previous": "Previous",
   "next": "Next",
   "catalogLoading": "Loading the Steam catalog…",
-  "catalogError": "Could not load the Steam catalog",
+  "catalogError": "Steam catalog is unavailable or its format has changed. Try refreshing later.",
   "noResults": "No wallpapers found",
   "downloading": "Downloading…",
   "downloadedOk": "Wallpaper downloaded and ready to apply.",

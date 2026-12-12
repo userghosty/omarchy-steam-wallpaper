@@ -18,15 +18,23 @@ class WorkshopPage(HTMLParser):
         self.items = {}
         self.item_id = None
         self.title = []
+        self.has_search = False
+        self.item_links = 0
 
     def handle_starttag(self, tag, attrs):
-        if tag not in {"a", "img"}:
+        if tag not in {"a", "img", "input"}:
             return
         attrs = dict(attrs)
+        if tag == "input":
+            if attrs.get("name") == "SearchInput":
+                self.has_search = True
+            return
         if tag == "a":
             self.item_id = None
             self.title = []
             href = urlsplit(attrs.get("href") or "")
+            if href.path.rstrip("/") in {"/sharedfiles/filedetails", "/workshop/filedetails"}:
+                self.item_links += 1
             ids = parse_qs(href.query).get("id", [])
             if (
                 href.scheme == "https"
@@ -55,7 +63,10 @@ class WorkshopPage(HTMLParser):
             self.item_id = None
 
     def wallpapers(self):
-        return [item for item in self.items.values() if item.get("title") and item.get("thumb")][:40]
+        rows = [item for item in self.items.values() if item.get("title") and item.get("thumb")][:40]
+        if not self.has_search or (self.item_links and not rows):
+            raise ValueError("Unexpected Steam Workshop page layout")
+        return rows
 
 
 def main():
