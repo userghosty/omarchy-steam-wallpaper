@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import steam_signin
+from core.steam import auth as steam_signin
 
 
 class SteamSigninTests(unittest.TestCase):
@@ -23,8 +23,8 @@ class SteamSigninTests(unittest.TestCase):
 
     def test_success_inherits_terminal_and_saves_name(self):
         with patch("builtins.input", side_effect=["testuser", ""]), \
-             patch("steam_signin.subprocess.run", return_value=SimpleNamespace(returncode=0)) as run, \
-             patch("steam_signin.verify_license", return_value=0):
+             patch("core.steam.auth.subprocess.run", return_value=SimpleNamespace(returncode=0)) as run, \
+             patch("core.steam.auth.verify_license", return_value=0):
             self.assertEqual(steam_signin.signin(str(self.config)), 0)
         self.assertNotIn("stdin", run.call_args_list[0].kwargs)
         self.assertEqual((self.state / "steam-user").read_text(), "testuser\n")
@@ -35,14 +35,14 @@ class SteamSigninTests(unittest.TestCase):
         userfile = self.state / "steam-user"
         userfile.write_text("previoususer\n")
         with patch("builtins.input", side_effect=["newuser", ""]), \
-             patch("steam_signin.subprocess.run", return_value=SimpleNamespace(returncode=0)), \
-             patch("steam_signin.verify_license", return_value=4):
+             patch("core.steam.auth.subprocess.run", return_value=SimpleNamespace(returncode=0)), \
+             patch("core.steam.auth.verify_license", return_value=4):
             self.assertEqual(steam_signin.signin(str(self.config)), 4)
         self.assertEqual(userfile.read_text(), "previoususer\n")
 
     def test_invalid_user_does_not_start_steamcmd(self):
         with patch("builtins.input", return_value="anonymous"), \
-             patch("steam_signin.subprocess.run") as run:
+             patch("core.steam.auth.subprocess.run") as run:
             self.assertEqual(steam_signin.signin(str(self.config)), 1)
         run.assert_not_called()
 

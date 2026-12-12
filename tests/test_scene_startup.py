@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import backend
+from core.wallpaper import playback as backend
 
 
 class FakeCommands:
@@ -68,8 +68,8 @@ class SceneStartupTests(unittest.TestCase):
         self.addCleanup(environment.stop)
 
     def start(self, fake):
-        with patch("backend.subprocess.run", side_effect=fake.run), \
-             patch("backend.subprocess.check_output", side_effect=fake.check_output):
+        with patch("core.wallpaper.playback.subprocess.run", side_effect=fake.run), \
+             patch("core.wallpaper.playback.subprocess.check_output", side_effect=fake.check_output):
             return self.wallpaper.start_scene("/scene", "renderer", "/assets")
 
     def test_start_succeeds_when_renderer_stays_active(self):

@@ -9,8 +9,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-import backend
-import library
+from core.wallpaper import playback as backend
+from core.steam import library
 
 
 def run_steamcmd(command, state, env, log, timeout):

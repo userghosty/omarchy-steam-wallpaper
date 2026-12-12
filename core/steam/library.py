@@ -5,7 +5,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from settings import ConfigError, load_settings
+from core.config import ConfigError, load_settings
 
 APP_ID = "431960"
 ITEM_ID = re.compile(r"[0-9]{1,20}")

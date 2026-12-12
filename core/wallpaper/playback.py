@@ -10,8 +10,8 @@ import tempfile
 import time
 from pathlib import Path
 
-import library
-from settings import load_settings
+from core.steam import library
+from core.config import load_settings
 
 
 def find_tool(settings, key, executable):

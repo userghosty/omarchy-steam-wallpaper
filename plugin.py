@@ -6,11 +6,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-import backend
-import library
-import steam_download
-import steam_signin
-from settings import ConfigError
+from core.wallpaper import playback as backend
+from core.steam import library
+from core.steam import downloads as steam_download
+from core.steam import auth as steam_signin
+from core.config import ConfigError
 
 
 def main():

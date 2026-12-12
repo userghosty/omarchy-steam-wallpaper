@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import backend
+from core.wallpaper import playback as backend
 
 
 class PlaybackTests(unittest.TestCase):
@@ -35,7 +35,7 @@ class PlaybackTests(unittest.TestCase):
         self.wallpaper.state.mkdir()
         previous = {"id": "1", "kind": "video", "target": "unrelated", "restore": "old"}
         self.wallpaper.playback.write_text(json.dumps(previous))
-        with patch("backend.os.replace", side_effect=OSError("disk error")):
+        with patch("core.wallpaper.playback.os.replace", side_effect=OSError("disk error")):
             with self.assertRaises(OSError):
                 self.wallpaper.run("apply", "123")
         self.assertEqual(self.current, str(self.original))

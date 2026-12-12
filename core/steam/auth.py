@@ -7,8 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import backend
-from steam_download import verify_license
+from core.wallpaper import playback as backend
+from core.steam.downloads import verify_license
 
 
 def signin(config_path):

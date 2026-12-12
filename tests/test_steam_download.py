@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import steam_download
+from core.steam import downloads as steam_download
 
 
 class SteamDownloadTests(unittest.TestCase):
@@ -70,8 +70,8 @@ esac
         self.assertEqual(self.run_download("success"), 2)
 
     def test_timeout_stops_the_process_group(self):
-        with patch("steam_download.subprocess.Popen") as popen, \
-             patch("steam_download.os.killpg") as killpg:
+        with patch("core.steam.downloads.subprocess.Popen") as popen, \
+             patch("core.steam.downloads.os.killpg") as killpg:
             process = popen.return_value
             process.pid = 123456
             process.wait.side_effect = [subprocess.TimeoutExpired("fake", 1), -9]

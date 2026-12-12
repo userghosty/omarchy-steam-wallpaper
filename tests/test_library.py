@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import library
+from core.steam import library
 
 
 class LibraryTests(unittest.TestCase):
@@ -199,7 +199,7 @@ class LibraryTests(unittest.TestCase):
                 raise PermissionError("simulated unreadable library")
             return original_glob(path, pattern)
 
-        with patch("library.Path.glob", new=failing_glob):
+        with patch("core.steam.library.Path.glob", new=failing_glob):
             found = self.found([bad, self.app("good")])
 
         self.assertEqual(set(found), {"400", "401"})
@@ -214,7 +214,7 @@ class LibraryTests(unittest.TestCase):
                 raise OSError("simulated I/O error")
             return original_resolve(path, *args, **kwargs)
 
-        with patch("library.Path.resolve", new=failing_resolve):
+        with patch("core.steam.library.Path.resolve", new=failing_resolve):
             found = self.found()
 
         self.assertEqual(set(found), {"501"})
@@ -222,7 +222,7 @@ class LibraryTests(unittest.TestCase):
     def test_invalid_configuration_still_exits_with_code_9(self):
         config = self.root / "settings.json"
         config.write_text("{broken")
-        with patch("library.sys.argv", ["library.py", str(config), "list"]), \
+        with patch("core.steam.library.sys.argv", ["core.steam.library.py", str(config), "list"]), \
              patch("sys.stderr"):
             with self.assertRaises(SystemExit) as error:
                 library.main()
