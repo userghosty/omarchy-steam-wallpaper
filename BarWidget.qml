@@ -504,7 +504,7 @@ BarWidget {
       }
     }
     onExited: function(code) {
-      const messages = ["downloadedOk", "downloadError", "unsupported", "signinNeeded", "noLicense", "steamcmdMissing", "downloadError", "downloadError", "steamcmdBusy"]
+      const messages = ["downloadedOk", "downloadError", "unsupported", "signinNeeded", "noLicense", "steamcmdMissing", "downloadError", "downloadError", "steamcmdBusy", "configError"]
       root.downloadFailed = code !== 0
       root.downloadNeedsSignin = code === 3 || code === 4
       root.downloadMessage = messages[code] || "downloadError"
@@ -527,7 +527,7 @@ BarWidget {
     id: applyProc
     onExited: function(code) {
       root.applyMessage = code === 0 ? "" : code === 2 ? "unsupported"
-        : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : "error"
+        : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError" : "error"
       statusProc.running = true
       if (root.applyMessage && !root.popupOpen)
         Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", strings.t(root.applyMessage)])

@@ -11,7 +11,7 @@
   "empty": "Скачанных обоев Steam пока нет",
   "error": "Не удалось запустить обои",
   "libraryError": "Не удалось прочитать библиотеку Steam",
-  "configError": "Проверь файл настроек omarchy/steam-wallpaper.json: нужен корректный объект JSON.",
+  "configError": "Проверь omarchy/steam-wallpaper.json: файл или типы настроек некорректны.",
   "missingDependencies": "Не найдены программы (установка описана в README):",
   "catalog": "Каталог",
   "query": "Название обоев",

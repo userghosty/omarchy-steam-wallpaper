@@ -49,6 +49,21 @@ esac
         self.config.write_text("{broken")
         self.assertEqual(self.run_plugin("list").returncode, 9)
 
+    def test_invalid_configuration_reported_consistently(self):
+        invalid = ["{broken", "[]", '{"renderer":42}', '{"steam_roots":"/tmp"}',
+                   '{"steam_roots":[42]}', '{"steamcmd":false}']
+        for value in invalid:
+            self.config.write_text(value)
+            for args in (("list",), ("status",), ("apply", "123"), ("toggle",), ("download", "123"), ("steam-signin",)):
+                with self.subTest(value=value, action=args[0]):
+                    result = self.run_plugin(*args, input_text="")
+                    self.assertEqual(result.returncode, 9, result.stderr)
+
+    def test_missing_configuration_is_allowed(self):
+        self.config.unlink()
+        self.assertEqual(self.run_plugin("list").returncode, 0)
+        self.assertEqual(self.run_plugin("toggle").returncode, 7)
+
     def test_login_session_and_download(self):
         self.assertEqual(self.run_plugin("steam-session").stdout, "")
         result = self.run_plugin("steam-signin", input_text="testuser\n\n")

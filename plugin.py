@@ -10,6 +10,7 @@ import backend
 import library
 import steam_download
 import steam_signin
+from settings import ConfigError
 
 
 def main():
@@ -47,6 +48,9 @@ if __name__ == "__main__":
         sys.exit(main())
     except backend.MissingRenderer:
         sys.exit(6)
+    except ConfigError as error:
+        print(f"Configuration error: {error}", file=sys.stderr)
+        sys.exit(9)
     except (OSError, UnicodeError, ValueError, RuntimeError, KeyError, EOFError, subprocess.SubprocessError) as error:
         print(f"Plugin error: {error}", file=sys.stderr)
         sys.exit(1)

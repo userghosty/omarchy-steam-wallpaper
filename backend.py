@@ -11,17 +11,7 @@ import time
 from pathlib import Path
 
 import library
-
-
-def load_settings(path):
-    try:
-        with Path(path).open(encoding="utf-8") as file:
-            settings = json.loads(file.read(64_000))
-    except FileNotFoundError:
-        return {}
-    if not isinstance(settings, dict):
-        raise ValueError("Configuration must be a JSON object")
-    return settings
+from settings import load_settings
 
 
 def find_tool(settings, key, executable):

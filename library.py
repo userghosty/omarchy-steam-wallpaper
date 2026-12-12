@@ -5,6 +5,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from settings import ConfigError, load_settings
 
 APP_ID = "431960"
 ITEM_ID = re.compile(r"[0-9]{1,20}")
@@ -107,15 +108,9 @@ def items(apps, item_id=None):
 
 def main():
     try:
-        with Path(sys.argv[1]).open(encoding="utf-8") as file:
-            settings = json.loads(file.read(64_000))
-    except FileNotFoundError:
-        settings = {}
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        print(f"Cannot read configuration: {error}", file=sys.stderr)
-        sys.exit(9)
-    if not isinstance(settings, dict):
-        print("Configuration must be a JSON object", file=sys.stderr)
+        settings = load_settings(sys.argv[1])
+    except ConfigError as error:
+        print(str(error), file=sys.stderr)
         sys.exit(9)
     apps = steam_apps(settings)
     action = sys.argv[2]
