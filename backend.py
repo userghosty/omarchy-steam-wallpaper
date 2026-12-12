@@ -166,11 +166,21 @@ class Wallpaper:
             target = self.static_background(current)
         else:
             target = item["file"]
+        self.state.mkdir(parents=True, exist_ok=True)
         self.stop_scene()
         try:
             if kind == "scene":
                 self.start_scene(item["dir"], renderer, assets)
             self.set_background(target)
+            state = {"id": item_id, "kind": kind, "target": self.current(), "restore": restore}
+            fd, pending = tempfile.mkstemp(prefix="playback.", dir=self.state)
+            try:
+                with os.fdopen(fd, "w") as file:
+                    json.dump(state, file)
+                os.replace(pending, self.playback)
+            finally:
+                if os.path.exists(pending):
+                    os.unlink(pending)
         except Exception:
             self.stop_scene()
             try:
@@ -178,16 +188,6 @@ class Wallpaper:
             except Exception as error:
                 print(f"Could not restore previous wallpaper: {error}", file=sys.stderr)
             raise
-        state = {"id": item_id, "kind": kind, "target": self.current(), "restore": restore}
-        self.state.mkdir(parents=True, exist_ok=True)
-        fd, pending = tempfile.mkstemp(prefix="playback.", dir=self.state)
-        try:
-            with os.fdopen(fd, "w") as file:
-                json.dump(state, file)
-            os.replace(pending, self.playback)
-        finally:
-            if os.path.exists(pending):
-                os.unlink(pending)
         return 0
 
     def toggle(self):
