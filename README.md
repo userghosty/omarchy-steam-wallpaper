@@ -22,6 +22,10 @@ The catalog and local Steam library use Python 3, Bash, curl, jq, and inotifywai
 
 The widget lists missing core programs when opened. On Omarchy, install them with `sudo pacman -S python curl jq inotify-tools` (Bash is also required). Python is needed for the local library and catalog, curl for the catalog, jq for wallpaper playback and downloads, and inotifywait for detecting background changes. SteamCMD and the scene renderer are optional and are only needed for their respective features, as described below.
 
+### Upgrading from an older custom installation
+
+This version uses its own playback and SteamCMD account state; it does not automatically import settings or the last selection from older custom versions. After upgrading, choose a wallpaper from **Downloaded** before using the left-click toggle, and sign in to SteamCMD again if prompted. Downloaded Workshop files remain in their Steam library. Hard-coded renderer paths may need to be configured again. Custom mappings from a Workshop item to a separate local video are not supported by this version.
+
 ## Use
 
 1. **Right-click** the picture icon in the top bar to open Steam Workshop.
