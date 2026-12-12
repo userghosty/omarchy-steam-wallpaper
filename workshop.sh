@@ -15,18 +15,7 @@ setting() {
 }
 
 find_tool() {
-  local configured
-  configured=$(setting "$1") || return 1
-  if [[ -n $configured ]]; then
-    [[ $configured == /* && -x $configured && ! -d $configured ]] || return 1
-    printf '%s\n' "$configured"
-  elif [[ $1 == renderer ]] && command -v "$2" >/dev/null 2>&1; then
-    command -v "$2"
-  elif [[ $1 == renderer && -x $HOME/.local/opt/steam-workshop-renderer/linux-wallpaperengine && ! -d $HOME/.local/opt/steam-workshop-renderer/linux-wallpaperengine ]]; then
-    printf '%s\n' "$HOME/.local/opt/steam-workshop-renderer/linux-wallpaperengine"
-  else
-    command -v "$2"
-  fi
+  python "$plugin_dir/backend.py" find-tool "$config_file" "$1" "$2"
 }
 
 library() { python "$plugin_dir/library.py" "$config_file" "$@"; }
@@ -264,9 +253,13 @@ download_item() (
 
 case "${1:-}" in
   dependencies)
-    for tool in python jq curl inotifywait; do
-      if ! command -v "$tool" >/dev/null 2>&1; then printf '%s\n' "$tool"; fi
-    done
+    if command -v python >/dev/null 2>&1; then
+      python "$plugin_dir/backend.py" dependencies
+    else
+      for tool in python jq curl inotifywait; do
+        if ! command -v "$tool" >/dev/null 2>&1; then printf '%s\n' "$tool"; fi
+      done
+    fi
     ;;
   list) library list ;;
   download) download_item "${2:-}" ;;
