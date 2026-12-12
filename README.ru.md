@@ -2,6 +2,8 @@
 
 [English](README.md) | Русский
 
+Разработка: [архитектура](docs/ARCHITECTURE.md) · [проверки](docs/TESTING.md) · [план](docs/ROADMAP.md)
+
 Виджет для панели Omarchy позволяет просматривать мастерскую Wallpaper Engine в Steam, скачивать обои и применять их из локальной библиотеки Steam. Интерфейс написан на QML для Quickshell. Плагин работает в Omarchy с Hyprland и проверялся на Omarchy 4.6.1, x86_64.
 
 ## Установка
@@ -14,7 +16,7 @@ omarchy plugin add https://github.com/userghosty/omarchy-steam-wallpaper.git --e
 
 Omarchy попросит подтвердить установку и в интерактивном режиме предложит выбрать положение виджета на панели. Если плагин с таким ID уже установлен, команда откажется устанавливать его повторно. Для обновления установленного через Git плагина используйте `omarchy plugin update kaba4ok.live-wallpaper`. Если плагин установлен вручную, перед заменой сохраните резервную копию его файлов и настроек; подробнее — ниже.
 
-Для локальной копии скопируйте файлы плагина в `~/.config/omarchy/plugins/kaba4ok.live-wallpaper/` и выполните:
+Для локальной копии скопируйте файлы плагина, включая папки `core/`, `ui/` и `i18n/`, в `~/.config/omarchy/plugins/kaba4ok.live-wallpaper/` и выполните:
 
 ```bash
 omarchy plugin validate ~/.config/omarchy/plugins/kaba4ok.live-wallpaper

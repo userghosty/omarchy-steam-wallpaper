@@ -2,6 +2,8 @@
 
 English | [Русский](README.ru.md)
 
+Development: [architecture](docs/ARCHITECTURE.md) · [testing](docs/TESTING.md) · [roadmap](docs/ROADMAP.md)
+
 Browse the Wallpaper Engine Steam Workshop from the Omarchy bar, download wallpapers, and apply your local Steam items. The widget is written in QML for Quickshell. It runs on Omarchy with Hyprland and has been tested on Omarchy 4.6.1 on x86_64 Linux.
 
 ## Install
@@ -14,7 +16,7 @@ omarchy plugin add https://github.com/userghosty/omarchy-steam-wallpaper.git --e
 
 Omarchy asks for confirmation and, when run interactively, offers a position on the bar. The command refuses to install if a plugin with the same ID already exists. For an existing git-managed installation, use `omarchy plugin update kaba4ok.live-wallpaper`. If the existing plugin was installed manually, back up its files and settings before replacing it; see the upgrade notes below.
 
-For a local checkout, copy the plugin files to `~/.config/omarchy/plugins/kaba4ok.live-wallpaper/` and run
+For a local checkout, copy the plugin files, including the `core/`, `ui/` and `i18n/` directories, to `~/.config/omarchy/plugins/kaba4ok.live-wallpaper/` and run
 
 ```bash
 omarchy plugin validate ~/.config/omarchy/plugins/kaba4ok.live-wallpaper

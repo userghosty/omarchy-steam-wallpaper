@@ -1,0 +1,11 @@
+# Architecture
+
+Omarchy loads `BarWidget.qml` through `manifest.json`. The widget invokes `plugin.py`, a thin entry point for `core.cli`. Commands retain their existing exit codes and output formats; catalog and library commands return JSON, and downloads emit `license-verified` after the license check.
+
+- `core/config.py`, `core/paths.py`, `core/constants.py` and `core/errors.py` hold shared configuration, paths, identifiers and exit codes.
+- `core/steam/` reads the catalog and local libraries and manages SteamCMD authentication and downloads.
+- `core/wallpaper/` controls playback, the scene renderer and persistent state. Playback coordinates rollback when an operation fails.
+- `ui/components/` holds reusable QML components. `BarWidget.qml` remains the Omarchy entry point.
+- `tests/` contains isolated Python tests. External systems are simulated where possible.
+
+The interface to Omarchy and the paths under the user state directory remain unchanged. The renderer, SteamCMD and Omarchy are separate programs; this repository does not bundle them.
