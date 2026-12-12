@@ -1,0 +1,67 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+PLUGIN = Path(__file__).resolve().parents[1] / "plugin.py"
+
+
+class PluginCommandTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.config = self.root / "config/omarchy/steam-wallpaper.json"
+        self.config.parent.mkdir(parents=True)
+        self.library = self.root / "library"
+        self.item = self.library / "steamapps/workshop/content/431960/123"
+        self.item.mkdir(parents=True)
+        (self.item / "project.json").write_text('{"type":"scene","title":"Example"}')
+        (self.item / "scene.pkg").write_bytes(b"data")
+        self.steamcmd = self.root / "steamcmd"
+        self.steamcmd.write_text('''#!/bin/sh
+case "$*" in
+  *licenses_for_app*) echo 'License packageID 123:' ;;
+  *workshop_download_item*) echo 'Success. Downloaded item 123 to example' ;;
+esac
+''')
+        self.steamcmd.chmod(0o755)
+        self.config.write_text(json.dumps({"steamcmd": str(self.steamcmd), "steam_roots": [str(self.library)]}))
+        notifier = self.root / "omarchy-notification-send"
+        notifier.write_text("#!/bin/sh\nexit 0\n")
+        notifier.chmod(0o755)
+        self.env = {**os.environ, "HOME": str(self.root), "XDG_CONFIG_HOME": str(self.root / "config"),
+                    "XDG_STATE_HOME": str(self.root / "state"), "XDG_DATA_HOME": str(self.root / "data"),
+                    "PATH": str(self.root) + os.pathsep + os.environ.get("PATH", "")}
+
+    def run_plugin(self, *args, input_text=None):
+        return subprocess.run([sys.executable, str(PLUGIN), *args], env=self.env,
+                              input=input_text, capture_output=True, text=True, timeout=10)
+
+    def test_library_and_invalid_configuration(self):
+        result = self.run_plugin("list")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)[0]["workshopId"], "123")
+        self.config.write_text("{broken")
+        self.assertEqual(self.run_plugin("list").returncode, 9)
+
+    def test_login_session_and_download(self):
+        self.assertEqual(self.run_plugin("steam-session").stdout, "")
+        result = self.run_plugin("steam-signin", input_text="testuser\n\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(self.run_plugin("steam-session").stdout.strip().isdigit())
+        result = self.run_plugin("download", "123")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("license-verified", result.stdout)
+
+    def test_no_selection_and_unknown_command(self):
+        self.assertEqual(self.run_plugin("toggle").returncode, 7)
+        self.assertEqual(self.run_plugin("unknown").returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
