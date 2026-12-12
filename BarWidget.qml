@@ -15,6 +15,7 @@ BarWidget {
   readonly property string backgroundDir: Quickshell.env("HOME") + "/.local/state/omarchy/current"
   readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("workshop.sh")).replace(/^file:\/\//, ""))
   property bool popupOpen: false
+  property string missingDependencies: ""
   property string activeId: ""
   property string applyMessage: ""
   property bool listFailed: false
@@ -129,6 +130,7 @@ BarWidget {
       if (button === Qt.RightButton) {
         root.popupOpen = !root.popupOpen
         if (root.popupOpen) {
+          dependenciesProc.running = true
           listProc.running = true
           steamSessionProc.running = true
           statusProc.running = true
@@ -411,6 +413,17 @@ BarWidget {
       }
 
       Text {
+        Layout.fillWidth: true
+        visible: root.missingDependencies !== ""
+        text: strings.t("missingDependencies") + " " + root.missingDependencies
+        textFormat: Text.PlainText
+        color: Commons.Color.warning
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.Wrap
+      }
+
+      Text {
         readonly property string message: root.applyMessage || (applyProc.running ? "switching"
           : root.openedStore ? "subscribe" : root.online
           ? (catalogProc.running ? "catalogLoading" : root.catalogFailed ? "catalogError" : !root.results.length ? "noResults" : "")
@@ -424,6 +437,14 @@ BarWidget {
         font.pixelSize: Style.font.body
         wrapMode: Text.Wrap
       }
+    }
+  }
+
+  Process {
+    id: dependenciesProc
+    command: ["bash", root.script, "dependencies"]
+    stdout: StdioCollector {
+      onStreamFinished: root.missingDependencies = text.trim().split(/\s+/).filter(Boolean).join(", ")
     }
   }
 

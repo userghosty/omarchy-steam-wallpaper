@@ -11,6 +11,7 @@
   "empty": "No Steam wallpapers downloaded yet",
   "error": "Could not start wallpaper",
   "libraryError": "Could not read the Steam library",
+  "missingDependencies": "Missing programs (see README for installation):",
   "catalog": "Catalog",
   "query": "Wallpaper name",
   "find": "Search",

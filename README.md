@@ -20,6 +20,8 @@ omarchy plugin enable kaba4ok.live-wallpaper --section right
 
 The catalog and local Steam library use Python 3, Bash, curl, jq, and inotifywait. Steam is needed for opening a Workshop page from the widget.
 
+The widget lists missing core programs when opened. On Omarchy, install them with `sudo pacman -S python curl jq inotify-tools` (Bash is also required). Python is needed for the local library and catalog, curl for the catalog, jq for wallpaper playback and downloads, and inotifywait for detecting background changes. SteamCMD and the scene renderer are optional and are only needed for their respective features, as described below.
+
 ## Use
 
 1. **Right-click** the picture icon in the top bar to open Steam Workshop.

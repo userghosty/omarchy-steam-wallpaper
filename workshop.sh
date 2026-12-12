@@ -259,6 +259,11 @@ download_item() (
 )
 
 case "${1:-}" in
+  dependencies)
+    for tool in python jq curl inotifywait; do
+      if ! command -v "$tool" >/dev/null 2>&1; then printf '%s\n' "$tool"; fi
+    done
+    ;;
   list) library list ;;
   download) download_item "${2:-}" ;;
   steam-signin) steam_signin ;;
