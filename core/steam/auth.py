@@ -1,5 +1,7 @@
 """Interactive SteamCMD login, using the terminal for credentials."""
 
+from core.errors import ExitCode
+
 import fcntl
 import os
 import re
@@ -22,23 +24,23 @@ def signin(config_path):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             print("SteamCMD is unavailable or already in use.")
-            return 1
+            return ExitCode.FAILURE
         steamcmd = find_tool(settings, "steamcmd", "steamcmd")
         if not steamcmd:
             print("SteamCMD is unavailable or already in use.")
-            return 1
+            return ExitCode.FAILURE
         user = input("Steam account login (the account that owns Wallpaper Engine): ")
         if not re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", user) or user.lower() == "anonymous":
             print("Enter your Steam account login name.")
-            return 1
+            return ExitCode.FAILURE
         print("\nSteamCMD will ask for your password and Steam Guard if needed.\n", flush=True)
         env = {**os.environ, "LC_ALL": "C"}
         try:
             result = subprocess.run([steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user, "+quit"],
                                     cwd=state, env=env, timeout=300)
-            code = verify_license(steamcmd, user, state, env) if result.returncode == 0 else 3
+            code = verify_license(steamcmd, user, state, env) if result.returncode == 0 else ExitCode.SIGN_IN_REQUIRED
         except subprocess.TimeoutExpired:
-            code = 3
+            code = ExitCode.SIGN_IN_REQUIRED
         if code == 0:
             (state / "steam-user").write_text(user + "\n")
             print("\nWallpaper Engine license verified. Return to the catalog and press Download.")
@@ -60,4 +62,4 @@ if __name__ == "__main__":
         sys.exit(signin(sys.argv[1]))
     except (OSError, UnicodeError, ValueError, EOFError, subprocess.SubprocessError) as error:
         print(f"Sign-in error: {error}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(ExitCode.FAILURE)

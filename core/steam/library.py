@@ -1,5 +1,7 @@
 """Find installed Wallpaper Engine projects in local Steam libraries."""
 
+from core.errors import ExitCode
+
 import json
 import os
 import re
@@ -120,7 +122,7 @@ def main(argv=None):
         settings = load_settings(args[0])
     except ConfigError as error:
         print(str(error), file=sys.stderr)
-        sys.exit(9)
+        sys.exit(ExitCode.INVALID_CONFIG)
     apps = steam_apps(settings)
     action = args[1]
     if action == "assets":
@@ -129,14 +131,14 @@ def main(argv=None):
             if candidate.is_dir():
                 print(candidate)
                 return
-        sys.exit(1)
+        sys.exit(ExitCode.FAILURE)
     if action == "find":
         item_id = args[2]
         if not ITEM_ID.fullmatch(item_id):
-            sys.exit(1)
+            sys.exit(ExitCode.FAILURE)
         result = items(apps, item_id)
         if not result:
-            sys.exit(1)
+            sys.exit(ExitCode.FAILURE)
         print(json.dumps(result[0], ensure_ascii=False))
         return
     print(json.dumps(items(apps), ensure_ascii=False))

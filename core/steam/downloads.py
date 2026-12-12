@@ -1,5 +1,7 @@
 """Download one Workshop item using an existing SteamCMD session."""
 
+from core.errors import ExitCode
+
 import fcntl
 import os
 import re
@@ -33,17 +35,17 @@ def verify_license(steamcmd, user, state, env):
         result = run_steamcmd([steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user,
                                "+licenses_for_app", "431960", "+quit"], state, env, log, 35)
         if result != 0:
-            return 3
+            return ExitCode.SIGN_IN_REQUIRED
         log.seek(0)
         output = log.read()
         if b"No active license found for appID 431960." in output:
-            return 4
-        return 0 if re.search(rb"License packageID [0-9]+:", output) else 3
+            return ExitCode.NO_LICENSE
+        return ExitCode.SUCCESS if re.search(rb"License packageID [0-9]+:", output) else ExitCode.SIGN_IN_REQUIRED
 
 
 def download(config_path, item_id):
     if not library.ITEM_ID.fullmatch(item_id):
-        return 1
+        return ExitCode.FAILURE
     settings = load_settings(config_path)
     state = state_dir()
     os.umask(0o077)
@@ -52,16 +54,16 @@ def download(config_path, item_id):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return 8
+            return ExitCode.BUSY
         steamcmd = find_tool(settings, "steamcmd", "steamcmd")
         if not steamcmd:
-            return 5
+            return ExitCode.STEAMCMD_MISSING
         try:
             user = (state / "steam-user").read_text().strip()
         except FileNotFoundError:
-            return 3
+            return ExitCode.SIGN_IN_REQUIRED
         if not re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", user) or user.lower() == "anonymous":
-            return 3
+            return ExitCode.SIGN_IN_REQUIRED
         env = {**os.environ, "LC_ALL": "C"}
         result = verify_license(steamcmd, user, state, env)
         if result:
@@ -72,18 +74,18 @@ def download(config_path, item_id):
             result = run_steamcmd(base + ["+workshop_download_item", "431960", item_id, "+quit"],
                                   state, env, log, 600)
             if result != 0:
-                return 1
+                return ExitCode.FAILURE
             log.seek(0)
             if f"Success. Downloaded item {item_id} to".encode() not in log.read():
-                return 1
+                return ExitCode.FAILURE
         found = library.items(library.steam_apps(settings), item_id)
         if not found:
-            return 1
+            return ExitCode.FAILURE
         item = found[0]
         if item["kind"] not in {"scene", "video"}:
-            return 2
+            return ExitCode.UNSUPPORTED
         path = Path(item["dir"]) / "scene.pkg" if item["kind"] == "scene" else Path(item["file"])
-        return 0 if path.is_file() and path.stat().st_size else 1
+        return ExitCode.SUCCESS if path.is_file() and path.stat().st_size else ExitCode.FAILURE
 
 
 if __name__ == "__main__":
@@ -91,4 +93,4 @@ if __name__ == "__main__":
         sys.exit(download(sys.argv[1], sys.argv[2]))
     except (OSError, UnicodeError, ValueError, subprocess.SubprocessError) as error:
         print(f"Download error: {error}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(ExitCode.FAILURE)

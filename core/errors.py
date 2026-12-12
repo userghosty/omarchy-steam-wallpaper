@@ -1,0 +1,16 @@
+"""Exit codes shared by the command interface and the QML widget."""
+
+from enum import IntEnum
+
+
+class ExitCode(IntEnum):
+    SUCCESS = 0
+    FAILURE = 1
+    UNSUPPORTED = 2
+    SIGN_IN_REQUIRED = 3
+    NO_LICENSE = 4
+    STEAMCMD_MISSING = 5
+    RENDERER_MISSING = 6
+    NO_SELECTION = 7
+    BUSY = 8
+    INVALID_CONFIG = 9

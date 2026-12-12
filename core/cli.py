@@ -1,5 +1,7 @@
 """Command interface used by the Omarchy widget."""
 
+from core.errors import ExitCode
+
 import os
 import shutil
 import subprocess
@@ -23,13 +25,13 @@ def main():
         for program in ("python", "curl", "inotifywait"):
             if not shutil.which(program):
                 print(program)
-        return 0
+        return ExitCode.SUCCESS
     if action == "list":
         library.main([str(config), "list"])
-        return 0
+        return ExitCode.SUCCESS
     if action == "catalog":
         catalog.main(sys.argv[2:4])
-        return 0
+        return ExitCode.SUCCESS
     if action == "steam-session":
         userfile = state / "steam-user"
         try:
@@ -37,24 +39,24 @@ def main():
                 print(userfile.stat().st_mtime_ns)
         except FileNotFoundError:
             pass
-        return 0
+        return ExitCode.SUCCESS
     if action == "download":
         return steam_download.download(str(config), sys.argv[2] if len(sys.argv) > 2 else "")
     if action == "steam-signin":
         return steam_signin.signin(str(config))
     if action in {"status", "apply", "toggle"}:
         return backend.Wallpaper(load_settings(config)).run(action, sys.argv[2] if len(sys.argv) > 2 else "")
-    return 2
+    return ExitCode.UNSUPPORTED
 
 
 def run():
     try:
         sys.exit(main())
     except backend.MissingRenderer:
-        sys.exit(6)
+        sys.exit(ExitCode.RENDERER_MISSING)
     except ConfigError as error:
         print(f"Configuration error: {error}", file=sys.stderr)
-        sys.exit(9)
+        sys.exit(ExitCode.INVALID_CONFIG)
     except (OSError, UnicodeError, ValueError, RuntimeError, KeyError, EOFError, subprocess.SubprocessError) as error:
         print(f"Plugin error: {error}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(ExitCode.FAILURE)

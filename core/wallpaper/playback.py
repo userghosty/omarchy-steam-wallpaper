@@ -1,5 +1,7 @@
 """Python helpers for the wallpaper widget's gradual migration."""
 
+from core.errors import ExitCode
+
 import fcntl
 import os
 import subprocess
@@ -75,11 +77,11 @@ class Wallpaper(SceneRenderer):
 
     def apply(self, item_id):
         if not library.ITEM_ID.fullmatch(item_id):
-            return 1
+            return ExitCode.FAILURE
         item = self.item(item_id)
         kind = item["kind"]
         if kind not in {"scene", "video"}:
-            return 2
+            return ExitCode.UNSUPPORTED
         current = self.current()
         previous_id = self.active()
         old = self.read_playback() if previous_id else {}
@@ -106,13 +108,13 @@ class Wallpaper(SceneRenderer):
             except Exception as error:
                 print(f"Could not restore previous wallpaper: {error}", file=sys.stderr)
             raise
-        return 0
+        return ExitCode.SUCCESS
 
     def toggle(self):
         item_id = self.active()
         state = self.read_playback()
         if not item_id:
-            return self.apply(state["id"]) if state.get("id") else 7
+            return self.apply(state["id"]) if state.get("id") else ExitCode.NO_SELECTION
         current = self.current()
         restore = state.get("restore", "")
         if not Path(restore).is_file():
@@ -126,7 +128,7 @@ class Wallpaper(SceneRenderer):
             except Exception as error:
                 print(f"Could not restore previous wallpaper: {error}", file=sys.stderr)
             raise
-        return 0
+        return ExitCode.SUCCESS
 
     def run(self, action, item_id=""):
         if action == "status":
@@ -140,11 +142,11 @@ class Wallpaper(SceneRenderer):
                     except BlockingIOError:
                         pass
             print(self.active(), end="")
-            return 0
+            return ExitCode.SUCCESS
         self.state.mkdir(parents=True, exist_ok=True)
         with (self.state / "lock").open("w") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                return 1
+                return ExitCode.FAILURE
             return self.apply(item_id) if action == "apply" else self.toggle()
