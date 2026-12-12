@@ -1,5 +1,7 @@
 # Steam Workshop Wallpaper for Omarchy
 
+English | [Русский](README.ru.md)
+
 Browse the Wallpaper Engine Steam Workshop from the Omarchy bar, download wallpapers, and apply your local Steam items. The widget is written in QML for Quickshell. It runs on Omarchy with Hyprland and has been tested on Omarchy 4.6.1 on x86_64 Linux.
 
 ## Install
