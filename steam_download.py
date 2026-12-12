@@ -3,6 +3,7 @@
 import fcntl
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -12,16 +13,25 @@ import backend
 import library
 
 
+def run_steamcmd(command, state, env, log, timeout):
+    process = subprocess.Popen(command, cwd=state, env=env, stdin=subprocess.DEVNULL,
+                               stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        return process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+        return None
+
+
 def verify_license(steamcmd, user, state, env):
     with tempfile.TemporaryFile() as log:
-        try:
-            result = subprocess.run([steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user,
-                                     "+licenses_for_app", "431960", "+quit"],
-                                    cwd=state, env=env, stdin=subprocess.DEVNULL,
-                                    stdout=log, stderr=subprocess.STDOUT, timeout=35)
-        except subprocess.TimeoutExpired:
-            return 3
-        if result.returncode:
+        result = run_steamcmd([steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user,
+                               "+licenses_for_app", "431960", "+quit"], state, env, log, 35)
+        if result != 0:
             return 3
         log.seek(0)
         output = log.read()
@@ -58,13 +68,9 @@ def download(config_path, item_id):
         print("license-verified", flush=True)
         with tempfile.TemporaryFile() as log:
             base = [steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user]
-            try:
-                result = subprocess.run(base + ["+workshop_download_item", "431960", item_id, "+quit"],
-                                        cwd=state, env=env, stdin=subprocess.DEVNULL,
-                                        stdout=log, stderr=subprocess.STDOUT, timeout=600)
-            except subprocess.TimeoutExpired:
-                return 1
-            if result.returncode:
+            result = run_steamcmd(base + ["+workshop_download_item", "431960", item_id, "+quit"],
+                                  state, env, log, 600)
+            if result != 0:
                 return 1
             log.seek(0)
             if f"Success. Downloaded item {item_id} to".encode() not in log.read():

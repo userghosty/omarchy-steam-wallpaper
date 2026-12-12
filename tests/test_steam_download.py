@@ -3,6 +3,7 @@ import fcntl
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -67,6 +68,19 @@ esac
     def test_unsupported_wallpaper(self):
         (self.item / "project.json").write_text('{"type":"web","title":"test"}')
         self.assertEqual(self.run_download("success"), 2)
+
+    def test_timeout_stops_the_process_group(self):
+        with patch("steam_download.subprocess.Popen") as popen, \
+             patch("steam_download.os.killpg") as killpg:
+            process = popen.return_value
+            process.pid = 123456
+            process.wait.side_effect = [subprocess.TimeoutExpired("fake", 1), -9]
+            with tempfile.TemporaryFile() as log:
+                result = steam_download.run_steamcmd(["fake"], self.state, {}, log, 1)
+        self.assertIsNone(result)
+        self.assertTrue(popen.call_args.kwargs["start_new_session"])
+        killpg.assert_called_once_with(123456, steam_download.signal.SIGKILL)
+        self.assertEqual(process.wait.call_count, 2)
 
 
 if __name__ == "__main__":
