@@ -11,6 +11,7 @@
   "empty": "No Steam wallpapers downloaded yet",
   "error": "Could not start wallpaper",
   "libraryError": "Could not read the Steam library",
+  "configError": "Check omarchy/steam-wallpaper.json: the configuration must be a valid JSON object.",
   "missingDependencies": "Missing programs (see README for installation):",
   "catalog": "Catalog",
   "query": "Wallpaper name",

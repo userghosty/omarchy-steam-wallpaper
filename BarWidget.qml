@@ -19,6 +19,7 @@ BarWidget {
   property string activeId: ""
   property string applyMessage: ""
   property bool listFailed: false
+  property string listError: "libraryError"
   property var wallpapers: []
   property bool online: false
   property var results: []
@@ -427,7 +428,7 @@ BarWidget {
         readonly property string message: root.applyMessage || (applyProc.running ? "switching"
           : root.openedStore ? "subscribe" : root.online
           ? (catalogProc.running ? "catalogLoading" : root.catalogFailed ? "catalogError" : !root.results.length ? "noResults" : "")
-          : (listProc.running ? "loading" : root.listFailed ? "libraryError" : !root.wallpapers.length ? "empty" : ""))
+          : (listProc.running ? "loading" : root.listFailed ? root.listError : !root.wallpapers.length ? "empty" : ""))
         Layout.fillWidth: true
         visible: message !== ""
         text: message ? strings.t(message) : ""
@@ -454,6 +455,7 @@ BarWidget {
     stdout: StdioCollector { id: listOut }
     onExited: function(code) {
       root.listFailed = code !== 0
+      root.listError = code === 9 ? "configError" : "libraryError"
       if (root.listFailed) return
       try {
         root.wallpapers = JSON.parse(listOut.text)

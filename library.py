@@ -111,6 +111,12 @@ def main():
             settings = json.loads(file.read(64_000))
     except FileNotFoundError:
         settings = {}
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        print(f"Cannot read configuration: {error}", file=sys.stderr)
+        sys.exit(9)
+    if not isinstance(settings, dict):
+        print("Configuration must be a JSON object", file=sys.stderr)
+        sys.exit(9)
     apps = steam_apps(settings)
     action = sys.argv[2]
     if action == "assets":
