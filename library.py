@@ -1,0 +1,136 @@
+"""Find installed Wallpaper Engine projects in local Steam libraries."""
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+APP_ID = "431960"
+ITEM_ID = re.compile(r"[0-9]{1,20}")
+LIBRARY_PATH = re.compile(r'^\s*"path"\s+"((?:[^"\\]|\\.)*)"\s*$', re.MULTILINE)
+VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".mov", ".m4v"}
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+
+
+def steam_apps(settings):
+    home = Path.home()
+    data = Path(os.environ.get("XDG_DATA_HOME", home / ".local/share"))
+    state = Path(os.environ.get("XDG_STATE_HOME", home / ".local/state"))
+    roots = [
+        data / "Steam", home / ".steam/steam", home / ".steam/root",
+        home / ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+        home / "snap/steam/common/.local/share/Steam", home / "Steam",
+        state / "omarchy/kaba4ok.live-wallpaper",
+    ]
+    extra = settings.get("steam_roots", [])
+    if isinstance(extra, list):
+        roots.extend(Path(root).expanduser() for root in extra if isinstance(root, str))
+    steamcmd = settings.get("steamcmd")
+    if isinstance(steamcmd, str) and Path(steamcmd).expanduser().is_absolute():
+        roots.append(Path(steamcmd).expanduser().parent)
+    apps = {}
+    for root in roots:
+        appdir = (root / "steamapps").resolve()
+        if appdir in apps or not appdir.is_dir():
+            continue
+        apps[appdir] = None
+        try:
+            with (appdir / "libraryfolders.vdf").open(encoding="utf-8") as file:
+                raw = file.read(512_000)
+        except (OSError, UnicodeError):
+            continue
+        for match in LIBRARY_PATH.finditer(raw):
+            value = re.sub(r'\\(["\\])', r"\1", match[1])
+            path = Path(value)
+            if path.is_absolute():
+                folder = (path / "steamapps").resolve()
+                if folder.is_dir():
+                    apps[folder] = None
+    return apps.keys()
+
+
+def project_file(directory, name, suffixes):
+    if not isinstance(name, str) or not name or "\n" in name:
+        return None
+    relative = Path(name)
+    if relative.is_absolute() or ".." in relative.parts:
+        return None
+    path = directory / relative
+    if path.suffix.lower() not in suffixes or not path.is_file():
+        return None
+    resolved = path.resolve()
+    return str(resolved) if resolved.is_relative_to(directory) else None
+
+
+def read_item(directory):
+    if directory.is_symlink() or not directory.is_dir():
+        return None
+    descriptor = directory / "project.json"
+    if descriptor.is_symlink():
+        return None
+    try:
+        with descriptor.open(encoding="utf-8-sig") as file:
+            item = json.loads(file.read(262_144))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(item, dict):
+        return None
+    kind = str(item.get("type", "")).lower()
+    file = project_file(directory, item.get("file"), VIDEO_EXTENSIONS)
+    package = project_file(directory, "scene.pkg", {".pkg"})
+    if (kind == "video" and not file) or (kind == "scene" and not package):
+        # Steam may have created the directory before the download finished.
+        return None
+    return {
+        "workshopId": directory.name,
+        "title": str(item.get("title") or directory.name)[:180],
+        "kind": kind,
+        "dir": str(directory),
+        "file": file,
+        "thumb": project_file(directory, item.get("preview"), IMAGE_EXTENSIONS),
+    }
+
+
+def items(apps, item_id=None):
+    found = {}
+    for appdir in apps:
+        root = appdir / "workshop/content" / APP_ID
+        candidates = [root / item_id] if item_id else sorted(root.glob("*"))
+        for directory in candidates:
+            if ITEM_ID.fullmatch(directory.name) and directory.name not in found:
+                item = read_item(directory)
+                if item:
+                    found[directory.name] = item
+    return sorted(found.values(), key=lambda item: item["title"].casefold())
+
+
+def main():
+    try:
+        with Path(sys.argv[1]).open(encoding="utf-8") as file:
+            settings = json.loads(file.read(64_000))
+    except FileNotFoundError:
+        settings = {}
+    apps = steam_apps(settings)
+    action = sys.argv[2]
+    if action == "assets":
+        for appdir in apps:
+            candidate = appdir / "common/wallpaper_engine/assets"
+            if candidate.is_dir():
+                print(candidate)
+                return
+        sys.exit(1)
+    if action == "find":
+        item_id = sys.argv[3]
+        if not ITEM_ID.fullmatch(item_id):
+            sys.exit(1)
+        result = items(apps, item_id)
+        if not result:
+            sys.exit(1)
+        print(json.dumps(result[0], ensure_ascii=False))
+        return
+    print(json.dumps(items(apps), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

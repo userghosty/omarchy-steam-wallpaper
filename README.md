@@ -1,0 +1,57 @@
+# Steam Workshop Wallpaper for Omarchy
+
+Browse the Wallpaper Engine Steam Workshop from the Omarchy bar, download wallpapers, and apply your local Steam items. The widget is written in QML for Quickshell. It runs on Omarchy with Hyprland and has been tested on Omarchy 4.6.1 on x86_64 Linux.
+
+## Install
+
+On Omarchy, run
+
+```bash
+omarchy plugin add https://github.com/userghosty/omarchy-steam-wallpaper.git --enable
+```
+
+For a local checkout, copy the plugin files to `~/.config/omarchy/plugins/kaba4ok.live-wallpaper/` and run
+
+```bash
+omarchy plugin validate ~/.config/omarchy/plugins/kaba4ok.live-wallpaper
+omarchy-shell shell rescanPlugins
+omarchy plugin enable kaba4ok.live-wallpaper --section right
+```
+
+The catalog and local Steam library use Python 3, Bash, curl, jq, and inotifywait. Steam is needed for opening a Workshop page from the widget.
+
+## Use
+
+1. **Right-click** the picture icon in the top bar to open Steam Workshop.
+2. Open **Downloaded** for items in your Steam library, or **Catalog** to browse or search Steam. You can also paste a Workshop URL or item ID.
+3. Choose **Apply** for a downloaded item. **Left-click** the bar icon to switch between the last wallpaper you applied with the widget and the wallpaper it replaced.
+
+### Download in the widget
+
+Install [Valve SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) and make the `steamcmd` executable available on your session's PATH, or configure its absolute path below. The official Linux archive provides a launcher named `steamcmd.sh`.
+
+When prompted, choose **Sign in to SteamCMD**. Enter your login and any Steam Guard confirmation in the SteamCMD terminal. Use a Steam account that owns Wallpaper Engine. The widget checks for an active license for app `431960` before each download. Newly downloaded files appear in **Downloaded**. You can also subscribe on an item's page in the Steam client.
+
+### Apply scene wallpapers
+
+Omarchy plays supported video files directly. For Workshop scenes, install the [generic portable release of linux-wallpaperengine](https://github.com/WallpaperEngineLover/linux-wallpaperengine-kde/releases) and install Wallpaper Engine in Steam so its assets are present. The generic portable renderer has been tested at version `v0.9.12`. Put its launcher on your session's PATH or configure the absolute path to the launcher. Keep the release files next to it as packaged.
+
+Scene rendering depends on graphics drivers and the effects the Linux renderer supports. The widget handles scene and video projects. Web and application projects are outside its scope.
+
+## Custom paths
+
+Steam libraries from the standard native, Flatpak and Snap directories and Steam's `libraryfolders.vdf` are discovered automatically. To override paths, create `${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/steam-wallpaper.json`. All keys are optional.
+
+```json
+{
+  "steamcmd": "/absolute/path/to/steamcmd.sh",
+  "renderer": "/absolute/path/to/linux-wallpaperengine",
+  "assets": "/absolute/path/to/steamapps/common/wallpaper_engine/assets",
+  "steam_roots": ["/mnt/games/SteamLibrary"],
+  "fallback": "/absolute/path/to/static-wallpaper.jpg"
+}
+```
+
+Each `steam_roots` entry contains a `steamapps` directory. When a scene needs a still background, the widget uses your current still, the configured fallback, or a still from the active Omarchy theme.
+
+The plugin saves the SteamCMD account name and its playback state in the user state directory. SteamCMD manages its own login session. The source distribution contains the widget and its scripts. The Steam tools, Wallpaper Engine assets, and Workshop items are obtained separately.

@@ -1,0 +1,523 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+
+BarWidget {
+  id: root
+  moduleName: "kaba4ok.live-wallpaper"
+  implicitWidth: icon.implicitWidth
+  implicitHeight: icon.implicitHeight
+
+  readonly property string backgroundDir: Quickshell.env("HOME") + "/.local/state/omarchy/current"
+  readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("workshop.sh")).replace(/^file:\/\//, ""))
+  property bool popupOpen: false
+  property string activeId: ""
+  property string applyMessage: ""
+  property bool listFailed: false
+  property var wallpapers: []
+  property bool online: false
+  property var results: []
+  property int page: 1
+  property string searchTerm: ""
+  property bool catalogFailed: false
+  property bool openedStore: false
+  property string downloadId: ""
+  property string downloadMessage: ""
+  property bool downloadFailed: false
+  property bool downloadNeedsSignin: false
+  property string steamSessionStamp: ""
+  readonly property var catalogRows: results.map(item => ({
+    workshopId: item.workshopId,
+    title: item.title,
+    thumb: item.thumb,
+    remote: true,
+    downloaded: wallpapers.some(local => local.workshopId === item.workshopId)
+  }))
+  readonly property string linkId: workshopId(link.text)
+  readonly property var matchingItem: wallpapers.find(item => item.workshopId === linkId)
+
+  function workshopId(value) {
+    const input = value.trim()
+    if (/^[0-9]{1,20}$/.test(input)) return input
+    const match = input.match(/^https:\/\/steamcommunity\.com\/(?:sharedfiles|workshop)\/filedetails\/?\?([^#]+)(?:#.*)?$/i)
+    if (!match) return ""
+    const id = match[1].match(/(?:^|&)id=([0-9]{1,20})(?:&|$)/)
+    return id ? id[1] : ""
+  }
+
+  function close() { popupOpen = false }
+
+  function run(action, id) {
+    if (applyProc.running) return
+    applyMessage = ""
+    applyProc.command = ["bash", script, action]
+    if (id) applyProc.command = ["bash", script, action, id]
+    applyProc.running = true
+  }
+
+  function browse(query, targetPage) {
+    if (catalogProc.running) return
+    searchTerm = query.trim()
+    page = targetPage
+    results = []
+    openedStore = false
+    catalogFailed = false
+    gallery.positionViewAtBeginning()
+    const scriptPath = script.replace(/workshop\.sh$/, "catalog.py")
+    catalogProc.command = ["python", scriptPath, searchTerm, String(page)]
+    catalogProc.running = true
+  }
+
+  function showCatalog(value) {
+    if (online === value) return
+    online = value
+    openedStore = false
+    gallery.positionViewAtBeginning()
+    if (online && !results.length) browse(search.text, 1)
+    if (!online) listProc.running = true
+  }
+
+  function download(id) {
+    if (!/^[0-9]{1,20}$/.test(id) || downloadProc.running) return
+    openedStore = false
+    downloadFailed = false
+    downloadNeedsSignin = false
+    downloadId = id
+    downloadMessage = "checkingLicense"
+    downloadProc.command = ["bash", script, "download", id]
+    downloadProc.running = true
+  }
+
+  function signIntoSteam() {
+    Quickshell.execDetached(["omarchy", "launch", "terminal", "-e", "bash", script, "steam-signin"])
+    close()
+  }
+
+  function openSteam(id) {
+    if (!/^[0-9]{1,20}$/.test(id)) return
+    Quickshell.execDetached(["steam", "steam://url/CommunityFilePage/" + id])
+    openedStore = true
+    close()
+  }
+
+  function useLink() {
+    if (!linkId || listProc.running || listFailed || applyProc.running) return
+    if (matchingItem) {
+      run("apply", linkId)
+    } else {
+      download(linkId)
+    }
+  }
+
+  Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+
+  WidgetButton {
+    id: icon
+    anchors.fill: parent
+    bar: root.bar
+    text: "󰋩"
+    active: root.activeId !== ""
+    dimmed: !active
+    pressFeedbackButtons: Qt.LeftButton | Qt.RightButton
+    tooltipText: strings.t(root.applyMessage || "tooltip")
+    onPressed: function(button) {
+      if (button === Qt.LeftButton) root.run("toggle", "")
+      if (button === Qt.RightButton) {
+        root.popupOpen = !root.popupOpen
+        if (root.popupOpen) {
+          listProc.running = true
+          steamSessionProc.running = true
+          statusProc.running = true
+          if (root.online && !root.results.length) root.browse(search.text, 1)
+        }
+      }
+    }
+  }
+
+  KeyboardPanel {
+    id: panel
+    anchorItem: root
+    owner: root
+    bar: root.bar
+    open: root.popupOpen
+    contentWidth: fittedContentWidth(Style.space(390))
+    contentHeight: fittedContentHeight(body.implicitHeight)
+
+    ColumnLayout {
+      id: body
+      width: parent.width
+      spacing: Style.space(8)
+
+      Text {
+        textFormat: Text.PlainText
+        text: "Steam Workshop"
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.subtitle
+        font.bold: true
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Style.space(5)
+
+        Button {
+          text: strings.t("downloaded")
+          selected: !root.online
+          focusable: true
+          onClicked: root.showCatalog(false)
+        }
+
+        Button {
+          text: strings.t("catalog")
+          selected: root.online
+          focusable: true
+          onClicked: root.showCatalog(true)
+        }
+
+        Item { Layout.fillWidth: true }
+
+        Button {
+          text: strings.t("refresh")
+          focusable: true
+          enabled: root.online ? !catalogProc.running : !listProc.running
+          onClicked: {
+            if (root.online) {
+              listProc.running = true
+              root.browse(root.searchTerm, root.page)
+            } else {
+              listProc.running = true
+            }
+          }
+        }
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Style.space(5)
+
+        Rectangle {
+          Layout.fillWidth: true
+          Layout.preferredHeight: submit.implicitHeight
+          radius: Style.cornerRadius
+          color: "transparent"
+          border.color: link.activeFocus ? Commons.Color.accent : Commons.Color.muted
+
+          Text {
+            anchors.fill: link
+            verticalAlignment: Text.AlignVCenter
+            textFormat: Text.PlainText
+            visible: link.text === ""
+            text: strings.t("paste")
+            color: Commons.Color.muted
+            font: link.font
+            elide: Text.ElideRight
+          }
+
+          TextInput {
+            id: link
+            anchors.fill: parent
+            anchors.margins: Style.space(7)
+            selectByMouse: true
+            verticalAlignment: TextInput.AlignVCenter
+            color: Commons.Color.popups.text
+            selectionColor: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            maximumLength: 300
+            clip: true
+            onAccepted: root.useLink()
+          }
+        }
+
+        Button {
+          id: submit
+          text: strings.t(root.matchingItem ? "apply" : "download")
+          bordered: true
+          focusable: true
+          enabled: root.linkId !== "" && !listProc.running && !root.listFailed && !applyProc.running
+            && (root.matchingItem || !downloadProc.running)
+          onClicked: root.useLink()
+        }
+      }
+
+      RowLayout {
+        visible: root.online
+        Layout.fillWidth: true
+        spacing: Style.space(5)
+
+        Rectangle {
+          Layout.fillWidth: true
+          Layout.preferredHeight: findButton.implicitHeight
+          radius: Style.cornerRadius
+          color: "transparent"
+          border.color: search.activeFocus ? Commons.Color.accent : Commons.Color.muted
+
+          Text {
+            anchors.fill: search
+            verticalAlignment: Text.AlignVCenter
+            textFormat: Text.PlainText
+            visible: search.text === ""
+            text: strings.t("query")
+            color: Commons.Color.muted
+            font: search.font
+            elide: Text.ElideRight
+          }
+
+          TextInput {
+            id: search
+            anchors.fill: parent
+            anchors.margins: Style.space(7)
+            selectByMouse: true
+            verticalAlignment: TextInput.AlignVCenter
+            color: Commons.Color.popups.text
+            selectionColor: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            maximumLength: 100
+            clip: true
+            onAccepted: root.browse(text, 1)
+          }
+        }
+
+        Button {
+          id: findButton
+          text: strings.t("find")
+          bordered: true
+          focusable: true
+          enabled: !catalogProc.running
+          onClicked: root.browse(search.text, 1)
+        }
+      }
+
+      ListView {
+        id: gallery
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(contentHeight, Style.space(294))
+        spacing: Style.space(3)
+        clip: true
+        model: root.online ? root.catalogRows : root.wallpapers
+
+        delegate: Item {
+          required property var modelData
+          width: gallery.width
+          height: Style.space(46)
+
+          Button {
+            anchors.fill: parent
+            selected: modelData.workshopId === root.activeId
+            bordered: true
+            enabled: !applyProc.running && (!modelData.remote || modelData.downloaded || !downloadProc.running)
+            onClicked: {
+              if (modelData.remote && !modelData.downloaded) root.download(modelData.workshopId)
+              else root.run("apply", modelData.workshopId)
+            }
+          }
+
+          RowLayout {
+            anchors.fill: parent
+            anchors.margins: Style.space(4)
+            spacing: Style.space(8)
+
+            Image {
+              Layout.preferredWidth: Style.space(64)
+              Layout.fillHeight: true
+              source: !modelData.thumb ? "" : modelData.remote ? modelData.thumb : Util.fileUrl(modelData.thumb)
+              sourceSize.width: 144
+              fillMode: Image.PreserveAspectCrop
+              asynchronous: true
+            }
+
+            Text {
+              Layout.fillWidth: true
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              text: modelData.title
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+            }
+
+            Text {
+              textFormat: Text.PlainText
+              text: strings.t(downloadProc.running && modelData.workshopId === root.downloadId ? root.downloadMessage
+                : modelData.workshopId === root.activeId ? "playing"
+                : modelData.remote && !modelData.downloaded ? "download" : "apply")
+              color: Commons.Color.accent
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+            }
+          }
+        }
+      }
+
+      RowLayout {
+        visible: root.online
+        Layout.fillWidth: true
+
+        Button {
+          text: strings.t("previous")
+          focusable: true
+          enabled: root.page > 1 && !catalogProc.running
+          onClicked: root.browse(root.searchTerm, root.page - 1)
+        }
+
+        Text {
+          Layout.fillWidth: true
+          horizontalAlignment: Text.AlignHCenter
+          textFormat: Text.PlainText
+          text: Commons.I18n.formatNumber(root.page)
+          color: Commons.Color.muted
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        Button {
+          text: strings.t("next")
+          focusable: true
+          enabled: root.page < 100 && root.results.length > 0 && !catalogProc.running
+          onClicked: root.browse(root.searchTerm, root.page + 1)
+        }
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        visible: root.downloadMessage !== ""
+
+        Text {
+          Layout.fillWidth: true
+          text: root.downloadMessage ? strings.t(root.downloadMessage) : ""
+          textFormat: Text.PlainText
+          color: root.downloadFailed ? Commons.Color.warning : Commons.Color.muted
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          wrapMode: Text.Wrap
+        }
+
+        Button {
+          visible: root.downloadNeedsSignin || root.downloadMessage === "downloadError" || root.downloadMessage === "steamcmdMissing"
+          text: strings.t(root.downloadNeedsSignin ? "steamSignin" : "openSteam")
+          bordered: true
+          focusable: true
+          onClicked: {
+            if (root.downloadNeedsSignin) root.signIntoSteam()
+            else root.openSteam(root.downloadId)
+          }
+        }
+      }
+
+      Text {
+        readonly property string message: root.applyMessage || (applyProc.running ? "switching"
+          : root.openedStore ? "subscribe" : root.online
+          ? (catalogProc.running ? "catalogLoading" : root.catalogFailed ? "catalogError" : !root.results.length ? "noResults" : "")
+          : (listProc.running ? "loading" : root.listFailed ? "libraryError" : !root.wallpapers.length ? "empty" : ""))
+        Layout.fillWidth: true
+        visible: message !== ""
+        text: message ? strings.t(message) : ""
+        textFormat: Text.PlainText
+        color: root.applyMessage || root.listFailed || root.catalogFailed ? Commons.Color.warning : Commons.Color.muted
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.Wrap
+      }
+    }
+  }
+
+  Process {
+    id: listProc
+    command: ["bash", root.script, "list"]
+    stdout: StdioCollector { id: listOut }
+    onExited: function(code) {
+      root.listFailed = code !== 0
+      if (root.listFailed) return
+      try {
+        root.wallpapers = JSON.parse(listOut.text)
+      } catch (_) {
+        root.listFailed = true
+      }
+    }
+  }
+
+  Process {
+    id: catalogProc
+    stdout: StdioCollector { id: catalogOut }
+    onExited: function(code) {
+      root.catalogFailed = code !== 0
+      if (root.catalogFailed) return
+      try {
+        root.results = JSON.parse(catalogOut.text)
+      } catch (_) {
+        root.catalogFailed = true
+      }
+    }
+  }
+
+  Process {
+    id: steamSessionProc
+    running: true
+    command: ["bash", root.script, "steam-session"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const stamp = text.trim()
+        if (stamp && stamp !== root.steamSessionStamp && root.downloadNeedsSignin) {
+          root.downloadNeedsSignin = false
+          root.downloadFailed = false
+          root.downloadMessage = "licenseReady"
+        }
+        root.steamSessionStamp = stamp
+      }
+    }
+  }
+
+  Process {
+    id: downloadProc
+    stdout: SplitParser {
+      onRead: function(line) {
+        if (line === "license-verified") root.downloadMessage = "downloading"
+      }
+    }
+    onExited: function(code) {
+      const messages = ["downloadedOk", "downloadError", "unsupported", "signinNeeded", "noLicense", "steamcmdMissing"]
+      root.downloadFailed = code !== 0
+      root.downloadNeedsSignin = code === 3 || code === 4
+      root.downloadMessage = messages[code] || "downloadError"
+      if (code === 0 || code === 2) listProc.running = true
+      if (!root.popupOpen)
+        Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", strings.t(root.downloadMessage)])
+    }
+  }
+
+  Process {
+    id: statusProc
+    running: true
+    command: ["bash", root.script, "status"]
+    stdout: StdioCollector {
+      onStreamFinished: root.activeId = text.trim()
+    }
+  }
+
+  Process {
+    id: applyProc
+    onExited: function(code) {
+      root.applyMessage = code === 0 ? "" : code === 2 ? "unsupported"
+        : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : "error"
+      statusProc.running = true
+      if (root.applyMessage && !root.popupOpen)
+        Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", strings.t(root.applyMessage)])
+    }
+  }
+
+  Process {
+    running: true
+    command: ["inotifywait", "-qm", "-e", "moved_to,create", "--format", "%f", root.backgroundDir]
+    stdout: SplitParser {
+      onRead: function(filename) {
+        if (filename === "background" && !applyProc.running) statusProc.running = true
+      }
+    }
+  }
+}

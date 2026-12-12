@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "kaba4ok.live-wallpaper",
+  "name": "Steam Workshop Wallpaper",
+  "version": "1.1.0",
+  "author": "kaba4ok",
+  "description": "Choose and toggle Steam Workshop wallpapers",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Steam Workshop Wallpaper",
+    "description": "Choose and toggle Steam Workshop wallpapers",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

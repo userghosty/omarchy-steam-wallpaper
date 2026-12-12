@@ -1,0 +1,90 @@
+"""Read the public Wallpaper Engine listings without Steam credentials."""
+
+import json
+import re
+import subprocess
+import sys
+from html.parser import HTMLParser
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+STEAM_HOST = "steamcommunity.com"
+THUMB_HOSTS = {"images.steamusercontent.com", "steamuserimages-a.akamaihd.net"}
+MAX_PAGE_BYTES = 3_000_000
+
+
+class WorkshopPage(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.items = {}
+        self.item_id = None
+        self.title = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in {"a", "img"}:
+            return
+        attrs = dict(attrs)
+        if tag == "a":
+            self.item_id = None
+            self.title = []
+            href = urlsplit(attrs.get("href") or "")
+            ids = parse_qs(href.query).get("id", [])
+            if (
+                href.scheme == "https"
+                and href.netloc == STEAM_HOST
+                and href.path.rstrip("/") == "/sharedfiles/filedetails"
+                and len(ids) == 1
+                and re.fullmatch(r"[0-9]{1,20}", ids[0])
+            ):
+                self.item_id = ids[0]
+                self.items.setdefault(self.item_id, {"workshopId": self.item_id})
+        elif self.item_id:
+            src = urlsplit(attrs.get("src") or "")
+            if src.scheme == "https" and src.netloc in THUMB_HOSTS and len(src.path) <= 500:
+                query = urlencode({"imw": 160, "ima": "fit", "impolicy": "Letterbox"})
+                self.items[self.item_id]["thumb"] = src._replace(query=query, fragment="").geturl()
+
+    def handle_data(self, data):
+        if self.item_id and len(self.title) < 20:
+            self.title.append(data[:240])
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.item_id:
+            title = " ".join("".join(self.title).split())[:180]
+            if title:
+                self.items[self.item_id]["title"] = title
+            self.item_id = None
+
+    def wallpapers(self):
+        return [item for item in self.items.values() if item.get("title") and item.get("thumb")][:40]
+
+
+def main():
+    query = sys.argv[1].strip()[:100]
+    page = min(100, max(1, int(sys.argv[2])))
+    params = urlencode({
+        "appid": "431960",
+        "section": "readytouseitems",
+        "browsesort": "textsearch" if query else "trend",
+        "searchtext": query,
+        "p": page,
+    })
+    html = subprocess.check_output(
+        [
+            "curl", "--fail", "--silent", "--show-error", "--compressed",
+            "--proto", "=https", "--max-time", "12", "--max-filesize", str(MAX_PAGE_BYTES),
+            f"https://{STEAM_HOST}/workshop/browse/?{params}",
+        ],
+        timeout=14,
+    )
+    if b"431960" not in html:
+        raise ValueError("Unexpected Steam Workshop response")
+    parser = WorkshopPage()
+    parser.feed(html.decode("utf-8", errors="replace"))
+    print(json.dumps(parser.wallpapers(), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))
