@@ -10,6 +10,8 @@ On Omarchy, run
 omarchy plugin add https://github.com/userghosty/omarchy-steam-wallpaper.git --enable
 ```
 
+Omarchy asks for confirmation and, when run interactively, offers a position on the bar. The command refuses to install if a plugin with the same ID already exists. For an existing git-managed installation, use `omarchy plugin update kaba4ok.live-wallpaper`. If the existing plugin was installed manually, back up its files and settings before replacing it; see the upgrade notes below.
+
 For a local checkout, copy the plugin files to `~/.config/omarchy/plugins/kaba4ok.live-wallpaper/` and run
 
 ```bash
