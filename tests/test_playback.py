@@ -41,6 +41,29 @@ class PlaybackTests(unittest.TestCase):
         self.assertEqual(self.current, str(self.original))
         self.assertEqual(json.loads(self.wallpaper.playback.read_text()), previous)
 
+    def test_failed_new_scene_restarts_previous_scene(self):
+        self.wallpaper.state.mkdir()
+        previous = {"id": "1", "kind": "scene", "target": str(self.original), "restore": str(self.original)}
+        self.wallpaper.playback.write_text(json.dumps(previous))
+        self.wallpaper.active = lambda: "1"
+        self.wallpaper.item = lambda item_id: {"kind": "scene", "dir": f"/scene/{item_id}"}
+        self.wallpaper.scene_tools = lambda: ("renderer", "assets")
+        with patch.object(self.wallpaper, "start_scene", side_effect=[RuntimeError("startup failed"), None]) as start:
+            with self.assertRaises(RuntimeError):
+                self.wallpaper.run("apply", "2")
+        self.assertEqual(start.call_count, 2)
+        self.assertEqual(start.call_args.args[0], "/scene/1")
+        self.assertEqual(self.current, str(self.original))
+        self.assertEqual(json.loads(self.wallpaper.playback.read_text()), previous)
+
+    def test_external_background_change_stops_scene(self):
+        self.wallpaper.state.mkdir()
+        previous = {"id": "1", "kind": "scene", "target": "/previous.jpg", "restore": str(self.original)}
+        self.wallpaper.playback.write_text(json.dumps(previous))
+        with patch.object(self.wallpaper, "stop_scene") as stop:
+            self.assertEqual(self.wallpaper.run("status"), 0)
+        stop.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()
