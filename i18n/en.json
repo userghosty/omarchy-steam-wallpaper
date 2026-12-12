@@ -28,6 +28,7 @@
   "downloadError": "Steam could not complete this wallpaper download.",
   "steamcmdBusy": "Another SteamCMD operation in this plugin is still running. Try again later.",
   "unsupported": "This wallpaper type is unsupported.",
+  "unsupportedShort": "Unsupported",
   "steamSignin": "Sign in to SteamCMD",
   "checkingLicense": "Checking license…",
   "signinNeeded": "Sign in to SteamCMD to verify your Wallpaper Engine license.",

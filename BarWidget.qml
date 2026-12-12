@@ -32,15 +32,17 @@ BarWidget {
   property bool downloadFailed: false
   property bool downloadNeedsSignin: false
   property string steamSessionStamp: ""
-  readonly property var catalogRows: results.map(item => ({
-    workshopId: item.workshopId,
-    title: item.title,
-    thumb: item.thumb,
-    remote: true,
-    downloaded: wallpapers.some(local => local.workshopId === item.workshopId)
-  }))
+  readonly property var catalogRows: results.map(item => {
+    const local = wallpapers.find(entry => entry.workshopId === item.workshopId)
+    return { workshopId: item.workshopId, title: item.title, thumb: item.thumb,
+      remote: true, downloaded: !!local, kind: local ? local.kind : "" }
+  })
   readonly property string linkId: workshopId(link.text)
   readonly property var matchingItem: wallpapers.find(item => item.workshopId === linkId)
+
+  function isUnsupported(item) {
+    return !!item && (!item.remote || item.downloaded) && item.kind !== "video" && item.kind !== "scene"
+  }
 
   function workshopId(value) {
     const input = value.trim()
@@ -107,7 +109,7 @@ BarWidget {
   }
 
   function useLink() {
-    if (!linkId || listProc.running || listFailed || applyProc.running) return
+    if (!linkId || listProc.running || listFailed || applyProc.running || isUnsupported(matchingItem)) return
     if (matchingItem) {
       run("apply", linkId)
     } else {
@@ -239,10 +241,10 @@ BarWidget {
 
         Button {
           id: submit
-          text: strings.t(root.matchingItem ? "apply" : "download")
+          text: strings.t(root.isUnsupported(root.matchingItem) ? "unsupportedShort" : root.matchingItem ? "apply" : "download")
           bordered: true
           focusable: true
-          enabled: root.linkId !== "" && !listProc.running && !root.listFailed && !applyProc.running
+          enabled: root.linkId !== "" && !root.isUnsupported(root.matchingItem) && !listProc.running && !root.listFailed && !applyProc.running
             && (root.matchingItem || !downloadProc.running)
           onClicked: root.useLink()
         }
@@ -314,7 +316,7 @@ BarWidget {
             anchors.fill: parent
             selected: modelData.workshopId === root.activeId
             bordered: true
-            enabled: !applyProc.running && (!modelData.remote || modelData.downloaded || !downloadProc.running)
+            enabled: !root.isUnsupported(modelData) && !applyProc.running && (!modelData.remote || modelData.downloaded || !downloadProc.running)
             onClicked: {
               if (modelData.remote && !modelData.downloaded) root.download(modelData.workshopId)
               else root.run("apply", modelData.workshopId)
@@ -348,6 +350,7 @@ BarWidget {
             Text {
               textFormat: Text.PlainText
               text: strings.t(downloadProc.running && modelData.workshopId === root.downloadId ? root.downloadMessage
+                : root.isUnsupported(modelData) ? "unsupportedShort"
                 : modelData.workshopId === root.activeId ? "playing"
                 : modelData.remote && !modelData.downloaded ? "download" : "apply")
               color: Commons.Color.accent

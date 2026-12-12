@@ -28,6 +28,7 @@
   "downloadError": "Не удалось скачать эти обои через SteamCMD.",
   "steamcmdBusy": "Другая операция SteamCMD в этом плагине ещё выполняется. Попробуй позже.",
   "unsupported": "Этот тип обоев не поддерживается.",
+  "unsupportedShort": "Не поддерживается",
   "steamSignin": "Войти в SteamCMD",
   "checkingLicense": "Проверяем лицензию…",
   "signinNeeded": "Войди в SteamCMD, чтобы проверить лицензию Wallpaper Engine.",
