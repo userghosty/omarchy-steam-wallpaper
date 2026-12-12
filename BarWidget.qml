@@ -13,7 +13,7 @@ BarWidget {
   implicitHeight: icon.implicitHeight
 
   readonly property string backgroundDir: Quickshell.env("HOME") + "/.local/state/omarchy/current"
-  readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("workshop.sh")).replace(/^file:\/\//, ""))
+  readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("plugin.py")).replace(/^file:\/\//, ""))
   property bool popupOpen: false
   property string missingDependencies: ""
   property string activeId: ""
@@ -56,8 +56,8 @@ BarWidget {
   function run(action, id) {
     if (applyProc.running) return
     applyMessage = ""
-    applyProc.command = ["bash", script, action]
-    if (id) applyProc.command = ["bash", script, action, id]
+    applyProc.command = ["python", script, action]
+    if (id) applyProc.command = ["python", script, action, id]
     applyProc.running = true
   }
 
@@ -69,7 +69,7 @@ BarWidget {
     openedStore = false
     catalogFailed = false
     gallery.positionViewAtBeginning()
-    const scriptPath = script.replace(/workshop\.sh$/, "catalog.py")
+    const scriptPath = script.replace(/plugin\.py$/, "catalog.py")
     catalogProc.command = ["python", scriptPath, searchTerm, String(page)]
     catalogProc.running = true
   }
@@ -90,12 +90,12 @@ BarWidget {
     downloadNeedsSignin = false
     downloadId = id
     downloadMessage = "checkingLicense"
-    downloadProc.command = ["bash", script, "download", id]
+    downloadProc.command = ["python", script, "download", id]
     downloadProc.running = true
   }
 
   function signIntoSteam() {
-    Quickshell.execDetached(["omarchy", "launch", "terminal", "-e", "bash", script, "steam-signin"])
+    Quickshell.execDetached(["omarchy", "launch", "terminal", "-e", "python", script, "steam-signin"])
     close()
   }
 
@@ -443,7 +443,7 @@ BarWidget {
 
   Process {
     id: dependenciesProc
-    command: ["bash", root.script, "dependencies"]
+    command: ["python", root.script, "dependencies"]
     stdout: StdioCollector {
       onStreamFinished: root.missingDependencies = text.trim().split(/\s+/).filter(Boolean).join(", ")
     }
@@ -451,7 +451,7 @@ BarWidget {
 
   Process {
     id: listProc
-    command: ["bash", root.script, "list"]
+    command: ["python", root.script, "list"]
     stdout: StdioCollector { id: listOut }
     onExited: function(code) {
       root.listFailed = code !== 0
@@ -482,7 +482,7 @@ BarWidget {
   Process {
     id: steamSessionProc
     running: true
-    command: ["bash", root.script, "steam-session"]
+    command: ["python", root.script, "steam-session"]
     stdout: StdioCollector {
       onStreamFinished: {
         const stamp = text.trim()
@@ -517,7 +517,7 @@ BarWidget {
   Process {
     id: statusProc
     running: true
-    command: ["bash", root.script, "status"]
+    command: ["python", root.script, "status"]
     stdout: StdioCollector {
       onStreamFinished: root.activeId = text.trim()
     }
