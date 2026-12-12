@@ -40,6 +40,8 @@ Omarchy plays supported video files directly. For Workshop scenes, install the [
 
 Scene rendering depends on graphics drivers and the effects the Linux renderer supports. The widget handles scene and video projects. Web and application projects are outside its scope.
 
+The renderer is also detected at `~/.local/opt/steam-workshop-renderer/linux-wallpaperengine`. A configured renderer path takes priority, followed by PATH and this location. Other installation locations require an explicit path in the configuration below.
+
 ## Custom paths
 
 Steam libraries from the standard native, Flatpak and Snap directories and Steam's `libraryfolders.vdf` are discovered automatically. To override paths, create `${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/steam-wallpaper.json`. All keys are optional.

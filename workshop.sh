@@ -20,6 +20,10 @@ find_tool() {
   if [[ -n $configured ]]; then
     [[ $configured == /* && -x $configured && ! -d $configured ]] || return 1
     printf '%s\n' "$configured"
+  elif [[ $1 == renderer ]] && command -v "$2" >/dev/null 2>&1; then
+    command -v "$2"
+  elif [[ $1 == renderer && -x $HOME/.local/opt/steam-workshop-renderer/linux-wallpaperengine && ! -d $HOME/.local/opt/steam-workshop-renderer/linux-wallpaperengine ]]; then
+    printf '%s\n' "$HOME/.local/opt/steam-workshop-renderer/linux-wallpaperengine"
   else
     command -v "$2"
   fi
