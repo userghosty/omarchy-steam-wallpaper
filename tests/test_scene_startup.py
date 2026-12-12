@@ -1,0 +1,130 @@
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import backend
+
+
+class FakeCommands:
+    """Stand-in for systemd, Hyprland and the scene renderer."""
+
+    def __init__(self, frame_on_run=False, frame_after_polls=None, stop_after_polls=None):
+        self.frame_on_run = frame_on_run
+        self.frame_after_polls = frame_after_polls
+        self.stop_after_polls = stop_after_polls
+        self.active = False
+        self.polls = 0
+        self.frame = None
+        self.run_calls = []
+        self.stop_calls = []
+
+    def check_output(self, cmd, **_kwargs):
+        self.assert_command(cmd, ["hyprctl", "-j", "monitors"])
+        return json.dumps([{"name": "DP-1"}]).encode()
+
+    def run(self, cmd, **_kwargs):
+        if cmd[0] == "systemd-run":
+            self.run_calls.append(cmd)
+            self.frame = Path(cmd[cmd.index("--screenshot") + 1])
+            self.active = True
+            if self.frame_on_run:
+                self.frame.write_bytes(b"frame")
+            return subprocess.CompletedProcess(cmd, 0)
+        if cmd[:4] == ["systemctl", "--user", "is-active", "--quiet"]:
+            self.polls += 1
+            if self.frame_after_polls is not None and self.polls >= self.frame_after_polls:
+                self.frame.write_bytes(b"frame")
+            if self.stop_after_polls is not None and self.polls >= self.stop_after_polls:
+                self.active = False
+            return subprocess.CompletedProcess(cmd, 0 if self.active else 3)
+        if cmd[:3] == ["systemctl", "--user", "stop"]:
+            self.stop_calls.append(cmd)
+            self.active = False
+            return subprocess.CompletedProcess(cmd, 0)
+        raise AssertionError(f"Unexpected command: {cmd}")
+
+    def assert_command(self, actual, expected):
+        if actual != expected:
+            raise AssertionError(f"Unexpected command: {actual!r}")
+
+
+class SceneStartupTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.wallpaper = backend.Wallpaper({})
+        self.wallpaper.startup_interval = 0
+        environment = patch.dict(os.environ, {
+            "XDG_RUNTIME_DIR": str(self.root),
+            "WAYLAND_DISPLAY": "wayland-test",
+            "HYPRLAND_INSTANCE_SIGNATURE": "hyprland-test",
+        })
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def start(self, fake):
+        with patch("backend.subprocess.run", side_effect=fake.run), \
+             patch("backend.subprocess.check_output", side_effect=fake.check_output):
+            return self.wallpaper.start_scene("/scene", "renderer", "/assets")
+
+    def test_start_succeeds_when_renderer_stays_active(self):
+        fake = FakeCommands(frame_after_polls=2)
+
+        self.start(fake)
+
+        self.assertTrue(fake.active)
+        self.assertEqual(fake.stop_calls, [])
+        self.assertGreater(fake.polls, 1)
+
+    def test_start_fails_when_service_is_stopped_when_frame_appears(self):
+        fake = FakeCommands(frame_on_run=True, stop_after_polls=1)
+
+        with self.assertRaisesRegex(RuntimeError, "Renderer stopped"):
+            self.start(fake)
+
+        self.assertFalse(fake.active)
+        self.assertEqual(fake.stop_calls, [])
+
+    def test_start_fails_when_service_stops_during_settle_window(self):
+        fake = FakeCommands(frame_on_run=True, stop_after_polls=2)
+
+        with self.assertRaisesRegex(RuntimeError, "Renderer stopped"):
+            self.start(fake)
+
+        self.assertFalse(fake.active)
+        self.assertEqual(fake.stop_calls, [])
+
+    def test_start_fails_when_renderer_stops_before_frame(self):
+        fake = FakeCommands(stop_after_polls=1)
+
+        with self.assertRaisesRegex(RuntimeError, "Renderer stopped"):
+            self.start(fake)
+
+        self.assertFalse(fake.active)
+        self.assertEqual(fake.stop_calls, [])
+
+    def test_start_fails_when_frame_does_not_appear(self):
+        fake = FakeCommands()
+
+        with self.assertRaisesRegex(RuntimeError, "timed out"):
+            self.start(fake)
+
+        self.assertFalse(fake.active)
+
+    def test_failed_start_stops_active_service(self):
+        fake = FakeCommands()
+
+        with self.assertRaises(RuntimeError):
+            self.start(fake)
+
+        self.assertEqual(len(fake.stop_calls), 1)
+        self.assertFalse(fake.active)
+
+
+if __name__ == "__main__":
+    unittest.main()

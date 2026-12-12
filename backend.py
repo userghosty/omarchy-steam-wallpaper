@@ -33,6 +33,9 @@ def find_tool(settings, key, executable):
 
 class Wallpaper:
     unit = "kaba4ok-steam-wallpaper.service"
+    startup_timeout = 80
+    startup_interval = 0.15
+    startup_stable_polls = 4
 
     def __init__(self, settings):
         self.settings = settings
@@ -49,16 +52,19 @@ class Wallpaper:
         except FileNotFoundError:
             return {}
 
+    def scene_active(self):
+        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", self.unit]).returncode == 0
+
     def active(self):
         state = self.read_playback()
         if state.get("target") != self.current() or not state.get("target"):
             return ""
-        if state.get("kind") == "scene" and subprocess.run(["systemctl", "--user", "is-active", "--quiet", self.unit]).returncode:
+        if state.get("kind") == "scene" and not self.scene_active():
             return ""
         return state.get("id", "")
 
     def stop_scene(self):
-        if subprocess.run(["systemctl", "--user", "is-active", "--quiet", self.unit]).returncode == 0:
+        if self.scene_active():
             subprocess.run(["systemctl", "--user", "stop", self.unit], check=True)
 
     def set_background(self, path):
@@ -120,12 +126,22 @@ class Wallpaper:
                 cmd.extend(["--screen-root", monitor["name"], "--bg", path, "--scaling", "fill", "--render-scale", "0.75"])
             subprocess.run(cmd, check=True)
             try:
-                for _ in range(80):
+                stable_polls = 0
+                for _ in range(self.startup_timeout):
                     if Path(frame).is_file() and Path(frame).stat().st_size:
-                        return
-                    if subprocess.run(["systemctl", "--user", "is-active", "--quiet", self.unit]).returncode:
+                        stable_polls += 1
+                    else:
+                        stable_polls = 0
+                    if not self.scene_active():
+                        if stable_polls:
+                            raise RuntimeError("Renderer stopped after creating a frame")
                         raise RuntimeError("Renderer stopped before starting")
-                    time.sleep(0.15)
+                    # A single frame only proves that rendering began. Require the
+                    # service to stay active for several consecutive polls, since
+                    # it can still exit immediately after writing the frame.
+                    if stable_polls >= self.startup_stable_polls:
+                        return
+                    time.sleep(self.startup_interval)
                 raise RuntimeError("Renderer startup timed out")
             except Exception:
                 self.stop_scene()
