@@ -502,7 +502,7 @@ BarWidget {
       }
     }
     onExited: function(code) {
-      const messages = ["downloadedOk", "downloadError", "unsupported", "signinNeeded", "noLicense", "steamcmdMissing"]
+      const messages = ["downloadedOk", "downloadError", "unsupported", "signinNeeded", "noLicense", "steamcmdMissing", "downloadError", "downloadError", "steamcmdBusy"]
       root.downloadFailed = code !== 0
       root.downloadNeedsSignin = code === 3 || code === 4
       root.downloadMessage = messages[code] || "downloadError"

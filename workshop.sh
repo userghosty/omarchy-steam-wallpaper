@@ -190,7 +190,7 @@ steam_ready() {
   umask 077
   mkdir -p "$state_dir"
   exec 9>"$state_dir/download.lock"
-  flock -n 9 || return 1
+  flock -n 9 || return 8
   steamcmd=$(find_tool steamcmd steamcmd) || return 5
   export LC_ALL=C
   cd "$state_dir"
