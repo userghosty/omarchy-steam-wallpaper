@@ -12,6 +12,24 @@ import backend
 import library
 
 
+def verify_license(steamcmd, user, state, env):
+    with tempfile.TemporaryFile() as log:
+        try:
+            result = subprocess.run([steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user,
+                                     "+licenses_for_app", "431960", "+quit"],
+                                    cwd=state, env=env, stdin=subprocess.DEVNULL,
+                                    stdout=log, stderr=subprocess.STDOUT, timeout=35)
+        except subprocess.TimeoutExpired:
+            return 3
+        if result.returncode:
+            return 3
+        log.seek(0)
+        output = log.read()
+        if b"No active license found for appID 431960." in output:
+            return 4
+        return 0 if re.search(rb"License packageID [0-9]+:", output) else 3
+
+
 def download(config_path, item_id):
     if not library.ITEM_ID.fullmatch(item_id):
         return 1
@@ -34,25 +52,12 @@ def download(config_path, item_id):
         if not re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", user) or user.lower() == "anonymous":
             return 3
         env = {**os.environ, "LC_ALL": "C"}
+        result = verify_license(steamcmd, user, state, env)
+        if result:
+            return result
+        print("license-verified", flush=True)
         with tempfile.TemporaryFile() as log:
             base = [steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user]
-            try:
-                result = subprocess.run(base + ["+licenses_for_app", "431960", "+quit"],
-                                        cwd=state, env=env, stdin=subprocess.DEVNULL,
-                                        stdout=log, stderr=subprocess.STDOUT, timeout=35)
-            except subprocess.TimeoutExpired:
-                return 3
-            if result.returncode:
-                return 3
-            log.seek(0)
-            license_output = log.read()
-            if b"No active license found for appID 431960." in license_output:
-                return 4
-            if not re.search(rb"License packageID [0-9]+:", license_output):
-                return 3
-            print("license-verified", flush=True)
-            log.seek(0)
-            log.truncate()
             try:
                 result = subprocess.run(base + ["+workshop_download_item", "431960", item_id, "+quit"],
                                         cwd=state, env=env, stdin=subprocess.DEVNULL,
