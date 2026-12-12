@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "ui/components" as Components
 
 BarWidget {
   id: root
@@ -389,29 +390,15 @@ BarWidget {
         }
       }
 
-      RowLayout {
+      Components.DownloadStatus {
         Layout.fillWidth: true
-        visible: root.downloadMessage !== ""
-
-        Text {
-          Layout.fillWidth: true
-          text: root.downloadMessage ? strings.t(root.downloadMessage) : ""
-          textFormat: Text.PlainText
-          color: root.downloadFailed ? Commons.Color.warning : Commons.Color.muted
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          wrapMode: Text.Wrap
-        }
-
-        Button {
-          visible: root.downloadNeedsSignin || root.downloadMessage === "downloadError" || root.downloadMessage === "steamcmdMissing"
-          text: strings.t(root.downloadNeedsSignin ? "steamSignin" : "openSteam")
-          bordered: true
-          focusable: true
-          onClicked: {
-            if (root.downloadNeedsSignin) root.signIntoSteam()
-            else root.openSteam(root.downloadId)
-          }
+        message: root.downloadMessage ? strings.t(root.downloadMessage) : ""
+        failed: root.downloadFailed
+        actionVisible: root.downloadNeedsSignin || root.downloadMessage === "downloadError" || root.downloadMessage === "steamcmdMissing"
+        actionLabel: strings.t(root.downloadNeedsSignin ? "steamSignin" : "openSteam")
+        onActionTriggered: {
+          if (root.downloadNeedsSignin) root.signIntoSteam()
+          else root.openSteam(root.downloadId)
         }
       }
 
