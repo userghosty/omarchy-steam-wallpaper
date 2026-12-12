@@ -97,10 +97,18 @@ def items(apps, item_id=None):
     found = {}
     for appdir in apps:
         root = appdir / "workshop/content" / APP_ID
-        candidates = [root / item_id] if item_id else sorted(root.glob("*"))
+        try:
+            candidates = [root / item_id] if item_id else sorted(root.glob("*"))
+        except (OSError, RuntimeError):
+            # An unreadable library must not hide items from other libraries.
+            continue
         for directory in candidates:
             if ITEM_ID.fullmatch(directory.name) and directory.name not in found:
-                item = read_item(directory)
+                try:
+                    item = read_item(directory)
+                except (OSError, RuntimeError):
+                    # Skip only the damaged item; keep reading the remainder.
+                    continue
                 if item:
                     found[directory.name] = item
     return sorted(found.values(), key=lambda item: item["title"].casefold())
