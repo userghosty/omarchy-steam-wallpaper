@@ -1,10 +1,16 @@
 """Python helpers for the wallpaper widget's gradual migration."""
 
 import json
+import fcntl
 import os
 import shutil
+import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
+
+import library
 
 
 def load_settings(path):
@@ -35,6 +41,201 @@ def find_tool(settings, key, executable):
     return None
 
 
+class Wallpaper:
+    unit = "kaba4ok-steam-wallpaper.service"
+
+    def __init__(self, settings):
+        self.settings = settings
+        self.state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "omarchy/kaba4ok.live-wallpaper"
+        self.background = Path.home() / ".local/state/omarchy/current/background"
+        self.playback = self.state / "playback.json"
+
+    def current(self):
+        return str(self.background.resolve()) if self.background.exists() else ""
+
+    def read_playback(self):
+        try:
+            return json.loads(self.playback.read_text())
+        except FileNotFoundError:
+            return {}
+
+    def active(self):
+        state = self.read_playback()
+        if state.get("target") != self.current() or not state.get("target"):
+            return ""
+        if state.get("kind") == "scene" and subprocess.run(["systemctl", "--user", "is-active", "--quiet", self.unit]).returncode:
+            return ""
+        return state.get("id", "")
+
+    def stop_scene(self):
+        if subprocess.run(["systemctl", "--user", "is-active", "--quiet", self.unit]).returncode == 0:
+            subprocess.run(["systemctl", "--user", "stop", self.unit], check=True)
+
+    def set_background(self, path):
+        target = str(Path(path).resolve(strict=True))
+        if self.current() == target:
+            return
+        subprocess.run(["omarchy", "theme", "bg", "set", target], check=True, timeout=12)
+        for _ in range(50):
+            if self.current() == target:
+                return
+            time.sleep(0.1)
+        raise RuntimeError("Background did not change")
+
+    def static_background(self, current):
+        def image(path):
+            return bool(path) and Path(path).suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"} and Path(path).is_file()
+        if image(current):
+            return current
+        fallback = self.settings.get("fallback", "")
+        if isinstance(fallback, str) and Path(fallback).is_absolute() and image(fallback):
+            return fallback
+        backgrounds = self.background.parent / "theme/backgrounds"
+        for path in sorted(backgrounds.glob("*")):
+            if image(str(path)):
+                return str(path)
+        raise RuntimeError("No static background available")
+
+    def item(self, item_id):
+        found = library.items(library.steam_apps(self.settings), item_id)
+        if not found:
+            raise RuntimeError("Wallpaper not found")
+        return found[0]
+
+    def scene_tools(self):
+        renderer = find_tool(self.settings, "renderer", "linux-wallpaperengine")
+        assets = self.settings.get("assets") or ""
+        if not assets:
+            for app in library.steam_apps(self.settings):
+                candidate = app / "common/wallpaper_engine/assets"
+                if candidate.is_dir():
+                    assets = str(candidate)
+                    break
+        if not renderer or not isinstance(assets, str) or not Path(assets).is_absolute() or not Path(assets).is_dir():
+            raise MissingRenderer()
+        return renderer, assets
+
+    def start_scene(self, path, renderer, assets):
+        monitors = json.loads(subprocess.check_output(["hyprctl", "-j", "monitors"]))
+        if not monitors:
+            raise RuntimeError("No monitors found")
+        with tempfile.TemporaryDirectory(prefix="steam-wallpaper-ready.", dir=os.environ.get("XDG_RUNTIME_DIR", "/tmp")) as trial:
+            frame = str(Path(trial) / "frame.png")
+            cmd = ["systemd-run", "--user", "--quiet", "--collect", "--unit", self.unit, "--property=Type=exec",
+                   "--setenv=WAYLAND_DISPLAY=" + os.environ["WAYLAND_DISPLAY"],
+                   "--setenv=HYPRLAND_INSTANCE_SIGNATURE=" + os.environ["HYPRLAND_INSTANCE_SIGNATURE"],
+                   renderer, "--assets-dir", assets, "--layer", "bottom", "--fps", "30", "--fps-battery", "15",
+                   "--silent", "--disable-mouse", "--screenshot", frame]
+            for monitor in monitors:
+                cmd.extend(["--screen-root", monitor["name"], "--bg", path, "--scaling", "fill", "--render-scale", "0.75"])
+            subprocess.run(cmd, check=True)
+            try:
+                for _ in range(80):
+                    if Path(frame).is_file() and Path(frame).stat().st_size:
+                        return
+                    if subprocess.run(["systemctl", "--user", "is-active", "--quiet", self.unit]).returncode:
+                        raise RuntimeError("Renderer stopped before starting")
+                    time.sleep(0.15)
+                raise RuntimeError("Renderer startup timed out")
+            except Exception:
+                self.stop_scene()
+                raise
+
+    def restore_previous(self, current, previous_id, previous_kind):
+        self.set_background(current)
+        if previous_kind == "scene":
+            item = self.item(previous_id)
+            renderer, assets = self.scene_tools()
+            self.start_scene(item["dir"], renderer, assets)
+
+    def apply(self, item_id):
+        if not library.ITEM_ID.fullmatch(item_id):
+            return 1
+        item = self.item(item_id)
+        kind = item["kind"]
+        if kind not in {"scene", "video"}:
+            return 2
+        current = self.current()
+        previous_id = self.active()
+        old = self.read_playback() if previous_id else {}
+        restore = old.get("restore", current)
+        if not Path(restore).is_file():
+            restore = self.static_background(current)
+        if kind == "scene":
+            renderer, assets = self.scene_tools()
+            target = self.static_background(current)
+        else:
+            target = item["file"]
+        self.stop_scene()
+        try:
+            if kind == "scene":
+                self.start_scene(item["dir"], renderer, assets)
+            self.set_background(target)
+        except Exception:
+            self.stop_scene()
+            try:
+                self.restore_previous(current, previous_id, old.get("kind", ""))
+            except Exception as error:
+                print(f"Could not restore previous wallpaper: {error}", file=sys.stderr)
+            raise
+        state = {"id": item_id, "kind": kind, "target": self.current(), "restore": restore}
+        self.state.mkdir(parents=True, exist_ok=True)
+        fd, pending = tempfile.mkstemp(prefix="playback.", dir=self.state)
+        try:
+            with os.fdopen(fd, "w") as file:
+                json.dump(state, file)
+            os.replace(pending, self.playback)
+        finally:
+            if os.path.exists(pending):
+                os.unlink(pending)
+        return 0
+
+    def toggle(self):
+        item_id = self.active()
+        state = self.read_playback()
+        if not item_id:
+            return self.apply(state["id"]) if state.get("id") else 7
+        current = self.current()
+        restore = state.get("restore", "")
+        if not Path(restore).is_file():
+            restore = self.static_background(current)
+        self.stop_scene()
+        try:
+            self.set_background(restore)
+        except Exception:
+            try:
+                self.restore_previous(current, item_id, state.get("kind", ""))
+            except Exception as error:
+                print(f"Could not restore previous wallpaper: {error}", file=sys.stderr)
+            raise
+        return 0
+
+    def run(self, action, item_id=""):
+        if action == "status":
+            state = self.read_playback()
+            if state.get("target") and state["target"] != self.current() and self.state.is_dir():
+                with (self.state / "lock").open("w") as lock:
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        if self.read_playback().get("target") != self.current():
+                            self.stop_scene()
+                    except BlockingIOError:
+                        pass
+            print(self.active(), end="")
+            return 0
+        self.state.mkdir(parents=True, exist_ok=True)
+        with (self.state / "lock").open("w") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return 1
+            return self.apply(item_id) if action == "apply" else self.toggle()
+
+
+class MissingRenderer(Exception):
+    pass
+
+
 def main():
     action = sys.argv[1]
     if action == "dependencies":
@@ -48,12 +249,16 @@ def main():
             return 1
         print(path)
         return 0
+    if action in {"status", "apply", "toggle"}:
+        return Wallpaper(load_settings(sys.argv[2])).run(action, sys.argv[3] if len(sys.argv) > 3 else "")
     return 2
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, UnicodeError, ValueError) as error:
-        print(f"Configuration error: {error}", file=sys.stderr)
+    except MissingRenderer:
+        sys.exit(6)
+    except (OSError, UnicodeError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
+        print(f"Wallpaper error: {error}", file=sys.stderr)
         sys.exit(1)
