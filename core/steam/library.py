@@ -114,14 +114,15 @@ def items(apps, item_id=None):
     return sorted(found.values(), key=lambda item: item["title"].casefold())
 
 
-def main():
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
     try:
-        settings = load_settings(sys.argv[1])
+        settings = load_settings(args[0])
     except ConfigError as error:
         print(str(error), file=sys.stderr)
         sys.exit(9)
     apps = steam_apps(settings)
-    action = sys.argv[2]
+    action = args[1]
     if action == "assets":
         for appdir in apps:
             candidate = appdir / "common/wallpaper_engine/assets"
@@ -130,7 +131,7 @@ def main():
                 return
         sys.exit(1)
     if action == "find":
-        item_id = sys.argv[3]
+        item_id = args[2]
         if not ITEM_ID.fullmatch(item_id):
             sys.exit(1)
         result = items(apps, item_id)

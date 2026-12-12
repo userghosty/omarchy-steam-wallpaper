@@ -71,8 +71,7 @@ BarWidget {
     openedStore = false
     catalogFailed = false
     gallery.positionViewAtBeginning()
-    const scriptPath = script.replace(/plugin\.py$/, "core/steam/catalog.py")
-    catalogProc.command = ["python", scriptPath, searchTerm, String(page)]
+    catalogProc.command = ["python", script, "catalog", searchTerm, String(page)]
     catalogProc.running = true
   }
 
