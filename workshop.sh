@@ -279,11 +279,16 @@ case "${1:-}" in
     flock -n 9 || exit 1
     if [[ $1 == apply ]]; then
       apply_item "${2:-}"
-    elif [[ -n $(active_id) ]]; then
+    elif id=$(active_id) && [[ -n $id ]]; then
+      previous_kind=$(playback_field kind)
+      current=$(current_background)
       restore=$(playback_field restore)
       if [[ ! -f $restore ]]; then restore=$(static_background "$(current_background)"); fi
       stop_scene
-      set_background "$restore"
+      if ! set_background "$restore"; then
+        restore_previous "$current" "$id" "$previous_kind" || printf 'Could not restore previous wallpaper.\n' >&2
+        exit 1
+      fi
     else
       id=$(playback_field id)
       [[ -n $id ]] || exit 7
