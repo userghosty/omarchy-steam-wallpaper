@@ -9,7 +9,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from core.wallpaper import playback as backend
+from core.config import load_settings
+from core.paths import find_tool, state_dir
 from core.steam import library
 
 
@@ -43,8 +44,8 @@ def verify_license(steamcmd, user, state, env):
 def download(config_path, item_id):
     if not library.ITEM_ID.fullmatch(item_id):
         return 1
-    settings = backend.load_settings(config_path)
-    state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "omarchy/kaba4ok.live-wallpaper"
+    settings = load_settings(config_path)
+    state = state_dir()
     os.umask(0o077)
     state.mkdir(parents=True, exist_ok=True)
     with (state / "download.lock").open("w") as lock:
@@ -52,7 +53,7 @@ def download(config_path, item_id):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return 8
-        steamcmd = backend.find_tool(settings, "steamcmd", "steamcmd")
+        steamcmd = find_tool(settings, "steamcmd", "steamcmd")
         if not steamcmd:
             return 5
         try:

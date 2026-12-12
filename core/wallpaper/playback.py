@@ -1,59 +1,31 @@
 """Python helpers for the wallpaper widget's gradual migration."""
 
-import json
 import fcntl
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
 from core.steam import library
-from core.config import load_settings
+from core.paths import current_background, state_dir
+from core.wallpaper.renderer import MissingRenderer, SceneRenderer
+from core.wallpaper.state import read_state, save_state
 
 
-def find_tool(settings, key, executable):
-    configured = settings.get(key) or ""
-    if not isinstance(configured, str):
-        raise ValueError(f"Invalid {key} path")
-    if configured:
-        path = Path(configured)
-        return str(path) if path.is_absolute() and path.is_file() and os.access(path, os.X_OK) else None
-    found = shutil.which(executable)
-    if found:
-        return found
-    if key == "renderer":
-        path = Path.home() / ".local/opt/steam-workshop-renderer/linux-wallpaperengine"
-        if path.is_file() and os.access(path, os.X_OK):
-            return str(path)
-    return None
-
-
-class Wallpaper:
-    unit = "kaba4ok-steam-wallpaper.service"
-    startup_timeout = 80
-    startup_interval = 0.15
-    startup_stable_polls = 4
+class Wallpaper(SceneRenderer):
 
     def __init__(self, settings):
         self.settings = settings
-        self.state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "omarchy/kaba4ok.live-wallpaper"
-        self.background = Path.home() / ".local/state/omarchy/current/background"
+        self.state = state_dir()
+        self.background = current_background()
         self.playback = self.state / "playback.json"
 
     def current(self):
         return str(self.background.resolve()) if self.background.exists() else ""
 
     def read_playback(self):
-        try:
-            return json.loads(self.playback.read_text())
-        except FileNotFoundError:
-            return {}
-
-    def scene_active(self):
-        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", self.unit]).returncode == 0
+        return read_state(self.playback)
 
     def active(self):
         state = self.read_playback()
@@ -62,10 +34,6 @@ class Wallpaper:
         if state.get("kind") == "scene" and not self.scene_active():
             return ""
         return state.get("id", "")
-
-    def stop_scene(self):
-        if self.scene_active():
-            subprocess.run(["systemctl", "--user", "stop", self.unit], check=True)
 
     def set_background(self, path):
         target = str(Path(path).resolve(strict=True))
@@ -97,55 +65,6 @@ class Wallpaper:
         if not found:
             raise RuntimeError("Wallpaper not found")
         return found[0]
-
-    def scene_tools(self):
-        renderer = find_tool(self.settings, "renderer", "linux-wallpaperengine")
-        assets = self.settings.get("assets") or ""
-        if not assets:
-            for app in library.steam_apps(self.settings):
-                candidate = app / "common/wallpaper_engine/assets"
-                if candidate.is_dir():
-                    assets = str(candidate)
-                    break
-        if not renderer or not isinstance(assets, str) or not Path(assets).is_absolute() or not Path(assets).is_dir():
-            raise MissingRenderer()
-        return renderer, assets
-
-    def start_scene(self, path, renderer, assets):
-        monitors = json.loads(subprocess.check_output(["hyprctl", "-j", "monitors"]))
-        if not monitors:
-            raise RuntimeError("No monitors found")
-        with tempfile.TemporaryDirectory(prefix="steam-wallpaper-ready.", dir=os.environ.get("XDG_RUNTIME_DIR", "/tmp")) as trial:
-            frame = str(Path(trial) / "frame.png")
-            cmd = ["systemd-run", "--user", "--quiet", "--collect", "--unit", self.unit, "--property=Type=exec",
-                   "--setenv=WAYLAND_DISPLAY=" + os.environ["WAYLAND_DISPLAY"],
-                   "--setenv=HYPRLAND_INSTANCE_SIGNATURE=" + os.environ["HYPRLAND_INSTANCE_SIGNATURE"],
-                   renderer, "--assets-dir", assets, "--layer", "bottom", "--fps", "30", "--fps-battery", "15",
-                   "--silent", "--disable-mouse", "--screenshot", frame]
-            for monitor in monitors:
-                cmd.extend(["--screen-root", monitor["name"], "--bg", path, "--scaling", "fill", "--render-scale", "0.75"])
-            subprocess.run(cmd, check=True)
-            try:
-                stable_polls = 0
-                for _ in range(self.startup_timeout):
-                    if Path(frame).is_file() and Path(frame).stat().st_size:
-                        stable_polls += 1
-                    else:
-                        stable_polls = 0
-                    if not self.scene_active():
-                        if stable_polls:
-                            raise RuntimeError("Renderer stopped after creating a frame")
-                        raise RuntimeError("Renderer stopped before starting")
-                    # A single frame only proves that rendering began. Require the
-                    # service to stay active for several consecutive polls, since
-                    # it can still exit immediately after writing the frame.
-                    if stable_polls >= self.startup_stable_polls:
-                        return
-                    time.sleep(self.startup_interval)
-                raise RuntimeError("Renderer startup timed out")
-            except Exception:
-                self.stop_scene()
-                raise
 
     def restore_previous(self, current, previous_id, previous_kind):
         self.set_background(current)
@@ -179,14 +98,7 @@ class Wallpaper:
                 self.start_scene(item["dir"], renderer, assets)
             self.set_background(target)
             state = {"id": item_id, "kind": kind, "target": self.current(), "restore": restore}
-            fd, pending = tempfile.mkstemp(prefix="playback.", dir=self.state)
-            try:
-                with os.fdopen(fd, "w") as file:
-                    json.dump(state, file)
-                os.replace(pending, self.playback)
-            finally:
-                if os.path.exists(pending):
-                    os.unlink(pending)
+            save_state(self.playback, state)
         except Exception:
             self.stop_scene()
             try:
@@ -236,35 +148,3 @@ class Wallpaper:
             except BlockingIOError:
                 return 1
             return self.apply(item_id) if action == "apply" else self.toggle()
-
-
-class MissingRenderer(Exception):
-    pass
-
-
-def main():
-    action = sys.argv[1]
-    if action == "dependencies":
-        for program in ("python", "jq", "curl", "inotifywait"):
-            if not shutil.which(program):
-                print(program)
-        return 0
-    if action == "find-tool":
-        path = find_tool(load_settings(sys.argv[2]), sys.argv[3], sys.argv[4])
-        if not path:
-            return 1
-        print(path)
-        return 0
-    if action in {"status", "apply", "toggle"}:
-        return Wallpaper(load_settings(sys.argv[2])).run(action, sys.argv[3] if len(sys.argv) > 3 else "")
-    return 2
-
-
-if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except MissingRenderer:
-        sys.exit(6)
-    except (OSError, UnicodeError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
-        print(f"Wallpaper error: {error}", file=sys.stderr)
-        sys.exit(1)

@@ -7,13 +7,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from core.wallpaper import playback as backend
+from core.config import load_settings
+from core.paths import find_tool, state_dir
 from core.steam.downloads import verify_license
 
 
 def signin(config_path):
-    settings = backend.load_settings(config_path)
-    state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "omarchy/kaba4ok.live-wallpaper"
+    settings = load_settings(config_path)
+    state = state_dir()
     os.umask(0o077)
     state.mkdir(parents=True, exist_ok=True)
     with (state / "download.lock").open("w") as lock:
@@ -22,7 +23,7 @@ def signin(config_path):
         except BlockingIOError:
             print("SteamCMD is unavailable or already in use.")
             return 1
-        steamcmd = backend.find_tool(settings, "steamcmd", "steamcmd")
+        steamcmd = find_tool(settings, "steamcmd", "steamcmd")
         if not steamcmd:
             print("SteamCMD is unavailable or already in use.")
             return 1

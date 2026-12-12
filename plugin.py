@@ -10,13 +10,14 @@ from core.wallpaper import playback as backend
 from core.steam import library
 from core.steam import downloads as steam_download
 from core.steam import auth as steam_signin
-from core.config import ConfigError
+from core.config import ConfigError, load_settings
+from core.paths import config_file, state_dir
 
 
 def main():
     action = sys.argv[1] if len(sys.argv) > 1 else ""
-    config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "omarchy/steam-wallpaper.json"
-    state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "omarchy/kaba4ok.live-wallpaper"
+    config = config_file()
+    state = state_dir()
     if action == "dependencies":
         for program in ("python", "curl", "inotifywait"):
             if not shutil.which(program):
@@ -39,7 +40,7 @@ def main():
     if action == "steam-signin":
         return steam_signin.signin(str(config))
     if action in {"status", "apply", "toggle"}:
-        return backend.Wallpaper(backend.load_settings(config)).run(action, sys.argv[2] if len(sys.argv) > 2 else "")
+        return backend.Wallpaper(load_settings(config)).run(action, sys.argv[2] if len(sys.argv) > 2 else "")
     return 2
 
 
