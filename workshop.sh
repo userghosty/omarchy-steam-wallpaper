@@ -74,29 +74,6 @@ steam_signin() (
   return "$result"
 )
 
-download_item() (
-  local id="$1" user log item kind
-  [[ $id =~ ^[0-9]{1,20}$ ]] || return 1
-  steam_ready || return $?
-  [[ -s $steam_user_file ]] || return 3
-  user=$(<"$steam_user_file")
-  [[ $user =~ ^[A-Za-z0-9_.-]{2,64}$ && ${user,,} != anonymous ]] || return 3
-  log=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/steam-workshop-download.XXXXXXXX")
-  trap 'rm -f -- "$log"' EXIT
-
-  verify_steam_license "$user" "$log" || return $?
-  printf '%s\n' license-verified
-  timeout 600 "$steamcmd" +@ShutdownOnFailedCommand 1 +login "$user" \
-    +workshop_download_item 431960 "$id" +quit </dev/null >"$log" 2>&1 || return 1
-  grep -aqF "Success. Downloaded item $id to" "$log" || return 1
-  item=$(library find "$id") || return 1
-  kind=$(jq -er '.kind | select(. == "video" or . == "scene")' <<<"$item") || return 2
-  if [[ $kind == scene ]]; then
-    [[ -s $(jq -er '.dir' <<<"$item")/scene.pkg ]] || return 1
-  else
-    [[ -s $(jq -er '.file' <<<"$item") ]] || return 1
-  fi
-)
 
 case "${1:-}" in
   dependencies)
@@ -109,7 +86,7 @@ case "${1:-}" in
     fi
     ;;
   list) library list ;;
-  download) download_item "${2:-}" ;;
+  download) python "$plugin_dir/steam_download.py" "$config_file" "${2:-}" ;;
   steam-signin) steam_signin ;;
   steam-session) if [[ -s $steam_user_file ]]; then stat -c %y -- "$steam_user_file"; fi ;;
   status|apply|toggle) python "$plugin_dir/backend.py" "$1" "$config_file" "${2:-}" ;;
