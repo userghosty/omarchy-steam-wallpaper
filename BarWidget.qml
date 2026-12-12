@@ -524,6 +524,18 @@ BarWidget {
     stdout: StdioCollector {
       onStreamFinished: root.activeId = text.trim()
     }
+    onExited: function(code) {
+      if (code !== 0) root.activeId = ""
+    }
+  }
+
+  Timer {
+    interval: 10000
+    repeat: true
+    running: root.activeId !== ""
+    onTriggered: {
+      if (!statusProc.running && !applyProc.running) statusProc.running = true
+    }
   }
 
   Process {
