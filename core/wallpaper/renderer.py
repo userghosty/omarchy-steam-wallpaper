@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from core.paths import find_tool
+from core.constants import SCENE_UNIT
 from core.steam import library
 
 
@@ -16,7 +17,7 @@ class MissingRenderer(Exception):
 
 
 class SceneRenderer:
-    unit = "kaba4ok-steam-wallpaper.service"
+    unit = SCENE_UNIT
     startup_timeout = 80
     startup_interval = 0.15
     startup_stable_polls = 4

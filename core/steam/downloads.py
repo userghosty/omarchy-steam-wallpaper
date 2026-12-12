@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 from core.config import load_settings
+from core.constants import APP_ID
 from core.paths import find_tool, state_dir
 from core.steam import library
 
@@ -33,12 +34,12 @@ def run_steamcmd(command, state, env, log, timeout):
 def verify_license(steamcmd, user, state, env):
     with tempfile.TemporaryFile() as log:
         result = run_steamcmd([steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user,
-                               "+licenses_for_app", "431960", "+quit"], state, env, log, 35)
+                               "+licenses_for_app", APP_ID, "+quit"], state, env, log, 35)
         if result != 0:
             return ExitCode.SIGN_IN_REQUIRED
         log.seek(0)
         output = log.read()
-        if b"No active license found for appID 431960." in output:
+        if f"No active license found for appID {APP_ID}.".encode() in output:
             return ExitCode.NO_LICENSE
         return ExitCode.SUCCESS if re.search(rb"License packageID [0-9]+:", output) else ExitCode.SIGN_IN_REQUIRED
 
@@ -71,7 +72,7 @@ def download(config_path, item_id):
         print("license-verified", flush=True)
         with tempfile.TemporaryFile() as log:
             base = [steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user]
-            result = run_steamcmd(base + ["+workshop_download_item", "431960", item_id, "+quit"],
+            result = run_steamcmd(base + ["+workshop_download_item", APP_ID, item_id, "+quit"],
                                   state, env, log, 600)
             if result != 0:
                 return ExitCode.FAILURE

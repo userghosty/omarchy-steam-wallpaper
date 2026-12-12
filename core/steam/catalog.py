@@ -6,6 +6,7 @@ import subprocess
 import sys
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlencode, urlsplit
+from core.constants import APP_ID
 
 STEAM_HOST = "steamcommunity.com"
 THUMB_HOSTS = {"images.steamusercontent.com", "steamuserimages-a.akamaihd.net"}
@@ -74,7 +75,7 @@ def main(argv=None):
     query = args[0].strip()[:100]
     page = min(100, max(1, int(args[1])))
     params = urlencode({
-        "appid": "431960",
+        "appid": APP_ID,
         "section": "readytouseitems",
         "browsesort": "textsearch" if query else "trend",
         "searchtext": query,
@@ -88,7 +89,7 @@ def main(argv=None):
         ],
         timeout=14,
     )
-    if b"431960" not in html:
+    if APP_ID.encode() not in html:
         raise ValueError("Unexpected Steam Workshop response")
     parser = WorkshopPage()
     parser.feed(html.decode("utf-8", errors="replace"))
