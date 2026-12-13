@@ -40,5 +40,14 @@
   "catalogSearch": "Название, ссылка Steam или ID",
   "librarySearch": "Поиск по скачанным обоям",
   "activeWallpaper": "На рабочем столе: %1",
-  "inactiveWallpaper": "Обои мастерской не активны"
+  "inactiveWallpaper": "Обои мастерской не активны",
+  "filterType": "Тип:",
+  "filterType_all": "Все",
+  "filterType_scene": "Сцены",
+  "filterType_video": "Видео",
+  "filterRating": "Рейтинг:",
+  "filterRating_all": "Все",
+  "filterRating_everyone": "0+",
+  "filterRating_questionable": "12+",
+  "filterRating_mature": "18+"
 }

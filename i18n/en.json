@@ -40,5 +40,14 @@
   "catalogSearch": "Wallpaper name, Steam link or ID",
   "librarySearch": "Search downloaded wallpapers",
   "activeWallpaper": "Now playing: %1",
-  "inactiveWallpaper": "No Workshop wallpaper active"
+  "inactiveWallpaper": "No Workshop wallpaper active",
+  "filterType": "Type:",
+  "filterType_all": "All",
+  "filterType_scene": "Scenes",
+  "filterType_video": "Video",
+  "filterRating": "Rating:",
+  "filterRating_all": "All",
+  "filterRating_everyone": "0+",
+  "filterRating_questionable": "12+",
+  "filterRating_mature": "18+"
 }

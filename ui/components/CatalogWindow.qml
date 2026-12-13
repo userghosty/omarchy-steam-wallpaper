@@ -19,6 +19,8 @@ FloatingWindow {
   maximumSize: minimumSize
 
   property bool online: true
+  property string typeFilter: "all"
+  property string ratingFilter: "all"
   property var wallpapers: []
   property var catalogRows: []
   property int page: 1
@@ -39,6 +41,7 @@ FloatingWindow {
 
   signal closeRequested()
   signal tabRequested(bool online)
+  signal filtersRequested(string kind, string rating)
   signal searchRequested(string query)
   signal pageRequested(int page)
   signal refreshRequested()
@@ -56,7 +59,8 @@ FloatingWindow {
   readonly property var matchingItem: wallpapers.find(item => item.workshopId === linkId)
   readonly property var activeItem: wallpapers.find(item => item.workshopId === activeId)
   readonly property var rows: online ? catalogRows : wallpapers.filter(item =>
-    linkId ? item.workshopId === linkId : item.title.toLowerCase().includes(query.toLowerCase()))
+    (typeFilter === "all" || item.kind === typeFilter) &&
+    (linkId ? item.workshopId === linkId : item.title.toLowerCase().includes(query.toLowerCase())))
 
   function workshopId(value) {
     if (/^[0-9]{1,20}$/.test(value)) return value
@@ -180,7 +184,7 @@ FloatingWindow {
           bordered: true
           focusable: true
           enabled: root.linkId
-            ? !root.libraryBusy && !root.libraryFailed && !root.applying
+            ? (!root.online || root.ratingFilter === "all") && !root.libraryBusy && !root.libraryFailed && !root.applying
               && !root.isUnsupported(root.matchingItem) && (!!root.matchingItem || !root.downloading)
             : root.online && !root.catalogBusy
           onClicked: root.submitSearch()
@@ -193,6 +197,36 @@ FloatingWindow {
           focusable: true
           enabled: !root.libraryBusy && (!root.online || !root.catalogBusy)
           onClicked: root.refreshRequested()
+        }
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Commons.Style.space(5)
+
+        Label { text: strings.t("filterType") }
+        Repeater {
+          model: ["all", "scene", "video"]
+          delegate: CatalogTab {
+            required property string modelData
+            text: strings.t("filterType_" + modelData)
+            current: root.typeFilter === modelData
+            enabled: !root.online || !root.catalogBusy
+            onClicked: root.filtersRequested(modelData, root.ratingFilter)
+          }
+        }
+        Item { Layout.fillWidth: true }
+        Label { visible: root.online; text: strings.t("filterRating") }
+        Repeater {
+          model: ["all", "everyone", "questionable", "mature"]
+          delegate: CatalogTab {
+            required property string modelData
+            visible: root.online
+            text: strings.t("filterRating_" + modelData)
+            current: root.ratingFilter === modelData
+            enabled: !root.catalogBusy
+            onClicked: root.filtersRequested(root.typeFilter, modelData)
+          }
         }
       }
 

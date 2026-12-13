@@ -3,6 +3,7 @@ import io
 import json
 import subprocess
 import unittest
+from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
 from core.steam import catalog
@@ -54,6 +55,23 @@ class CatalogTests(unittest.TestCase):
         url = fetch.call_args.args[0][-1]
         self.assertIn("browsesort=trend", url)
         self.assertIn("p=1", url)
+
+    def test_filters_are_combined_with_search_and_page(self):
+        html = ("431960" + SEARCH).encode()
+        with patch("core.steam.catalog.subprocess.check_output", return_value=html) as fetch, \
+             contextlib.redirect_stdout(io.StringIO()):
+            catalog.main(["forest", "2", "video", "everyone"])
+        params = parse_qs(urlsplit(fetch.call_args.args[0][-1]).query)
+        self.assertEqual(params["requiredtags[0]"], ["Video"])
+        self.assertEqual(params["requiredtags[1]"], ["Everyone"])
+        self.assertEqual(params["searchtext"], ["forest"])
+        self.assertEqual(params["p"], ["2"])
+
+    def test_invalid_filter_is_rejected_before_fetch(self):
+        with patch("core.steam.catalog.subprocess.check_output") as fetch:
+            with self.assertRaises(ValueError):
+                catalog.main(["", "1", "scene", "invalid"])
+        fetch.assert_not_called()
 
     def test_network_failure_is_not_an_empty_result(self):
         for error in (subprocess.CalledProcessError(22, "curl"), subprocess.TimeoutExpired("curl", 14)):

@@ -30,7 +30,7 @@ def main():
         library.main([str(config), "list"])
         return ExitCode.SUCCESS
     if action == "catalog":
-        catalog.main(sys.argv[2:4])
+        catalog.main(sys.argv[2:6])
         return ExitCode.SUCCESS
     if action == "steam-session":
         userfile = state / "steam-user"

@@ -26,6 +26,8 @@ Ui.BarWidget {
   property var results: []
   property int page: 1
   property string searchTerm: ""
+  property string typeFilter: "all"
+  property string ratingFilter: "all"
   property bool catalogFailed: false
   property bool catalogPartial: false
   property bool openedStore: false
@@ -75,7 +77,7 @@ Ui.BarWidget {
     openedStore = false
     catalogFailed = false
     catalogPartial = false
-    catalogProc.command = ["python", script, "catalog", searchTerm, String(page)]
+    catalogProc.command = ["python", script, "catalog", searchTerm, String(page), typeFilter, ratingFilter]
     catalogProc.running = true
   }
 
@@ -135,6 +137,8 @@ Ui.BarWidget {
     visible: root.catalogOpen
     ownerScreen: root.QsWindow.window?.screen ?? null
     online: root.online
+    typeFilter: root.typeFilter
+    ratingFilter: root.ratingFilter
     wallpapers: root.wallpapers
     catalogRows: root.catalogRows
     page: root.page
@@ -168,6 +172,12 @@ Ui.BarWidget {
     onPageRequested: function(page) {
       catalog.resetScroll()
       root.browse(root.searchTerm, page)
+    }
+    onFiltersRequested: function(kind, rating) {
+      root.typeFilter = kind
+      root.ratingFilter = rating
+      catalog.resetScroll()
+      if (root.online) root.browse(root.searchTerm, 1)
     }
     onRefreshRequested: {
       catalog.resetScroll()

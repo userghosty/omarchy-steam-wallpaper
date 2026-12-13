@@ -74,13 +74,23 @@ def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     query = args[0].strip()[:100] if args else ""
     page = min(100, max(1, int(args[1]))) if len(args) > 1 else 1
-    params = urlencode({
+    kind = args[2] if len(args) > 2 else "all"
+    rating = args[3] if len(args) > 3 else "all"
+    kinds = {"all": None, "scene": "Scene", "video": "Video"}
+    ratings = {"all": None, "everyone": "Everyone", "questionable": "Questionable", "mature": "Mature"}
+    if kind not in kinds or rating not in ratings:
+        raise ValueError("Invalid catalog filter")
+    params = {
         "appid": APP_ID,
         "section": "readytouseitems",
         "browsesort": "textsearch" if query else "trend",
         "searchtext": query,
         "p": page,
-    })
+    }
+    tags = [tag for tag in (kinds[kind], ratings[rating]) if tag]
+    for index, tag in enumerate(tags):
+        params[f"requiredtags[{index}]"] = tag
+    params = urlencode(params)
     html = subprocess.check_output(
         [
             "curl", "--fail", "--silent", "--show-error", "--compressed",

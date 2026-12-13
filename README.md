@@ -46,6 +46,8 @@ This version uses its own playback and SteamCMD account state; it does not autom
 2. Open **Downloaded** for items in your Steam library, or **Catalog** to browse and search Steam. The search field also accepts a Workshop URL or item ID. Press **Ctrl+F** to focus it or **Esc** to close the window.
 3. Choose **Apply** for a downloaded item. **Left-click** the bar icon to switch between the last wallpaper you applied with the widget and the wallpaper it replaced.
 
+Use the type and age-rating controls above the catalog to narrow Steam results. The Downloaded tab supports filtering by type. Age ratings use Steam's tags and are unavailable for local items. Steam may restrict results according to its own content policies.
+
 ### Download in the widget
 
 Install [Valve SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) and make the `steamcmd` executable available on your session's PATH, or configure its absolute path below. The official Linux archive provides a launcher named `steamcmd.sh`.
