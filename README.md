@@ -2,13 +2,13 @@
 
 English | [Русский](README.ru.md)
 
-[Omarchy Marketplace](https://omarchyplugins.com/plugin.html?id=kaba4ok.live-wallpaper) · [GitHub releases](https://github.com/userghosty/omarchy-steam-wallpaper/releases)
+[Omarchy Marketplace](https://omarchyplugins.com/plugin.html?id=kaba4ok.live-wallpaper) · [GitHub releases](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [Changelog](CHANGELOG.md)
 
 Browse, download, and apply Wallpaper Engine wallpapers from the Omarchy bar. Right-click the widget to open a separate catalog window with large previews, Steam search, and a downloaded library. Left-click to switch between your selected wallpaper and the previous desktop background.
 
 ![The wallpaper catalog showing a search for landscape wallpapers in Omarchy](docs/images/catalog.png)
 
-The catalog window shown here is available on `main`. The [v1.1.0 release](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.1.0) still uses the compact popup. The installation command below installs the current `main` branch. The current build was tested on Omarchy 4.6.1 with Hyprland (x86_64).
+The catalog window shown here was introduced in [v1.2.0](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.2.0). Run the installation command below to install from `main`. Tested on Omarchy 4.6.1 with Hyprland (x86_64).
 
 Development: [architecture](docs/ARCHITECTURE.md) · [testing](docs/TESTING.md) · [roadmap](docs/ROADMAP.md)
 

@@ -1,0 +1,15 @@
+# Changelog
+
+## 1.2.0
+
+- Open the Steam Workshop catalog in a separate window with large previews. Left-clicking the bar icon still toggles between the selected wallpaper and the previous desktop background.
+- Search the catalog by name or enter a Workshop link or ID to download or apply an item. Use the Downloaded tab to filter wallpapers already in the local library.
+- Show the currently active wallpaper in the window. Use Ctrl+F to focus the search field and Esc to close the window.
+- Add a catalog screenshot and an update troubleshooting note to the English and Russian READMEs.
+
+## 1.1.0
+
+- First public release of the Omarchy bar widget, with Workshop browsing, SteamCMD downloads, and support for local video and scene wallpapers.
+- Use default arguments when opening the Steam catalog without a query.
+- Launch scenes with options supported by the system linux-wallpaperengine build.
+- Report when Python is missing and document how to update and uninstall the plugin.

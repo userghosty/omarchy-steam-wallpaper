@@ -2,13 +2,13 @@
 
 [English](README.md) | Русский
 
-[Omarchy Marketplace](https://omarchyplugins.com/plugin.html?id=kaba4ok.live-wallpaper) · [Релизы на GitHub](https://github.com/userghosty/omarchy-steam-wallpaper/releases)
+[Omarchy Marketplace](https://omarchyplugins.com/plugin.html?id=kaba4ok.live-wallpaper) · [Релизы на GitHub](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [История версий](CHANGELOG.md)
 
 Виджет для панели Omarchy позволяет искать, скачивать и применять обои Wallpaper Engine из Steam Workshop. Правый клик открывает отдельное окно с крупными превью, поиском и вкладкой «Скачанные». Левый клик переключает между выбранными обоями и прежним фоном.
 
 ![Окно каталога Omarchy с результатами поиска обоев с пейзажами](docs/images/catalog.png)
 
-Окно на скриншоте уже доступно в ветке `main`. В [релизе v1.1.0](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.1.0) ещё используется компактное меню. Команда установки ниже загружает текущую ветку `main`. Текущая версия проверена на Omarchy 4.6.1 с Hyprland (x86_64).
+Окно на скриншоте появилось в [v1.2.0](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.2.0). Команда установки ниже загружает ветку `main`. Проверено на Omarchy 4.6.1 с Hyprland (x86_64).
 
 Разработка: [архитектура](docs/ARCHITECTURE.md) · [проверки](docs/TESTING.md) · [план](docs/ROADMAP.md)
 
