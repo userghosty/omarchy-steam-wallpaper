@@ -1,8 +1,6 @@
 {
   "tooltip": "Левый клик — вкл./выкл. · Правый — Steam Workshop",
-  "paste": "Ссылка Steam Workshop или ID",
   "openSteam": "Открыть Steam",
-  "downloaded": "Скачанные",
   "refresh": "Обновить",
   "apply": "Применить",
   "playing": "На рабочем столе",
@@ -14,7 +12,6 @@
   "configError": "Проверь omarchy/steam-wallpaper.json: файл или типы настроек некорректны.",
   "missingDependencies": "Не найдены программы (установка описана в README):",
   "catalog": "Каталог",
-  "query": "Название обоев",
   "find": "Найти",
   "download": "Скачать",
   "subscribe": "Нажми «Подписаться» в Steam. После загрузки обои появятся в разделе «Скачанные».",
@@ -35,7 +32,13 @@
   "signinNeeded": "Войди в SteamCMD, чтобы проверить лицензию Wallpaper Engine.",
   "noLicense": "На этом аккаунте Steam не найдена активная лицензия Wallpaper Engine.",
   "licenseReady": "Вход подтверждён. Нажми «Скачать».",
-  "steamcmdMissing": "Для загрузки из меню нужен SteamCMD. Можно открыть страницу в Steam.",
+  "steamcmdMissing": "Для загрузки из каталога нужен SteamCMD. Можно открыть страницу в Steam.",
   "rendererMissing": "Для этой сцены нужны linux-wallpaperengine и ресурсы Wallpaper Engine из Steam.",
-  "chooseWallpaper": "Выбери первые обои в меню Steam Workshop."
+  "chooseWallpaper": "Выбери первые обои в меню Steam Workshop.",
+  "close": "Закрыть",
+  "downloadedCount": "Скачанные (%1)",
+  "catalogSearch": "Название, ссылка Steam или ID",
+  "librarySearch": "Поиск по скачанным обоям",
+  "activeWallpaper": "На рабочем столе: %1",
+  "inactiveWallpaper": "Обои мастерской не активны"
 }

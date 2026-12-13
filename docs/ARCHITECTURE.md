@@ -5,7 +5,7 @@ Omarchy loads `BarWidget.qml` through `manifest.json`. The widget invokes `plugi
 - `core/config.py`, `core/paths.py`, `core/constants.py` and `core/errors.py` hold shared configuration, paths, identifiers and exit codes.
 - `core/steam/` reads the catalog and local libraries and manages SteamCMD authentication and downloads.
 - `core/wallpaper/` controls playback, the scene renderer and persistent state. Playback coordinates rollback when an operation fails.
-- `ui/components/` holds reusable QML components. `BarWidget.qml` remains the Omarchy entry point.
+- `ui/components/CatalogWindow.qml` displays the catalog and local library in a Quickshell window. It sends search, download and apply requests to `BarWidget.qml`, which owns the command processes and stays on the bar.
 - `tests/` contains isolated Python tests. External systems are simulated where possible.
 
 The interface to Omarchy and the paths under the user state directory remain unchanged. The renderer, SteamCMD and Omarchy are separate programs; this repository does not bundle them.

@@ -49,7 +49,7 @@ class WorkshopPage(HTMLParser):
         elif self.item_id:
             src = urlsplit(attrs.get("src") or "")
             if src.scheme == "https" and src.netloc in THUMB_HOSTS and len(src.path) <= 500:
-                query = urlencode({"imw": 160, "ima": "fit", "impolicy": "Letterbox"})
+                query = urlencode({"imw": 480, "ima": "fit", "impolicy": "Letterbox"})
                 self.items[self.item_id]["thumb"] = src._replace(query=query, fragment="").geturl()
 
     def handle_data(self, data):

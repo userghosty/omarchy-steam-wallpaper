@@ -1,0 +1,383 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import Quickshell
+import qs.Commons as Commons
+import qs.Ui
+
+FloatingWindow {
+  id: root
+  title: "Steam Workshop Wallpaper"
+  color: Commons.Color.background
+  property var ownerScreen: null
+  implicitWidth: Math.min(Commons.Style.space(1100), ownerScreen ? ownerScreen.width - Commons.Style.space(36) : Infinity)
+  implicitHeight: Math.min(Commons.Style.space(760), ownerScreen ? ownerScreen.height - Commons.Style.space(72) : Infinity)
+  // Hyprland floats fixed-size windows without a user window rule.
+  minimumSize: Qt.size(implicitWidth, implicitHeight)
+  maximumSize: minimumSize
+
+  property bool online: true
+  property var wallpapers: []
+  property var catalogRows: []
+  property int page: 1
+  property string activeId: ""
+  property bool applying: false
+  property bool downloading: false
+  property string downloadId: ""
+  property string downloadMessage: ""
+  property bool downloadFailed: false
+  property bool downloadNeedsSignin: false
+  property bool libraryBusy: false
+  property bool libraryFailed: false
+  property bool catalogBusy: false
+  property bool catalogPartial: false
+  property string missingDependencies: ""
+  property string statusMessage: ""
+  property bool statusWarning: false
+
+  signal closeRequested()
+  signal tabRequested(bool online)
+  signal searchRequested(string query)
+  signal pageRequested(int page)
+  signal refreshRequested()
+  signal itemRequested(string id, bool local)
+  signal openSteamRequested(string id)
+  signal signinRequested()
+
+  readonly property var typeScale: Commons.Style.font
+  readonly property var palette: Commons.Color.popups
+
+  property string catalogInput: ""
+  property string libraryInput: ""
+  readonly property string query: (online ? catalogInput : libraryInput).trim()
+  readonly property string linkId: workshopId(query)
+  readonly property var matchingItem: wallpapers.find(item => item.workshopId === linkId)
+  readonly property var activeItem: wallpapers.find(item => item.workshopId === activeId)
+  readonly property var rows: online ? catalogRows : wallpapers.filter(item =>
+    linkId ? item.workshopId === linkId : item.title.toLowerCase().includes(query.toLowerCase()))
+
+  function workshopId(value) {
+    if (/^[0-9]{1,20}$/.test(value)) return value
+    const match = value.match(/^https:\/\/steamcommunity\.com\/(?:sharedfiles|workshop)\/filedetails\/?\?([^#]+)(?:#.*)?$/i)
+    if (!match) return ""
+    const id = match[1].match(/(?:^|&)id=([0-9]{1,20})(?:&|$)/)
+    return id ? id[1] : ""
+  }
+
+  function isUnsupported(item) {
+    return !!item && (!item.remote || item.downloaded) && item.kind !== "video" && item.kind !== "scene"
+  }
+
+  function resetScroll() {
+    gallery.positionViewAtBeginning()
+  }
+
+  function submitSearch() {
+    if (!searchButton.enabled) return
+    if (linkId) itemRequested(linkId, !!matchingItem)
+    else searchRequested(query)
+  }
+
+  onOnlineChanged: resetScroll()
+
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../../i18n") }
+
+  Rectangle {
+    anchors.fill: parent
+    color: root.color
+
+    Shortcut {
+      sequence: "Escape"
+      onActivated: root.closeRequested()
+    }
+
+    Shortcut {
+      sequence: "Ctrl+F"
+      onActivated: search.forceActiveFocus()
+    }
+
+    ColumnLayout {
+      anchors.fill: parent
+      anchors.margins: Commons.Style.space(20)
+      spacing: Commons.Style.space(12)
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Commons.Style.space(10)
+
+        Label {
+          text: "󰋩"
+          color: Commons.Color.accent
+        }
+
+        Label {
+          Layout.fillWidth: true
+          text: root.title
+          font.pixelSize: root.typeScale.title
+          font.bold: true
+        }
+
+        Button {
+          text: "×"
+          tooltipText: strings.t("close")
+          focusable: true
+          onClicked: root.closeRequested()
+        }
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Commons.Style.space(6)
+
+        CatalogTab {
+          text: strings.t("catalog")
+          current: root.online
+          onClicked: root.tabRequested(true)
+        }
+
+        CatalogTab {
+          text: strings.t("downloadedCount").arg(Commons.I18n.formatNumber(root.wallpapers.length))
+          current: !root.online
+          onClicked: root.tabRequested(false)
+        }
+
+        Controls.TextField {
+          id: search
+          Layout.fillWidth: true
+          text: root.online ? root.catalogInput : root.libraryInput
+          placeholderText: strings.t(root.online ? "catalogSearch" : "librarySearch")
+          placeholderTextColor: Commons.Color.muted
+          color: root.palette.text
+          selectionColor: Commons.Color.accent
+          font.family: root.typeScale.family
+          font.pixelSize: root.typeScale.body
+          leftPadding: Commons.Style.space(9)
+          rightPadding: Commons.Style.space(9)
+          implicitHeight: searchButton.implicitHeight
+          selectByMouse: true
+          maximumLength: 300
+          background: Rectangle {
+            radius: Commons.Style.cornerRadius
+            color: Qt.tint(root.color, Qt.alpha(Commons.Color.foreground, 0.06))
+            border.color: search.activeFocus ? Commons.Color.accent : Qt.alpha(Commons.Color.foreground, 0.22)
+          }
+          onTextEdited: {
+            if (root.online) root.catalogInput = text
+            else {
+              root.libraryInput = text
+              root.resetScroll()
+            }
+          }
+          onAccepted: root.submitSearch()
+        }
+
+        Button {
+          id: searchButton
+          text: strings.t(!root.linkId ? "find" : root.isUnsupported(root.matchingItem)
+            ? "unsupportedShort" : root.matchingItem ? "apply" : "download")
+          bordered: true
+          focusable: true
+          enabled: root.linkId
+            ? !root.libraryBusy && !root.libraryFailed && !root.applying
+              && !root.isUnsupported(root.matchingItem) && (!!root.matchingItem || !root.downloading)
+            : root.online && !root.catalogBusy
+          onClicked: root.submitSearch()
+        }
+
+        Button {
+          iconText: "󰑐"
+          tooltipText: strings.t("refresh")
+          bordered: true
+          focusable: true
+          enabled: !root.libraryBusy && (!root.online || !root.catalogBusy)
+          onClicked: root.refreshRequested()
+        }
+      }
+
+      Item {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        GridView {
+          id: gallery
+          anchors.fill: parent
+          clip: true
+          boundsBehavior: Flickable.StopAtBounds
+          readonly property real gap: Commons.Style.space(12)
+          readonly property int columns: Math.max(1, Math.min(4, Math.floor(width / Commons.Style.space(290))))
+          cellWidth: Math.floor(width / columns)
+          cellHeight: Math.round((cellWidth - gap) * 9 / 16) + Commons.Style.space(48) + gap
+          model: root.rows
+          Controls.ScrollBar.vertical: Controls.ScrollBar {}
+
+          delegate: Rectangle {
+            id: card
+            required property var modelData
+            readonly property string itemId: modelData.workshopId
+            readonly property bool local: !modelData.remote || modelData.downloaded
+            readonly property bool playing: itemId === root.activeId
+            readonly property bool busy: root.downloading && itemId === root.downloadId
+
+            width: gallery.cellWidth - gallery.gap
+            height: gallery.cellHeight - gallery.gap
+            color: Qt.tint(root.color, Qt.alpha(Commons.Color.foreground, 0.06))
+            border.color: playing ? Commons.Color.accent : Qt.alpha(Commons.Color.foreground, 0.16)
+            radius: Commons.Style.cornerRadius
+            clip: true
+
+            ColumnLayout {
+              anchors.fill: parent
+              anchors.margins: Commons.Style.space(2)
+              spacing: 0
+
+              Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                Image {
+                  id: preview
+                  anchors.fill: parent
+                  source: !card.modelData.thumb ? "" : card.modelData.remote
+                    ? card.modelData.thumb : Commons.Util.fileUrl(card.modelData.thumb)
+                  sourceSize.width: 480
+                  sourceSize.height: 360
+                  fillMode: Image.PreserveAspectCrop
+                  asynchronous: true
+                }
+
+                Label {
+                  anchors.centerIn: parent
+                  visible: preview.status !== Image.Ready
+                  text: "󰋩"
+                  color: Commons.Color.muted
+                  font.pixelSize: root.typeScale.title
+                }
+              }
+
+              RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: Commons.Style.space(6)
+                spacing: Commons.Style.space(6)
+
+                Label {
+                  Layout.fillWidth: true
+                  text: card.modelData.title
+                  elide: Text.ElideRight
+                  font.bold: true
+                }
+
+                Button {
+                  text: strings.t(card.busy ? root.downloadMessage
+                    : root.isUnsupported(card.modelData) ? "unsupportedShort"
+                    : card.playing ? "playing" : card.local ? "apply" : "download")
+                  focusable: true
+                  bordered: true
+                  enabled: !card.playing && !root.isUnsupported(card.modelData) && !root.applying
+                    && (card.local || !root.downloading)
+                  onClicked: root.itemRequested(card.itemId, card.local)
+                }
+
+                Button {
+                  iconText: "󰏌"
+                  tooltipText: strings.t("openSteam")
+                  focusable: true
+                  onClicked: root.openSteamRequested(card.itemId)
+                }
+              }
+            }
+          }
+        }
+
+        Label {
+          anchors.centerIn: parent
+          width: Math.min(parent.width, Commons.Style.space(460))
+          visible: !root.rows.length
+          horizontalAlignment: Text.AlignHCenter
+          wrapMode: Text.Wrap
+          color: root.statusWarning ? Commons.Color.warning : Commons.Color.muted
+          text: root.statusMessage ? strings.t(root.statusMessage) : strings.t("noResults")
+        }
+      }
+
+      DownloadStatus {
+        Layout.fillWidth: true
+        message: root.downloadMessage ? strings.t(root.downloadMessage) : ""
+        failed: root.downloadFailed
+        actionVisible: root.downloadNeedsSignin || root.downloadMessage === "downloadError" || root.downloadMessage === "steamcmdMissing"
+        actionLabel: strings.t(root.downloadNeedsSignin ? "steamSignin" : "openSteam")
+        onActionTriggered: {
+          if (root.downloadNeedsSignin) root.signinRequested()
+          else root.openSteamRequested(root.downloadId)
+        }
+      }
+
+      Label {
+        Layout.fillWidth: true
+        visible: root.missingDependencies !== ""
+        text: strings.t("missingDependencies") + " " + root.missingDependencies
+        color: Commons.Color.warning
+        wrapMode: Text.Wrap
+      }
+
+      Label {
+        Layout.fillWidth: true
+        visible: root.online && root.catalogPartial && !root.catalogBusy
+        text: strings.t("catalogPartial")
+        color: Commons.Color.warning
+        wrapMode: Text.Wrap
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Commons.Style.space(6)
+
+        Label {
+          Layout.fillWidth: true
+          text: root.statusMessage && root.rows.length ? strings.t(root.statusMessage)
+            : root.activeItem ? strings.t("activeWallpaper").arg(root.activeItem.title)
+            : strings.t("inactiveWallpaper")
+          color: root.statusWarning && root.rows.length ? Commons.Color.warning : Commons.Color.muted
+          elide: Text.ElideRight
+        }
+
+        Button {
+          visible: root.online
+          text: strings.t("previous")
+          focusable: true
+          enabled: root.page > 1 && !root.catalogBusy
+          onClicked: root.pageRequested(root.page - 1)
+        }
+
+        Label {
+          visible: root.online
+          text: Commons.I18n.formatNumber(root.page)
+          color: Commons.Color.muted
+        }
+
+        Button {
+          visible: root.online
+          text: strings.t("next")
+          focusable: true
+          enabled: root.page < 100 && root.catalogRows.length > 0 && !root.catalogBusy
+          onClicked: root.pageRequested(root.page + 1)
+        }
+      }
+    }
+  }
+
+  component CatalogTab: Button {
+    property bool current: false
+    focusable: true
+    foreground: current ? Commons.Color.accent : root.palette.text
+    background: current ? Qt.tint(root.color, Qt.alpha(Commons.Color.accent, 0.18)) : "transparent"
+  }
+
+  component Label: Text {
+    textFormat: Text.PlainText
+    color: root.palette.text
+    font.family: root.typeScale.family
+    font.pixelSize: root.typeScale.body
+  }
+}

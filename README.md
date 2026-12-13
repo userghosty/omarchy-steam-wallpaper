@@ -34,8 +34,8 @@ This version uses its own playback and SteamCMD account state; it does not autom
 
 ## Use
 
-1. **Right-click** the picture icon in the top bar to open Steam Workshop.
-2. Open **Downloaded** for items in your Steam library, or **Catalog** to browse or search Steam. You can also paste a Workshop URL or item ID.
+1. **Right-click** the picture icon in the top bar to open the Steam Workshop catalog in a separate window.
+2. Open **Downloaded** for items in your Steam library, or **Catalog** to browse and search Steam. The search field also accepts a Workshop URL or item ID. Press **Ctrl+F** to focus it or **Esc** to close the window.
 3. Choose **Apply** for a downloaded item. **Left-click** the bar icon to switch between the last wallpaper you applied with the widget and the wallpaper it replaced.
 
 ### Download in the widget

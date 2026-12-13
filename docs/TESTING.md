@@ -41,3 +41,9 @@ service. These are short samples on one machine.
 A staged copy also passed Omarchy validation and rendered its bar widget
 without existing plugin settings or playback state. A clean Omarchy
 installation on a separate system still needs verification.
+
+For the separate catalog window, also check that right click opens a floating
+window, Esc closes it, and left click still toggles playback. Verify a Steam
+search and its next page, filter downloaded items, and apply one item.
+For the download flow, verify both the prompt when SteamCMD needs a new
+sign-in and that a successful download refreshes the downloaded tab.

@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons as Commons
-import qs.Commons
 import qs.Ui
 
 RowLayout {
   id: root
+  readonly property var typeScale: Commons.Style.font
   property string message: ""
   property bool failed: false
   property bool actionVisible: false
@@ -19,8 +19,8 @@ RowLayout {
     text: root.message
     textFormat: Text.PlainText
     color: root.failed ? Commons.Color.warning : Commons.Color.muted
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
+    font.family: root.typeScale.family
+    font.pixelSize: root.typeScale.body
     wrapMode: Text.Wrap
   }
 

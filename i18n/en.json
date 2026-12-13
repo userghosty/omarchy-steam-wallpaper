@@ -1,8 +1,6 @@
 {
   "tooltip": "Left click — toggle · Right click — Steam Workshop",
-  "paste": "Steam Workshop link or ID",
   "openSteam": "Open Steam",
-  "downloaded": "Downloaded",
   "refresh": "Refresh",
   "apply": "Apply",
   "playing": "Now playing",
@@ -14,7 +12,6 @@
   "configError": "Check omarchy/steam-wallpaper.json: the file or setting types are invalid.",
   "missingDependencies": "Missing programs (see README for installation):",
   "catalog": "Catalog",
-  "query": "Wallpaper name",
   "find": "Search",
   "download": "Download",
   "subscribe": "Click Subscribe in Steam. After the download, find it under Downloaded.",
@@ -35,7 +32,13 @@
   "signinNeeded": "Sign in to SteamCMD to verify your Wallpaper Engine license.",
   "noLicense": "This Steam account has no active Wallpaper Engine license.",
   "licenseReady": "Sign-in verified. Press Download.",
-  "steamcmdMissing": "Install SteamCMD to download in the menu, or open the item in Steam.",
+  "steamcmdMissing": "Install SteamCMD to download in the catalog, or open the item in Steam.",
   "rendererMissing": "This scene needs linux-wallpaperengine and the Wallpaper Engine assets from Steam.",
-  "chooseWallpaper": "Choose your first wallpaper from the Steam Workshop menu."
+  "chooseWallpaper": "Choose your first wallpaper from the Steam Workshop catalog.",
+  "close": "Close",
+  "downloadedCount": "Downloaded (%1)",
+  "catalogSearch": "Wallpaper name, Steam link or ID",
+  "librarySearch": "Search downloaded wallpapers",
+  "activeWallpaper": "Now playing: %1",
+  "inactiveWallpaper": "No Workshop wallpaper active"
 }
