@@ -53,6 +53,24 @@ class CatalogTests(unittest.TestCase):
                 with self.assertRaises(type(error)):
                     catalog.main(["miku", "1"])
 
+    def test_partial_catalog_keeps_valid_rows_and_emits_warning(self):
+        html = ("431960" + SEARCH + item("123", "Good")
+                + item("456", "Missing image", "https://example.com/image.jpg")).encode()
+        out, err = io.StringIO(), io.StringIO()
+        with patch("core.steam.catalog.subprocess.check_output", return_value=html), \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            catalog.main(["miku", "1"])
+        self.assertEqual([row["workshopId"] for row in json.loads(out.getvalue())], ["123"])
+        self.assertEqual(err.getvalue().strip(), "CATALOG_PARTIAL")
+
+    def test_complete_catalog_does_not_emit_warning(self):
+        html = ("431960" + SEARCH + item("123", "Good")).encode()
+        err = io.StringIO()
+        with patch("core.steam.catalog.subprocess.check_output", return_value=html), \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            catalog.main(["miku", "1"])
+        self.assertEqual(err.getvalue(), "")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -29,6 +29,7 @@ BarWidget {
   property int page: 1
   property string searchTerm: ""
   property bool catalogFailed: false
+  property bool catalogPartial: false
   property bool openedStore: false
   property string downloadId: ""
   property string downloadMessage: ""
@@ -81,6 +82,7 @@ BarWidget {
     results = []
     openedStore = false
     catalogFailed = false
+    catalogPartial = false
     gallery.positionViewAtBeginning()
     catalogProc.command = ["python", script, "catalog", searchTerm, String(page)]
     catalogProc.running = true
@@ -414,6 +416,17 @@ BarWidget {
 
       Text {
         Layout.fillWidth: true
+        visible: root.online && root.catalogPartial && !catalogProc.running
+        text: strings.t("catalogPartial")
+        textFormat: Text.PlainText
+        color: Commons.Color.warning
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.Wrap
+      }
+
+      Text {
+        Layout.fillWidth: true
         visible: root.missingDependencies !== ""
         text: strings.t("missingDependencies") + " " + root.missingDependencies
         textFormat: Text.PlainText
@@ -479,9 +492,11 @@ BarWidget {
   Process {
     id: catalogProc
     stdout: StdioCollector { id: catalogOut }
+    stderr: StdioCollector { id: catalogErr }
     onExited: function(code) {
       root.catalogFailed = code !== 0
       if (root.catalogFailed) return
+      root.catalogPartial = catalogErr.text.split(/\r?\n/).includes("CATALOG_PARTIAL")
       try {
         root.results = JSON.parse(catalogOut.text)
       } catch (_) {

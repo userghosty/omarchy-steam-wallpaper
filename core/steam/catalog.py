@@ -93,7 +93,10 @@ def main(argv=None):
         raise ValueError("Unexpected Steam Workshop response")
     parser = WorkshopPage()
     parser.feed(html.decode("utf-8", errors="replace"))
-    print(json.dumps(parser.wallpapers(), ensure_ascii=False))
+    rows = parser.wallpapers()
+    if any(not item.get("title") or not item.get("thumb") for item in parser.items.values()):
+        print("CATALOG_PARTIAL", file=sys.stderr)
+    print(json.dumps(rows, ensure_ascii=False))
 
 
 if __name__ == "__main__":
