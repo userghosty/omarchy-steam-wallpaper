@@ -2,9 +2,15 @@
 
 [English](README.md) | Русский
 
-Разработка: [архитектура](docs/ARCHITECTURE.md) · [проверки](docs/TESTING.md) · [план](docs/ROADMAP.md)
+[Omarchy Marketplace](https://omarchyplugins.com/plugin.html?id=kaba4ok.live-wallpaper) · [Релизы на GitHub](https://github.com/userghosty/omarchy-steam-wallpaper/releases)
 
-Виджет для панели Omarchy позволяет просматривать мастерскую Wallpaper Engine в Steam, скачивать обои и применять их из локальной библиотеки Steam. Интерфейс написан на QML для Quickshell. Плагин работает в Omarchy с Hyprland и проверялся на Omarchy 4.6.1, x86_64.
+Виджет для панели Omarchy позволяет искать, скачивать и применять обои Wallpaper Engine из Steam Workshop. Правый клик открывает отдельное окно с крупными превью, поиском и вкладкой «Скачанные». Левый клик переключает между выбранными обоями и прежним фоном.
+
+![Окно каталога Omarchy с результатами поиска обоев с пейзажами](docs/images/catalog.png)
+
+Окно на скриншоте уже доступно в ветке `main`. В [релизе v1.1.0](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.1.0) ещё используется компактное меню. Команда установки ниже загружает текущую ветку `main`. Текущая версия проверена на Omarchy 4.6.1 с Hyprland (x86_64).
+
+Разработка: [архитектура](docs/ARCHITECTURE.md) · [проверки](docs/TESTING.md) · [план](docs/ROADMAP.md)
 
 ## Установка
 
@@ -15,6 +21,8 @@ omarchy plugin add https://github.com/userghosty/omarchy-steam-wallpaper.git --e
 ```
 
 Omarchy попросит подтвердить установку и в интерактивном режиме предложит выбрать положение виджета на панели. Если плагин с таким ID уже установлен, команда откажется устанавливать его повторно. Для обновления установленного через Git плагина используйте `omarchy plugin update kaba4ok.live-wallpaper`. Если плагин установлен вручную, перед заменой сохраните резервную копию его файлов и настроек; подробнее — ниже.
+
+Если после обновления каталог не открывается, перезапустите оболочку командой `omarchy restart shell`.
 
 Для локальной копии скопируйте файлы плагина, включая папки `core/`, `ui/` и `i18n/`, в `~/.config/omarchy/plugins/kaba4ok.live-wallpaper/` и выполните:
 

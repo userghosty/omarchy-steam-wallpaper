@@ -2,9 +2,15 @@
 
 English | [Русский](README.ru.md)
 
-Development: [architecture](docs/ARCHITECTURE.md) · [testing](docs/TESTING.md) · [roadmap](docs/ROADMAP.md)
+[Omarchy Marketplace](https://omarchyplugins.com/plugin.html?id=kaba4ok.live-wallpaper) · [GitHub releases](https://github.com/userghosty/omarchy-steam-wallpaper/releases)
 
-Browse the Wallpaper Engine Steam Workshop from the Omarchy bar, download wallpapers, and apply your local Steam items. The widget is written in QML for Quickshell. It runs on Omarchy with Hyprland and has been tested on Omarchy 4.6.1 on x86_64 Linux.
+Browse, download, and apply Wallpaper Engine wallpapers from the Omarchy bar. Right-click the widget to open a separate catalog window with large previews, Steam search, and a downloaded library. Left-click to switch between your selected wallpaper and the previous desktop background.
+
+![The wallpaper catalog showing a search for landscape wallpapers in Omarchy](docs/images/catalog.png)
+
+The catalog window shown here is available on `main`. The [v1.1.0 release](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.1.0) still uses the compact popup. The installation command below installs the current `main` branch. The current build was tested on Omarchy 4.6.1 with Hyprland (x86_64).
+
+Development: [architecture](docs/ARCHITECTURE.md) · [testing](docs/TESTING.md) · [roadmap](docs/ROADMAP.md)
 
 ## Install
 
@@ -15,6 +21,8 @@ omarchy plugin add https://github.com/userghosty/omarchy-steam-wallpaper.git --e
 ```
 
 Omarchy asks for confirmation and, when run interactively, offers a position on the bar. The command refuses to install if a plugin with the same ID already exists. For an existing git-managed installation, use `omarchy plugin update kaba4ok.live-wallpaper`. If the existing plugin was installed manually, back up its files and settings before replacing it; see the upgrade notes below.
+
+If the catalog does not open after an update, run `omarchy restart shell` to reload the installed QML.
 
 For a local checkout, copy the plugin files, including the `core/`, `ui/` and `i18n/` directories, to `~/.config/omarchy/plugins/kaba4ok.live-wallpaper/` and run
 
