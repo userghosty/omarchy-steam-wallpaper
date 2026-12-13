@@ -1,0 +1,58 @@
+import contextlib
+import io
+import json
+import subprocess
+import unittest
+from unittest.mock import patch
+
+from core.steam import catalog
+
+
+SEARCH = '<input name="SearchInput">'
+
+
+def item(item_id, title, thumbnail="https://images.steamusercontent.com/preview.jpg"):
+    return (f'<a href="https://steamcommunity.com/sharedfiles/filedetails/?id={item_id}">'
+            f'<img src="{thumbnail}">{title}</a>')
+
+
+class CatalogTests(unittest.TestCase):
+    def parse(self, html):
+        parser = catalog.WorkshopPage()
+        parser.feed(html)
+        return parser.wallpapers()
+
+    def test_unicode_html_entities_and_duplicate_id(self):
+        rows = self.parse(SEARCH + item("123", "Мику &amp; море") + item("123", "Мику &amp; море"))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["title"], "Мику & море")
+        self.assertEqual(rows[0]["workshopId"], "123")
+        self.assertIn("images.steamusercontent.com", rows[0]["thumb"])
+
+    def test_empty_result_is_not_an_error(self):
+        self.assertEqual(self.parse(SEARCH), [])
+
+    def test_unexpected_page_or_untrusted_thumbnail_is_an_error(self):
+        with self.assertRaises(ValueError):
+            self.parse("<html>431960</html>")
+        with self.assertRaises(ValueError):
+            self.parse(SEARCH + item("123", "Test", "https://example.com/image.jpg"))
+
+    def test_catalog_command_returns_json_and_limits_page(self):
+        html = ("431960" + SEARCH + item("123", "Test")).encode()
+        out = io.StringIO()
+        with patch("core.steam.catalog.subprocess.check_output", return_value=html) as fetch, contextlib.redirect_stdout(out):
+            catalog.main(["miku", "200"])
+        self.assertEqual(json.loads(out.getvalue())[0]["title"], "Test")
+        self.assertIn("p=100", fetch.call_args.args[0][-1])
+
+    def test_network_failure_is_not_an_empty_result(self):
+        for error in (subprocess.CalledProcessError(22, "curl"), subprocess.TimeoutExpired("curl", 14)):
+            with self.subTest(error=type(error).__name__), \
+                 patch("core.steam.catalog.subprocess.check_output", side_effect=error):
+                with self.assertRaises(type(error)):
+                    catalog.main(["miku", "1"])
+
+
+if __name__ == "__main__":
+    unittest.main()
