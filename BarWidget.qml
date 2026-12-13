@@ -20,6 +20,8 @@ BarWidget {
   property string activeId: ""
   property string applyMessage: ""
   property bool listFailed: false
+  property bool listRefreshPending: false
+  property bool listRefreshInFlight: false
   property string listError: "libraryError"
   property var wallpapers: []
   property bool online: false
@@ -56,6 +58,14 @@ BarWidget {
 
   function close() { popupOpen = false }
 
+  function refreshLibrary() {
+    if (listRefreshInFlight || listProc.running) listRefreshPending = true
+    else {
+      listRefreshInFlight = true
+      listProc.running = true
+    }
+  }
+
   function run(action, id) {
     if (applyProc.running) return
     applyMessage = ""
@@ -82,7 +92,7 @@ BarWidget {
     openedStore = false
     gallery.positionViewAtBeginning()
     if (online && !results.length) browse(search.text, 1)
-    if (!online) listProc.running = true
+    if (!online) refreshLibrary()
   }
 
   function download(id) {
@@ -134,7 +144,7 @@ BarWidget {
         root.popupOpen = !root.popupOpen
         if (root.popupOpen) {
           dependenciesProc.running = true
-          listProc.running = true
+          root.refreshLibrary()
           steamSessionProc.running = true
           statusProc.running = true
           if (root.online && !root.results.length) root.browse(search.text, 1)
@@ -192,10 +202,10 @@ BarWidget {
           enabled: root.online ? !catalogProc.running : !listProc.running
           onClicked: {
             if (root.online) {
-              listProc.running = true
+              root.refreshLibrary()
               root.browse(root.searchTerm, root.page)
             } else {
-              listProc.running = true
+              root.refreshLibrary()
             }
           }
         }
@@ -443,15 +453,27 @@ BarWidget {
     command: ["python", root.script, "list"]
     stdout: StdioCollector { id: listOut }
     onExited: function(code) {
+      root.listRefreshInFlight = false
       root.listFailed = code !== 0
       root.listError = code === 9 ? "configError" : "libraryError"
-      if (root.listFailed) return
-      try {
-        root.wallpapers = JSON.parse(listOut.text)
-      } catch (_) {
-        root.listFailed = true
+      if (!root.listFailed) {
+        try {
+          root.wallpapers = JSON.parse(listOut.text)
+        } catch (_) {
+          root.listFailed = true
+        }
+      }
+      if (root.listRefreshPending) {
+        root.listRefreshPending = false
+        listRefreshTimer.restart()
       }
     }
+  }
+
+  Timer {
+    id: listRefreshTimer
+    interval: 50
+    onTriggered: root.refreshLibrary()
   }
 
   Process {
@@ -497,7 +519,7 @@ BarWidget {
       root.downloadFailed = code !== 0
       root.downloadNeedsSignin = code === 3 || code === 4
       root.downloadMessage = messages[code] || "downloadError"
-      if (code === 0 || code === 2) listProc.running = true
+      if (code === 0 || code === 2) root.refreshLibrary()
       if (!root.popupOpen)
         Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", strings.t(root.downloadMessage)])
     }
