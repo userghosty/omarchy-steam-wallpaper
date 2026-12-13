@@ -558,11 +558,24 @@ BarWidget {
   }
 
   Process {
+    id: backgroundWatcher
     running: true
     command: ["inotifywait", "-qm", "-e", "moved_to,create", "--format", "%f", root.backgroundDir]
     stdout: SplitParser {
       onRead: function(filename) {
         if (filename === "background" && !applyProc.running) statusProc.running = true
+      }
+    }
+  }
+
+  Timer {
+    interval: 30000
+    repeat: true
+    running: true
+    onTriggered: {
+      if (!backgroundWatcher.running) {
+        backgroundWatcher.running = true
+        if (!statusProc.running && !applyProc.running) statusProc.running = true
       }
     }
   }
