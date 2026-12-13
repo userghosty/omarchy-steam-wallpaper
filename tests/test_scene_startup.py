@@ -125,6 +125,20 @@ class SceneStartupTests(unittest.TestCase):
         self.assertEqual(len(fake.stop_calls), 1)
         self.assertFalse(fake.active)
 
+    def test_systemd_run_error_cleans_up_started_service(self):
+        class StartFails(FakeCommands):
+            def run(self, cmd, **kwargs):
+                if cmd[0] == "systemd-run":
+                    self.active = True
+                    raise subprocess.CalledProcessError(1, cmd)
+                return super().run(cmd, **kwargs)
+
+        fake = StartFails()
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.start(fake)
+        self.assertEqual(len(fake.stop_calls), 1)
+        self.assertFalse(fake.active)
+
 
 if __name__ == "__main__":
     unittest.main()

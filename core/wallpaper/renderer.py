@@ -55,8 +55,8 @@ class SceneRenderer:
                    "--silent", "--disable-mouse", "--screenshot", frame]
             for monitor in monitors:
                 cmd.extend(["--screen-root", monitor["name"], "--bg", path, "--scaling", "fill", "--render-scale", "0.75"])
-            subprocess.run(cmd, check=True)
             try:
+                subprocess.run(cmd, check=True)
                 stable_polls = 0
                 for _ in range(self.startup_timeout):
                     if Path(frame).is_file() and Path(frame).stat().st_size:
