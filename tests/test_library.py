@@ -68,6 +68,45 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(found["200"]["kind"], "scene")
         self.assertEqual(found["201"]["kind"], "video")
 
+    def test_bad_configured_root_does_not_hide_later_library(self):
+        bad = self.root / "bad"
+        good = self.root / "good"
+        (good / "steamapps").mkdir(parents=True)
+        original_resolve = Path.resolve
+
+        def failing_resolve(path, *args, **kwargs):
+            if path == bad / "steamapps":
+                raise OSError("simulated unavailable disk")
+            return original_resolve(path, *args, **kwargs)
+
+        with patch("core.steam.library.Path.resolve", new=failing_resolve):
+            apps = library.steam_apps({"steam_roots": [str(bad), str(good)]})
+        self.assertIn((good / "steamapps").resolve(), apps)
+
+    def test_bad_vdf_path_does_not_hide_later_library(self):
+        root = self.root / "steam"
+        bad = self.root / "bad-vdf"
+        good = self.root / "good-vdf"
+        (root / "steamapps").mkdir(parents=True)
+        (good / "steamapps").mkdir(parents=True)
+        (root / "steamapps/libraryfolders.vdf").write_text(f'"path" "{bad}"\n"path" "{good}"\n')
+        original_resolve = Path.resolve
+
+        def failing_resolve(path, *args, **kwargs):
+            if path == bad / "steamapps":
+                raise OSError("simulated unavailable disk")
+            return original_resolve(path, *args, **kwargs)
+
+        with patch("core.steam.library.Path.resolve", new=failing_resolve):
+            apps = library.steam_apps({"steam_roots": [str(root)]})
+        self.assertIn((good / "steamapps").resolve(), apps)
+
+    def test_unknown_home_path_does_not_hide_later_library(self):
+        good = self.root / "good"
+        (good / "steamapps").mkdir(parents=True)
+        apps = library.steam_apps({"steam_roots": ["~no_such_wallpaper_user/library", str(good)]})
+        self.assertIn((good / "steamapps").resolve(), apps)
+
     def test_corrupt_and_missing_project_json_are_skipped(self):
         self.item("lib1", "100", "{broken", {})
         self.item("lib1", "101", None, {})

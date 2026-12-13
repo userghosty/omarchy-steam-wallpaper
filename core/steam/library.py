@@ -28,14 +28,22 @@ def steam_apps(settings):
     ]
     extra = settings.get("steam_roots", [])
     if isinstance(extra, list):
-        roots.extend(Path(root).expanduser() for root in extra if isinstance(root, str))
+        roots.extend(Path(root) for root in extra if isinstance(root, str))
     steamcmd = settings.get("steamcmd")
-    if isinstance(steamcmd, str) and Path(steamcmd).expanduser().is_absolute():
-        roots.append(Path(steamcmd).expanduser().parent)
+    if isinstance(steamcmd, str):
+        try:
+            steamcmd_path = Path(steamcmd).expanduser()
+            if steamcmd_path.is_absolute():
+                roots.append(steamcmd_path.parent)
+        except (OSError, RuntimeError, ValueError):
+            pass
     apps = {}
     for root in roots:
-        appdir = (root / "steamapps").resolve()
-        if appdir in apps or not appdir.is_dir():
+        try:
+            appdir = (root.expanduser() / "steamapps").resolve()
+            if appdir in apps or not appdir.is_dir():
+                continue
+        except (OSError, RuntimeError, ValueError):
             continue
         apps[appdir] = None
         try:
@@ -47,9 +55,12 @@ def steam_apps(settings):
             value = re.sub(r'\\(["\\])', r"\1", match[1])
             path = Path(value)
             if path.is_absolute():
-                folder = (path / "steamapps").resolve()
-                if folder.is_dir():
-                    apps[folder] = None
+                try:
+                    folder = (path / "steamapps").resolve()
+                    if folder.is_dir():
+                        apps[folder] = None
+                except (OSError, RuntimeError, ValueError):
+                    continue
     return apps.keys()
 
 
