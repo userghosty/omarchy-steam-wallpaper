@@ -24,9 +24,9 @@ omarchy-shell shell rescanPlugins
 omarchy plugin enable kaba4ok.live-wallpaper --section right
 ```
 
-The widget's scripts use Python 3, curl, and inotifywait. Omarchy and SteamCMD have their own dependencies, including Bash. Steam is needed for opening a Workshop page from the widget.
+The widget's scripts use Python 3.9 or later, curl, and inotifywait. Omarchy and SteamCMD have their own dependencies, including Bash. Steam is needed for opening a Workshop page from the widget.
 
-The widget lists missing core programs when opened. Python itself must already be installed for this check to run. On Omarchy, install the widget's dependencies with `sudo pacman -S python curl inotify-tools`. Python runs the widget scripts, curl loads the catalog, and inotifywait detects background changes. SteamCMD and the scene renderer are optional and are only needed for their respective features, as described below.
+The widget checks for Python, curl, and inotifywait when opened. On Omarchy, install the widget's dependencies with `sudo pacman -S python curl inotify-tools`. Python runs the widget scripts, curl loads the catalog, and inotifywait detects background changes. SteamCMD and the scene renderer are optional and are only needed for their respective features, as described below.
 
 ### Upgrading from an older custom installation
 
@@ -51,6 +51,10 @@ Omarchy plays supported video files directly. For Workshop scenes, install the [
 Scene rendering depends on graphics drivers and the effects the Linux renderer supports. The widget handles scene and video projects. Web and application projects are outside its scope.
 
 The renderer is also detected at `~/.local/opt/steam-workshop-renderer/linux-wallpaperengine`. A configured renderer path takes priority, followed by PATH and this location. Other installation locations require an explicit path in the configuration below.
+
+## Uninstall
+
+Restore your previous background with the widget if a Workshop wallpaper is active. Then run `omarchy plugin remove kaba4ok.live-wallpaper`. Steam retains the downloaded Workshop items.
 
 ## Custom paths
 

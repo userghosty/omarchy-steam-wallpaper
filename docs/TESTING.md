@@ -11,3 +11,33 @@ omarchy plugin validate .
 The automated tests use temporary directories and simulated processes; they do not require a Steam account and must not change the desktop wallpaper. QML syntax can be checked with `qmlformat BarWidget.qml` and `qmlformat ui/components/DownloadStatus.qml` without writing their output to the source files.
 
 Before a release, also check the interface in Omarchy, a clean installation, SteamCMD sign-in and downloading, and applying and restoring both videos and scenes. These manual checks require a suitable Omarchy environment and Steam account; they are not covered by the automated suite.
+
+On Omarchy 4.6.1, the public catalog returned real Workshop items and the
+local library listed six scenes. A generated MP4 applied successfully and
+remained active after a deliberately failed scene launch. Three local
+Workshop scenes (3521337568, 3585875739, and 3151551777) launched with the
+system renderer (linux-wallpaperengine-git r643.a0ddce58). Toggling off each
+scene and the MP4 restored the original background. The renderer service
+used approximately 288–509 MiB of memory just after startup across the
+three scenes.
+
+On the same machine, SteamCMD verified the Wallpaper Engine license and
+downloaded the Minimal Clock scene (1910162117). The installed plugin
+listed the new scene, applied it, and restored the previous background
+when toggled off. Applying an invalid scene while Minimal Clock was active
+restarted Minimal Clock after the new renderer failed.
+
+A separate 12-second sample per scene at 30 FPS on a GeForce RTX 3060 Ti
+gave the following results. GPU utilization covers the whole desktop
+(10.2% average and 11% peak at idle). CPU and memory are for the renderer
+service. These are short samples on one machine.
+
+| Workshop item | GPU average / peak | CPU, one core | Memory |
+| --- | ---: | ---: | ---: |
+| 1910162117 | 11.3% / 13% | 1.4% | 84 MiB |
+| 3585875739 | 18.4% / 21% | 3.7% | 498 MiB |
+| 3151551777 | 19.8% / 22% | 4.3% | 213 MiB |
+
+A staged copy also passed Omarchy validation and rendered its bar widget
+without existing plugin settings or playback state. A clean Omarchy
+installation on a separate system still needs verification.

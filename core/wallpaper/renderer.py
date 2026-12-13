@@ -51,10 +51,10 @@ class SceneRenderer:
             cmd = ["systemd-run", "--user", "--quiet", "--collect", "--unit", self.unit, "--property=Type=exec",
                    "--setenv=WAYLAND_DISPLAY=" + os.environ["WAYLAND_DISPLAY"],
                    "--setenv=HYPRLAND_INSTANCE_SIGNATURE=" + os.environ["HYPRLAND_INSTANCE_SIGNATURE"],
-                   renderer, "--assets-dir", assets, "--layer", "bottom", "--fps", "30", "--fps-battery", "15",
+                   renderer, "--assets-dir", assets, "--layer", "bottom", "--fps", "30",
                    "--silent", "--disable-mouse", "--screenshot", frame]
             for monitor in monitors:
-                cmd.extend(["--screen-root", monitor["name"], "--bg", path, "--scaling", "fill", "--render-scale", "0.75"])
+                cmd.extend(["--screen-root", monitor["name"], "--bg", path, "--scaling", "fill"])
             try:
                 subprocess.run(cmd, check=True)
                 stable_polls = 0

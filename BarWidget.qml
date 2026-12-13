@@ -455,7 +455,7 @@ BarWidget {
 
   Process {
     id: dependenciesProc
-    command: ["python", root.script, "dependencies"]
+    command: ["/bin/sh", "-c", 'if command -v python >/dev/null 2>&1; then exec python "$1" dependencies; else printf "%s\\n" python; fi', "steam-wallpaper", root.script]
     stdout: StdioCollector {
       onStreamFinished: root.missingDependencies = text.trim().split(/\s+/).filter(Boolean).join(", ")
     }

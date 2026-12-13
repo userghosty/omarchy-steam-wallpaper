@@ -46,6 +46,15 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(json.loads(out.getvalue())[0]["title"], "Test")
         self.assertIn("p=100", fetch.call_args.args[0][-1])
 
+    def test_catalog_command_defaults_to_first_trending_page(self):
+        html = ("431960" + SEARCH).encode()
+        with patch("core.steam.catalog.subprocess.check_output", return_value=html) as fetch, \
+             contextlib.redirect_stdout(io.StringIO()):
+            catalog.main([])
+        url = fetch.call_args.args[0][-1]
+        self.assertIn("browsesort=trend", url)
+        self.assertIn("p=1", url)
+
     def test_network_failure_is_not_an_empty_result(self):
         for error in (subprocess.CalledProcessError(22, "curl"), subprocess.TimeoutExpired("curl", 14)):
             with self.subTest(error=type(error).__name__), \

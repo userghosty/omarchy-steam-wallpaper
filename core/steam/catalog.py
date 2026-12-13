@@ -72,8 +72,8 @@ class WorkshopPage(HTMLParser):
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
-    query = args[0].strip()[:100]
-    page = min(100, max(1, int(args[1])))
+    query = args[0].strip()[:100] if args else ""
+    page = min(100, max(1, int(args[1]))) if len(args) > 1 else 1
     params = urlencode({
         "appid": APP_ID,
         "section": "readytouseitems",
