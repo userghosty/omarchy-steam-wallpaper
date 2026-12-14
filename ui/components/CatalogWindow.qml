@@ -369,8 +369,15 @@ FloatingWindow {
                 Image {
                   id: preview
                   anchors.fill: parent
-                  source: !card.modelData.thumb ? "" : card.modelData.remote
+                  property bool fallbackTried: false
+                  readonly property string originalSource: !card.modelData.thumb ? "" : card.modelData.remote
                     ? card.modelData.thumb : Commons.Util.fileUrl(card.modelData.thumb)
+                  source: fallbackTried ? originalSource.replace("https://images.steamusercontent.com/", "https://steamuserimages-a.akamaihd.net/") : originalSource
+                  onOriginalSourceChanged: fallbackTried = false
+                  onStatusChanged: {
+                    if (status === Image.Error && !fallbackTried && originalSource.startsWith("https://images.steamusercontent.com/"))
+                      fallbackTried = true
+                  }
                   sourceSize.width: 480
                   sourceSize.height: 360
                   fillMode: Image.PreserveAspectCrop
