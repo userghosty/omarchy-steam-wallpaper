@@ -2,11 +2,13 @@
 
 ## Current state
 
-The latest release is v1.4.0. The plugin runs as an Omarchy bar widget and opens a separate Workshop catalog window on right-click. Left-click toggles the selected wallpaper and the previous background.
+The latest release is v1.5.0. The plugin runs as an Omarchy bar widget and opens a separate Workshop catalog window on right-click. Left-click toggles the selected wallpaper and the previous background.
 
 The catalog supports search, downloaded wallpapers, type and age-rating filters, and online genre and resolution filters. Steam supplies the tags and can restrict the results it returns. Local downloads can be filtered by type.
 
-Omarchy Marketplace update request [#18263](https://github.com/omacom/omarchy-plugin-marketplace/issues/18263) was open and awaiting manual review when this handoff was written. It targets the v1.4.0 release commit. Check the issue for its current status before submitting another update.
+Downloaded wallpapers can be marked with a star and collected in the Favorites tab. The list is stored in the plugin state directory. Commit `3eaf072` added this feature; it is listed under `Unreleased` in the changelog.
+
+Omarchy Marketplace update request [#18263](https://github.com/omacom/omarchy-plugin-marketplace/issues/18263) was open and awaiting manual review when this handoff was updated. It targets commit `e9d4b8b` (the v1.5.0 release preparation), although its title still mentions v1.3.0. Check the issue for its current status before submitting another update. Do not edit the issue or the marketplace page without the project owner's explicit permission.
 
 ## Continue on another computer
 
@@ -22,17 +24,12 @@ See the root README for installation, optional SteamCMD and renderer setup, and 
 
 Run the checks in [TESTING.md](TESTING.md). UI and playback checks need a working Omarchy session. The previous manual checks were performed on a desktop PC; a clean installation on the laptop has not yet been verified.
 
-## Next investigation: download progress
+The installed plugin on this machine had no user-specific runtime changes: its QML, `core/` and `i18n/` files matched this checkout. Its manifest, README and docs were older. It was not updated during this handoff refresh.
 
-The current UI reports license checking and downloading, but does not calculate a percentage. During experiments on the desktop PC:
+## Download progress: current approach and remaining questions
 
-- SteamCMD's output for a 135 MB item did not provide a stream of usable progress values.
-- For a new 260 MB item, files under `steamapps/workshop/downloads/431960/<item-id>/` grew gradually, then appeared in the local library. A second 230 MB item grew over multiple samples and contained three files.
-- Re-requesting an installed item completed without a temporary directory.
-- A 29.7 MB item also grew in its own ID directory. An attempt to simulate another concurrent download with a temporary directory was inconclusive because Steam changed the shared download directory during the test.
+The catalog window shows an estimated percentage while SteamCMD is downloading. The estimate compares the growth of temporary files under the Workshop download directory with the item size reported by the Workshop page; it is hidden when the size is unknown or ambiguous. Automated tests cover progress and error handling without a Steam account.
 
-The Workshop page reports an item size, but do not assume that bytes written to temporary files always equal network bytes or the expected final size. Updates, retries, preallocation, multiple libraries, cleanup, and concurrent Steam activity need verification. The displayed value should be an estimate unless exact semantics are established; handle unknown size and already-installed items without inventing a percentage.
+Do not treat the displayed percentage as exact network progress. Updates, retries, preallocation, multiple libraries, cleanup, and concurrent Steam activity can change how those files grow. A real download on the desktop PC showed values from 28% to 99% and completed successfully; see [TESTING.md](TESTING.md).
 
-Valve's `ISteamUGC::GetItemDownloadInfo` may provide downloaded and total bytes, but it is not established whether a separate process can observe a SteamCMD download or what integration and dependencies it requires. Any new dependency requires the project owner's approval.
-
-The prototype investigation modified no project runtime code. Test wallpapers downloaded during research remain in the desktop PC's Steam library and are not part of this repository.
+Valve's `ISteamUGC::GetItemDownloadInfo` may provide downloaded and total bytes, but it is not established whether a separate process can observe a SteamCMD download through that API. Any new dependency requires the project owner's approval.
