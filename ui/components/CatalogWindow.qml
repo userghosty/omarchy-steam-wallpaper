@@ -18,6 +18,7 @@ FloatingWindow {
   minimumSize: Qt.size(implicitWidth, implicitHeight)
   maximumSize: minimumSize
 
+  property var sceneOptions: ({})
   property string renderFps: "30"
   property string renderQuality: "full"
   property bool online: true
@@ -45,6 +46,7 @@ FloatingWindow {
   property string statusMessage: ""
   property bool statusWarning: false
 
+  signal sceneOptionsRequested(var options)
   signal renderSettingsRequested(string fps, string quality)
   signal closeRequested()
   signal tabRequested(bool online)
@@ -101,9 +103,71 @@ FloatingWindow {
     anchors.fill: parent
     color: root.color
 
+    Rectangle {
+      id: settingsOverlay
+      z: 100
+      anchors.fill: parent
+      visible: false
+      color: "#bb000000"
+      property var draft: ({})
+
+      MouseArea { anchors.fill: parent }
+      Rectangle {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - Commons.Style.space(30), Commons.Style.space(650))
+        height: settingsContent.implicitHeight + Commons.Style.space(36)
+        color: root.color
+        border.color: Qt.alpha(Commons.Color.foreground, 0.25)
+        radius: Commons.Style.cornerRadius
+
+        ColumnLayout {
+          id: settingsContent
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.margins: Commons.Style.space(18)
+          spacing: Commons.Style.space(8)
+          Label { text: strings.t("advancedSettings"); font.pixelSize: root.typeScale.title; font.bold: true }
+          Label { text: strings.t("sceneOnly"); color: Commons.Color.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+          Repeater {
+            model: [
+              {key:"fullscreen", values:["pause", "continue"]},
+              {key:"battery", values:["continue", "pause"]},
+              {key:"post", values:["default", "disabled", "enabled", "ultra"]},
+              {key:"shadows", values:["default", "disabled", "low", "medium", "high", "ultra"]},
+              {key:"volumetrics", values:["default", "disabled", "low", "medium", "high", "ultra"]},
+              {key:"msaa", values:["default", "none", "x2", "x4", "x8"]}
+            ]
+            delegate: RowLayout {
+              required property var modelData
+              Layout.fillWidth: true
+              Label { text: strings.t("setting_" + modelData.key); Layout.fillWidth: true }
+              Dropdown {
+                Layout.preferredWidth: Commons.Style.space(230)
+                showLabel: false
+                value: settingsOverlay.draft[modelData.key] || "default"
+                options: modelData.values.map(v => ({value:v, label:strings.t("option_" + v)}))
+                onChanged: function(v) {
+                  const next = Object.assign({}, settingsOverlay.draft)
+                  next[modelData.key] = v
+                  settingsOverlay.draft = next
+                }
+              }
+            }
+          }
+          Label { text: strings.t("optionsApplyHint"); color: Commons.Color.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+          RowLayout {
+            Layout.alignment: Qt.AlignRight
+            Button { text: strings.t("cancel"); bordered: true; onClicked: settingsOverlay.visible = false }
+            Button { text: strings.t("save"); bordered: true; onClicked: { root.sceneOptionsRequested(settingsOverlay.draft); settingsOverlay.visible = false } }
+          }
+        }
+      }
+    }
+
     Shortcut {
       sequence: "Escape"
-      onActivated: root.closeRequested()
+      onActivated: { if (settingsOverlay.visible) settingsOverlay.visible = false; else root.closeRequested() }
     }
 
     Shortcut {
@@ -281,6 +345,14 @@ FloatingWindow {
       RowLayout {
         Layout.fillWidth: true
         spacing: Commons.Style.space(8)
+        Button {
+          text: strings.t("advancedSettings")
+          bordered: true
+          onClicked: {
+            settingsOverlay.draft = Object.assign({}, root.sceneOptions)
+            settingsOverlay.visible = true
+          }
+        }
         Label { text: strings.t("sceneSettings") }
         Label { text: "FPS:" }
         Dropdown {

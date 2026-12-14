@@ -9,6 +9,7 @@ from pathlib import Path
 
 from core.paths import find_tool, state_dir
 from core.wallpaper.state import read_state
+from core.wallpaper.options import load as load_scene_options, arguments as scene_arguments
 from core.constants import SCENE_UNIT
 from core.steam import library
 
@@ -59,6 +60,18 @@ class SceneRenderer:
                    "--setenv=HYPRLAND_INSTANCE_SIGNATURE=" + os.environ["HYPRLAND_INSTANCE_SIGNATURE"],
                    renderer, "--assets-dir", assets, "--layer", "bottom", "--fps", str(fps),
                    "--silent", "--disable-mouse", "--screenshot", frame]
+            options = load_scene_options(state_dir() / "scene-options.json")
+            extra_args = scene_arguments(options)
+            battery_pause = options["battery"] == "pause"
+            if battery_pause:
+                # Pause only after the first frame: otherwise startup readiness
+                # cannot be checked when the laptop already runs on battery.
+                extra_args.remove("--pause-on-battery")
+                control_file = state_dir() / "renderer-control"
+                control_file.parent.mkdir(parents=True, exist_ok=True)
+                control_file.write_text("fps-battery=off\n", encoding="utf-8")
+                cmd.extend(["--control-file", str(control_file)])
+            cmd.extend(extra_args)
             if quality != "full":
                 cmd.extend(["--resolution", quality])
             for monitor in monitors:
@@ -79,6 +92,9 @@ class SceneRenderer:
                     # service to stay active for several consecutive polls, since
                     # it can still exit immediately after writing the frame.
                     if stable_polls >= self.startup_stable_polls:
+                        if battery_pause:
+                            control_file.write_text("fps-battery=0\n", encoding="utf-8")
+                            subprocess.run(["systemctl", "--user", "kill", "--kill-whom=main", "--signal=USR1", self.unit], check=True)
                         return
                     time.sleep(self.startup_interval)
                 raise RuntimeError("Renderer startup timed out")

@@ -41,6 +41,9 @@ class FakeCommands:
             if self.stop_after_polls is not None and self.polls >= self.stop_after_polls:
                 self.active = False
             return subprocess.CompletedProcess(cmd, 0 if self.active else 3)
+        if cmd[:3] == ["systemctl", "--user", "kill"]:
+            self.kill_call = cmd
+            return subprocess.CompletedProcess(cmd, 0)
         if cmd[:3] == ["systemctl", "--user", "stop"]:
             self.stop_calls.append(cmd)
             self.active = False
@@ -89,6 +92,16 @@ class SceneStartupTests(unittest.TestCase):
         cmd = fake.run_calls[0]
         self.assertEqual(cmd[cmd.index("--fps") + 1], "60")
         self.assertEqual(cmd[cmd.index("--resolution") + 1], "quarter")
+
+    def test_battery_pause_is_enabled_after_first_frame(self):
+        fake = FakeCommands(frame_on_run=True)
+        (self.root / "scene-options.json").write_text(json.dumps({"battery": "pause"}))
+        with patch("core.wallpaper.renderer.state_dir", return_value=self.root):
+            self.start(fake)
+        self.assertNotIn("--pause-on-battery", fake.run_calls[0])
+        self.assertIn("--control-file", fake.run_calls[0])
+        self.assertEqual((self.root / "renderer-control").read_text(), "fps-battery=0\n")
+        self.assertIn("--signal=USR1", fake.kill_call)
 
     def test_start_fails_when_service_is_stopped_when_frame_appears(self):
         fake = FakeCommands(frame_on_run=True, stop_after_polls=1)

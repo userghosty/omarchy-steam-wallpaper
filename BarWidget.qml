@@ -13,6 +13,7 @@ Ui.BarWidget {
 
   readonly property string backgroundDir: Quickshell.env("HOME") + "/.local/state/omarchy/current"
   readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("plugin.py")).replace(/^file:\/\//, ""))
+  property var sceneOptions: ({fullscreen:"pause", battery:"continue", post:"default", shadows:"default", volumetrics:"default", msaa:"default"})
   property string renderFps: "30"
   property string renderQuality: "full"
   property bool catalogOpen: false
@@ -52,6 +53,7 @@ Ui.BarWidget {
 
   function openCatalog() {
     catalogOpen = true
+    optionsReadProc.running = true
     settingsReadProc.running = true
     dependenciesProc.running = true
     refreshLibrary()
@@ -142,6 +144,7 @@ Ui.BarWidget {
 
   Components.CatalogWindow {
     id: catalog
+    sceneOptions: root.sceneOptions
     renderFps: root.renderFps
     renderQuality: root.renderQuality
     visible: root.catalogOpen
@@ -176,6 +179,10 @@ Ui.BarWidget {
 
     onVisibleChanged: {
       if (!visible) root.close()
+    }
+    onSceneOptionsRequested: function(options) {
+      optionsSaveProc.command = ["python", root.script, "scene-options", JSON.stringify(options)]
+      optionsSaveProc.running = true
     }
     onRenderSettingsRequested: function(fps, quality) {
       root.renderFps = fps
@@ -221,6 +228,29 @@ Ui.BarWidget {
     }
     onOpenSteamRequested: function(id) { root.openSteam(id) }
     onSigninRequested: root.signIntoSteam()
+  }
+
+  Process {
+    id: optionsReadProc
+    command: ["python", root.script, "scene-options"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.sceneOptions = JSON.parse(text) }
+        catch (e) { root.applyMessage = "configError" }
+      }
+    }
+    onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
+  }
+
+  Process {
+    id: optionsSaveProc
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.sceneOptions = JSON.parse(text) }
+        catch (e) { root.applyMessage = "configError" }
+      }
+    }
+    onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
   }
 
   Process {

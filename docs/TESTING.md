@@ -49,3 +49,5 @@ For the download flow, verify both the prompt when SteamCMD needs a new
 sign-in and that a successful download refreshes the downloaded tab.
 
 On the laptop, a 4K Workshop video was prepared with the half-size and 15 FPS settings. ffprobe reported 1920×1080 at 15 FPS, and the previous scene was restored. Two scenes also started with different FPS and quality settings. This verifies the generated video and renderer arguments, not measured display FPS or long-term disk usage.
+
+Scene settings were checked on the laptop with Workshop scenes 3585875739 and 3151551777. Both launched with the selected post-processing, shadow, volumetric and MSAA arguments. On battery power, an initial test exposed a startup timeout when pause was enabled before the first frame. After changing the order, the scene started and the renderer journal reported `Hotswap: applied fps-battery 0 live` and `Paused: battery`. The previous background and default settings were restored. Fullscreen pause and the visual effect of each quality option were not independently verified.

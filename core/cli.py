@@ -22,6 +22,12 @@ def main():
     action = sys.argv[1] if len(sys.argv) > 1 else ""
     config = config_file()
     state = state_dir()
+    if action == "scene-options":
+        from core.wallpaper.options import load, save
+        path = state / "scene-options.json"
+        options = save(path, json.loads(sys.argv[2])) if len(sys.argv) > 2 else load(path)
+        print(json.dumps(options))
+        return ExitCode.SUCCESS
     if action == "render-settings":
         from core.wallpaper.state import read_state, save_state
         path = state / "render-settings.json"

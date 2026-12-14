@@ -60,6 +60,8 @@ Install [Valve SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) and 
 
 When prompted, choose **Sign in to SteamCMD**. Enter your login and any Steam Guard confirmation in the SteamCMD terminal. Use a Steam account that owns Wallpaper Engine. The widget checks for an active license for app `431960` before each download. Newly downloaded files appear in **Downloaded**. You can also subscribe on an item's page in the Steam client.
 
+**Scene settings** controls fullscreen and battery pause, post-processing, shadows, volumetric lighting, and anti-aliasing. Reapply the scene after saving. These options do not control videos, and individual options depend on the linux-wallpaperengine version.
+
 ### Apply scene wallpapers
 
 Omarchy plays supported video files directly. For Workshop scenes, install the [generic portable release of linux-wallpaperengine](https://github.com/WallpaperEngineLover/linux-wallpaperengine-kde/releases) and install Wallpaper Engine in Steam so its assets are present. The generic portable renderer has been tested at version `v0.9.12`. Put its launcher on your session's PATH or configure the absolute path to the launcher. Keep the release files next to it as packaged.
