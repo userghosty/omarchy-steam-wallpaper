@@ -1,12 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
 - Add scene playback and rendering settings, including fullscreen and battery pause, post-processing, shadows, volumetric lighting and MSAA.
 - Start rendering before activating battery pause so the first frame can confirm readiness.
-
+- Check scene renderer support before switching wallpapers and keep the current scene running when settings are unsupported.
 - Show an estimated Workshop download percentage when temporary file growth and item size are available.
-
 - Configure FPS and quality for scene and video wallpapers. Video settings create a cached copy using ffmpeg.
 
 ## 1.4.0

@@ -8,7 +8,7 @@
 
 ![Окно каталога Omarchy с результатами поиска обоев с пейзажами](docs/images/catalog.png)
 
-Окно на скриншоте доступно в [v1.4.0](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.4.0). Команда установки ниже загружает ветку `main`. Проверено на Omarchy 4.6.1 с Hyprland (x86_64).
+Окно на скриншоте доступно в [v1.5.0](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.5.0). Команда установки ниже загружает ветку `main`. Проверено на Omarchy 4.6.1 с Hyprland (x86_64).
 
 Разработка: [архитектура](docs/ARCHITECTURE.md) · [проверки](docs/TESTING.md) · [план](docs/ROADMAP.md)
 

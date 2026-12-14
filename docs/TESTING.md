@@ -85,3 +85,9 @@ separately. A real Workshop download emitted estimated progress values from
 window on the desktop PC: estimated progress appeared on the wallpaper button
 and in the status, reached 99%, and cleared after the success status. The
 window was run from the project checkout as an isolated Quickshell instance.
+
+The current GitHub checkout was installed into an isolated configuration on
+the desktop PC. Manifest validation, default settings, Steam library discovery
+and the bar widget preview passed. The test used the host system, Steam library
+and dependencies, and simulated the shell rescan. It does not replace a clean
+Omarchy installation and a live enablement test.
