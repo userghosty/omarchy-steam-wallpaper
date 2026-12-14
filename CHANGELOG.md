@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Mark downloaded wallpapers as favorites and find them in a dedicated tab. Favorites are saved locally.
+
 ## 1.5.0
 
 - Add scene playback and rendering settings, including fullscreen and battery pause, post-processing, shadows, volumetric lighting and MSAA.

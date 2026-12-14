@@ -3,6 +3,7 @@
 from core.errors import ExitCode
 
 import os
+import fcntl
 import json
 import shutil
 import subprocess
@@ -23,6 +24,29 @@ def main():
     action = sys.argv[1] if len(sys.argv) > 1 else ""
     config = config_file()
     state = state_dir()
+    if action == "favorites":
+        from core.wallpaper.state import save_state
+        path = state / "favorites.json"
+        state.mkdir(parents=True, exist_ok=True)
+        with (state / "favorites.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            try:
+                favorites = json.loads(path.read_text())
+            except FileNotFoundError:
+                favorites = []
+            if not isinstance(favorites, list) or not all(isinstance(item, str) and library.ITEM_ID.fullmatch(item) for item in favorites):
+                raise ValueError("Invalid favorites")
+            if len(sys.argv) > 2:
+                if len(sys.argv) != 4 or sys.argv[2] not in {"add", "remove"} or not library.ITEM_ID.fullmatch(sys.argv[3]):
+                    raise ValueError("Invalid favorite action")
+                item_id = sys.argv[3]
+                if sys.argv[2] == "add" and item_id not in favorites:
+                    favorites.append(item_id)
+                elif sys.argv[2] == "remove":
+                    favorites = [item for item in favorites if item != item_id]
+                save_state(path, favorites)
+            print(json.dumps(favorites))
+        return ExitCode.SUCCESS
     if action == "scene-options":
         from core.wallpaper.options import load, save
         path = state / "scene-options.json"

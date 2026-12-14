@@ -18,6 +18,8 @@ Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 
 Tested on Omarchy 4.6.1 with Hyprland (x86_64). The installation command below installs the current `main` branch.
 
+Mark downloaded wallpapers with a star to collect them in the **Favorites** tab. Favorites are saved locally.
+
 ## Install
 
 On Omarchy, run

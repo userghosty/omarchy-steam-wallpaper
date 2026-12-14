@@ -73,6 +73,25 @@ esac
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("license-verified", result.stdout)
 
+    def test_favorites_persist_and_remove_without_duplicates(self):
+        self.assertEqual(json.loads(self.run_plugin("favorites").stdout), [])
+        for _ in range(2):
+            self.assertEqual(self.run_plugin("favorites", "add", "123").returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("favorites").stdout), ["123"])
+        self.assertEqual(self.run_plugin("favorites", "add", "../bad").returncode, 1)
+        self.assertEqual(json.loads(self.run_plugin("favorites").stdout), ["123"])
+        self.assertEqual(self.run_plugin("favorites", "remove", "123").returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("favorites").stdout), [])
+
+    def test_concurrent_favorite_updates_are_preserved(self):
+        commands = [[sys.executable, str(PLUGIN), "favorites", "add", str(i)] for i in range(20)]
+        processes = [subprocess.Popen(command, env=self.env, stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.PIPE) for command in commands]
+        for process in processes:
+            _, error = process.communicate(timeout=10)
+            self.assertEqual(process.returncode, 0, error)
+        self.assertEqual(set(json.loads(self.run_plugin("favorites").stdout)), {str(i) for i in range(20)})
+
     def test_no_selection_and_unknown_command(self):
         self.assertEqual(self.run_plugin("toggle").returncode, 7)
         self.assertEqual(self.run_plugin("unknown").returncode, 2)

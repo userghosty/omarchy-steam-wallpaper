@@ -25,6 +25,8 @@ Ui.BarWidget {
   property bool listRefreshInFlight: false
   property string listError: "libraryError"
   property var wallpapers: []
+  property var favorites: []
+  property bool favoritesOnly: false
   property bool online: true
   property var results: []
   property int page: 1
@@ -53,6 +55,10 @@ Ui.BarWidget {
 
   function openCatalog() {
     catalogOpen = true
+    if (!favoritesProc.running) {
+      favoritesProc.command = ["python", root.script, "favorites"]
+      favoritesProc.running = true
+    }
     optionsReadProc.running = true
     settingsReadProc.running = true
     dependenciesProc.running = true
@@ -155,6 +161,9 @@ Ui.BarWidget {
     genreFilter: root.genreFilter
     resolutionFilter: root.resolutionFilter
     catalogSort: root.catalogSort
+    favorites: root.favorites
+    favoritesOnly: root.favoritesOnly
+    favoritesBusy: favoritesProc.running
     wallpapers: root.wallpapers
     catalogRows: root.catalogRows
     page: root.page
@@ -191,7 +200,19 @@ Ui.BarWidget {
       settingsSaveProc.running = true
     }
     onCloseRequested: root.close()
-    onTabRequested: function(online) { root.showCatalog(online) }
+    onTabRequested: function(online) {
+      root.favoritesOnly = false
+      root.showCatalog(online)
+    }
+    onFavoritesTabRequested: {
+      root.favoritesOnly = true
+      root.showCatalog(false)
+    }
+    onFavoriteRequested: function(id) {
+      if (favoritesProc.running) return
+      favoritesProc.command = ["python", root.script, "favorites", root.favorites.includes(id) ? "remove" : "add", id]
+      favoritesProc.running = true
+    }
     onSearchRequested: function(query) {
       catalog.resetScroll()
       root.browse(query, 1)
@@ -267,6 +288,19 @@ Ui.BarWidget {
   Process {
     id: settingsSaveProc
     onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
+  }
+
+  Process {
+    id: favoritesProc
+    stdout: StdioCollector { id: favoritesOut }
+    onExited: function(code) {
+      if (code !== 0) {
+        root.applyMessage = "favoritesError"
+        return
+      }
+      try { root.favorites = JSON.parse(favoritesOut.text) }
+      catch (_) { root.applyMessage = "favoritesError" }
+    }
   }
 
   Process {

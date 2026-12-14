@@ -28,6 +28,9 @@ FloatingWindow {
   property string resolutionFilter: "all"
   property string catalogSort: "week"
   property var wallpapers: []
+  property var favorites: []
+  property bool favoritesOnly: false
+  property bool favoritesBusy: false
   property var catalogRows: []
   property int page: 1
   property string activeId: ""
@@ -50,6 +53,8 @@ FloatingWindow {
   signal renderSettingsRequested(string fps, string quality)
   signal closeRequested()
   signal tabRequested(bool online)
+  signal favoritesTabRequested()
+  signal favoriteRequested(string id)
   signal filtersRequested(string kind, string rating)
   signal extraFiltersRequested(string genre, string resolution)
   signal searchRequested(string query)
@@ -70,6 +75,7 @@ FloatingWindow {
   readonly property var matchingItem: wallpapers.find(item => item.workshopId === linkId)
   readonly property var activeItem: wallpapers.find(item => item.workshopId === activeId)
   readonly property var rows: online ? catalogRows : wallpapers.filter(item =>
+    (!favoritesOnly || favorites.includes(item.workshopId)) &&
     (typeFilter === "all" || item.kind === typeFilter) &&
     (linkId ? item.workshopId === linkId : item.title.toLowerCase().includes(query.toLowerCase())))
 
@@ -96,6 +102,7 @@ FloatingWindow {
   }
 
   onOnlineChanged: resetScroll()
+  onFavoritesOnlyChanged: resetScroll()
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../../i18n") }
 
@@ -217,8 +224,14 @@ FloatingWindow {
 
         CatalogTab {
           text: strings.t("downloadedCount").arg(Commons.I18n.formatNumber(root.wallpapers.length))
-          current: !root.online
+          current: !root.online && !root.favoritesOnly
           onClicked: root.tabRequested(false)
+        }
+
+        CatalogTab {
+          text: strings.t("favorites")
+          current: !root.online && root.favoritesOnly
+          onClicked: root.favoritesTabRequested()
         }
 
         Controls.TextField {
@@ -479,6 +492,16 @@ FloatingWindow {
                 }
 
                 Button {
+                  visible: card.local
+                  text: root.favorites.includes(card.itemId) ? "★" : "☆"
+                  tooltipText: strings.t(root.favorites.includes(card.itemId) ? "removeFavorite" : "addFavorite")
+                  foreground: root.favorites.includes(card.itemId) ? Commons.Color.accent : root.palette.text
+                  focusable: true
+                  enabled: !root.favoritesBusy
+                  onClicked: root.favoriteRequested(card.itemId)
+                }
+
+                Button {
                   text: card.busy && root.downloadMessage === "downloading" && root.downloadProgress !== ""
                     ? "~" + root.downloadProgress + "%"
                     : strings.t(card.busy ? root.downloadMessage
@@ -509,7 +532,8 @@ FloatingWindow {
           horizontalAlignment: Text.AlignHCenter
           wrapMode: Text.Wrap
           color: root.statusWarning ? Commons.Color.warning : Commons.Color.muted
-          text: root.statusMessage ? strings.t(root.statusMessage) : strings.t("noResults")
+          text: root.favoritesOnly && !root.query && !root.rows.length && !root.libraryBusy
+            ? strings.t("favoritesEmpty") : root.statusMessage ? strings.t(root.statusMessage) : strings.t("noResults")
         }
       }
 
