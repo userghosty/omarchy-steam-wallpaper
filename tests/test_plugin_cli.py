@@ -92,6 +92,27 @@ esac
             self.assertEqual(process.returncode, 0, error)
         self.assertEqual(set(json.loads(self.run_plugin("favorites").stdout)), {str(i) for i in range(20)})
 
+    def test_video_cache_info_and_clean_keep_active_copy(self):
+        state = self.root / "state/omarchy/kaba4ok.live-wallpaper"
+        cache = state / "video-cache"
+        cache.mkdir(parents=True)
+        active = cache / "active.mp4"
+        active.write_bytes(b"a" * 10)
+        other = cache / "other.mp4"
+        other.write_bytes(b"b" * 20)
+        (state / "playback.json").write_text(json.dumps({"target": str(active)}))
+        info = json.loads(self.run_plugin("video-cache").stdout)
+        self.assertEqual(info["bytes"], 30)
+        self.assertEqual(info["files"], 2)
+        self.assertEqual(info["active"], str(active))
+        result = self.run_plugin("video-cache", "clean")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cleaned = json.loads(result.stdout)
+        self.assertEqual(cleaned["freedBytes"], 20)
+        self.assertTrue(active.exists())
+        self.assertFalse(other.exists())
+        self.assertEqual(self.run_plugin("video-cache", "unknown").returncode, 1)
+
     def test_no_selection_and_unknown_command(self):
         self.assertEqual(self.run_plugin("toggle").returncode, 7)
         self.assertEqual(self.run_plugin("unknown").returncode, 2)

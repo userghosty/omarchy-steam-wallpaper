@@ -23,6 +23,14 @@ Ui.BarWidget {
   property string applyId: ""
   property string applyStage: ""
   property string applyProgress: ""
+  property double cacheBytes: 0
+  property string cacheSize: "0 B"
+  property int cacheFiles: 0
+  property bool cacheActive: false
+  property string cacheMessage: ""
+  property string cacheFreed: ""
+  property bool cacheClearing: false
+  property bool cacheRefreshPending: false
   property bool listFailed: false
   property bool listRefreshPending: false
   property bool listRefreshInFlight: false
@@ -66,6 +74,7 @@ Ui.BarWidget {
     settingsReadProc.running = true
     dependenciesProc.running = true
     refreshLibrary()
+    refreshCache()
     steamSessionProc.running = true
     statusProc.running = true
     if (online && !results.length) browse(searchTerm, page)
@@ -96,6 +105,36 @@ Ui.BarWidget {
     applyStage = ""
     applyProgress = ""
     applyMessage = "cancelled"
+  }
+
+  function formatBytes(value) {
+    if (!value || value <= 0) return "0 B"
+    const units = ["B", "KiB", "MiB", "GiB", "TiB"]
+    let amount = Number(value)
+    let unit = 0
+    while (amount >= 1024 && unit < units.length - 1) {
+      amount /= 1024
+      unit++
+    }
+    return amount.toFixed(unit === 0 || amount >= 10 ? 0 : 1) + " " + units[unit]
+  }
+
+  function refreshCache() {
+    if (cacheProc.running) {
+      cacheRefreshPending = true
+      return
+    }
+    cacheClearing = false
+    cacheProc.command = ["python", root.script, "video-cache"]
+    cacheProc.running = true
+  }
+
+  function clearCache() {
+    if (cacheProc.running || applyProc.running) return
+    cacheClearing = true
+    cacheMessage = ""
+    cacheProc.command = ["python", root.script, "video-cache", "clean"]
+    cacheProc.running = true
   }
 
   function browse(query, targetPage) {
@@ -186,6 +225,12 @@ Ui.BarWidget {
     applyId: root.applyId
     applyStage: root.applyStage
     applyProgress: root.applyProgress
+    cacheSize: root.cacheSize
+    cacheFiles: root.cacheFiles
+    cacheActive: root.cacheActive
+    cacheMessage: root.cacheMessage
+    cacheFreed: root.cacheFreed
+    cacheBusy: cacheProc.running
     downloading: downloadProc.running
     downloadId: root.downloadId
     downloadProgress: root.downloadProgress
@@ -197,12 +242,14 @@ Ui.BarWidget {
     catalogBusy: catalogProc.running
     catalogPartial: root.catalogPartial
     missingDependencies: root.missingDependencies
-    statusMessage: root.applyMessage || (applyProc.running
+    statusMessage: root.applyMessage || root.cacheMessage || (applyProc.running
       ? (root.applyStage === "converting" ? "converting" : "switching")
       : root.openedStore ? "subscribe" : root.online
       ? (catalogProc.running ? "catalogLoading" : root.catalogFailed ? "catalogError" : !root.results.length ? "noResults" : "")
       : (listProc.running ? "loading" : root.listFailed ? root.listError : !root.wallpapers.length ? "empty" : ""))
-    statusWarning: root.applyMessage !== "" || (root.online ? root.catalogFailed : root.listFailed)
+    statusWarning: root.applyMessage !== "" ||
+      (root.cacheMessage !== "" && root.cacheMessage !== "cacheCleared" && root.cacheMessage !== "cacheAlreadyEmpty") ||
+      (root.online ? root.catalogFailed : root.listFailed)
 
     onVisibleChanged: {
       if (!visible) root.close()
@@ -219,6 +266,7 @@ Ui.BarWidget {
     }
     onCloseRequested: root.close()
     onCancelRequested: root.cancelApply()
+    onClearCacheRequested: root.clearCache()
     onTabRequested: function(online) {
       root.favoritesOnly = false
       root.showCatalog(online)
@@ -307,6 +355,39 @@ Ui.BarWidget {
   Process {
     id: settingsSaveProc
     onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
+  }
+
+  Process {
+    id: cacheProc
+    stdout: StdioCollector { id: cacheOut }
+    onExited: function(code) {
+      const clearing = root.cacheClearing
+      root.cacheClearing = false
+      if (code !== 0) {
+        root.cacheMessage = code === 8 ? "cacheBusy" : "cacheError"
+      } else {
+        let data
+        try {
+          data = JSON.parse(cacheOut.text)
+          root.cacheBytes = Number(data.bytes) || 0
+          root.cacheFiles = Number(data.files) || 0
+          root.cacheActive = !!data.active
+          root.cacheSize = root.formatBytes(root.cacheBytes)
+          if (clearing) {
+            root.cacheFreed = root.formatBytes(Number(data.freedBytes) || 0)
+            root.cacheMessage = (Number(data.freedFiles) || 0) > 0 ? "cacheCleared" : "cacheAlreadyEmpty"
+          } else {
+            root.cacheMessage = ""
+          }
+        } catch (_) {
+          root.cacheMessage = "cacheError"
+        }
+      }
+      if (root.cacheRefreshPending) {
+        root.cacheRefreshPending = false
+        root.refreshCache()
+      }
+    }
   }
 
   Process {
@@ -452,6 +533,7 @@ Ui.BarWidget {
         : code === 10 ? "rendererOptionsUnsupported" : code === 11 ? "cancelled"
         : code === 12 ? "videoTimeout" : "error"
       statusProc.running = true
+      root.refreshCache()
       if (root.applyMessage && !root.catalogOpen)
         Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", strings.t(root.applyMessage)])
     }

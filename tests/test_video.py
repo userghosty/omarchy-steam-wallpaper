@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 import shutil
@@ -8,7 +9,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
-from core.wallpaper.video import ConversionCancelled, prepare_video
+from core.wallpaper.video import CacheBusy, ConversionCancelled, cache_info, clean_cache, prepare_video
 
 
 class FakeProcess:
@@ -149,6 +150,80 @@ class VideoPreparationTests(unittest.TestCase):
 
     def test_video_is_unchanged_without_settings(self):
         self.assertEqual(prepare_video("/not/read", Path("/nonexistent/steam-wallpaper-test")), "/not/read")
+
+
+class VideoCacheTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.state = root / "state"
+        self.state.mkdir()
+        self.cache = self.state / "video-cache"
+        self.cache.mkdir()
+        background = patch("core.wallpaper.video.current_background", return_value=root / "background")
+        self.background = background.start()
+        self.addCleanup(background.stop)
+
+    def add(self, name, size):
+        path = self.cache / name
+        path.write_bytes(b"x" * size)
+        return path
+
+    def test_cache_info_counts_files_and_active_copy(self):
+        active = self.add("active.mp4", 10)
+        self.add("other.mp4", 20)
+        (self.state / "playback.json").write_text(json.dumps({"target": str(active)}))
+        info = cache_info(self.state)
+        self.assertEqual(info["bytes"], 30)
+        self.assertEqual(info["files"], 2)
+        self.assertEqual(info["activeBytes"], 10)
+        self.assertEqual(info["activeFiles"], 1)
+        self.assertEqual(info["active"], str(active))
+
+    def test_clean_cache_keeps_active_copy_and_removes_others(self):
+        active = self.add("active.mp4", 10)
+        self.add("other.mp4", 20)
+        self.add("video-partial.mp4", 7)
+        (self.state / "playback.json").write_text(json.dumps({"target": str(active)}))
+        info = clean_cache(self.state)
+        self.assertEqual([path.name for path in self.cache.iterdir()], ["active.mp4"])
+        self.assertEqual(info["freedBytes"], 27)
+        self.assertEqual(info["freedFiles"], 2)
+        self.assertEqual(info["bytes"], 10)
+
+    def test_current_background_protects_active_copy_without_playback_state(self):
+        active = self.add("active.mp4", 12)
+        self.add("other.mp4", 8)
+        self.background.return_value = active
+        info = clean_cache(self.state)
+        self.assertTrue(active.exists())
+        self.assertEqual(info["freedBytes"], 8)
+
+    def test_clean_cache_without_cache_returns_zeros(self):
+        self.cache.rmdir()
+        info = clean_cache(self.state)
+        self.assertEqual(info["bytes"], 0)
+        self.assertEqual(info["files"], 0)
+        self.assertEqual(info["freedBytes"], 0)
+        self.assertEqual(info["freedFiles"], 0)
+
+    def test_invalid_playback_state_is_ignored(self):
+        self.add("first.mp4", 10)
+        self.add("second.mp4", 20)
+        (self.state / "playback.json").write_text("{broken")
+        info = clean_cache(self.state)
+        self.assertEqual(list(self.cache.iterdir()), [])
+        self.assertEqual(info["freedFiles"], 2)
+
+    def test_clean_cache_reports_busy_state(self):
+        self.add("other.mp4", 5)
+        lock = (self.state / "lock").open("w")
+        self.addCleanup(lock.close)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with self.assertRaises(CacheBusy):
+            clean_cache(self.state)
+        self.assertTrue((self.cache / "other.mp4").exists())
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg and ffprobe required")

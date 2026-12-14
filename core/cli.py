@@ -12,7 +12,7 @@ from pathlib import Path
 
 from core.wallpaper import playback as backend
 from core.wallpaper.renderer import UnsupportedRendererOptions
-from core.wallpaper.video import ConversionCancelled
+from core.wallpaper.video import CacheBusy, ConversionCancelled
 from core.steam import library
 from core.steam import catalog
 from core.steam import downloads as steam_download
@@ -66,6 +66,14 @@ def main():
         settings = read_state(path)
         print(json.dumps({"fps": settings.get("fps", 30), "quality": settings.get("quality", "full")}))
         return ExitCode.SUCCESS
+    if action == "video-cache":
+        from core.wallpaper.video import cache_info, clean_cache
+        command = sys.argv[2] if len(sys.argv) > 2 else "info"
+        if command not in {"info", "clean"} or len(sys.argv) > 3:
+            raise ValueError("Invalid video cache action")
+        info = clean_cache(state) if command == "clean" else cache_info(state)
+        print(json.dumps(info))
+        return ExitCode.SUCCESS
     if action == "dependencies":
         for program in ("python", "curl", "inotifywait"):
             if not shutil.which(program):
@@ -101,6 +109,8 @@ def run():
         sys.exit(ExitCode.RENDERER_OPTIONS_UNSUPPORTED)
     except backend.MissingRenderer:
         sys.exit(ExitCode.RENDERER_MISSING)
+    except CacheBusy:
+        sys.exit(ExitCode.BUSY)
     except ConversionCancelled:
         sys.exit(ExitCode.CANCELLED)
     except (TimeoutError, subprocess.TimeoutExpired):

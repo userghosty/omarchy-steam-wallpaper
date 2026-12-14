@@ -1,5 +1,6 @@
 """Prepare cached video copies for the selected playback settings."""
 
+import fcntl
 import hashlib
 import json
 import os
@@ -8,9 +9,11 @@ import signal
 import subprocess
 import tempfile
 import time
+from contextlib import contextmanager
 from fractions import Fraction
 from pathlib import Path
 
+from core.paths import current_background
 from core.wallpaper.state import read_state
 
 STALL_TIMEOUT = 120
@@ -18,6 +21,10 @@ MAX_CONVERSION_TIME = 1800
 
 
 class ConversionCancelled(Exception):
+    pass
+
+
+class CacheBusy(Exception):
     pass
 
 
@@ -144,6 +151,101 @@ def run_ffmpeg(command, duration, context):
         context["process"] = None
 
 
+def cache_dir(state):
+    return Path(state) / "video-cache"
+
+
+def cache_files(state):
+    cache = cache_dir(state)
+    if not cache.is_dir():
+        return []
+    return sorted(path for path in cache.iterdir() if path.is_file())
+
+
+def resolved_path(path):
+    try:
+        return path.resolve()
+    except (OSError, RuntimeError):
+        return path
+
+
+def active_cache_files(state, files=None):
+    files = files if files is not None else cache_files(state)
+    candidates = set()
+    background = current_background()
+    if background.exists():
+        candidates.add(resolved_path(background))
+    playback = Path(state) / "playback.json"
+    if playback.is_file():
+        try:
+            data = read_state(playback)
+        except ValueError:
+            data = {}
+        if isinstance(data, dict):
+            target = data.get("target")
+            if isinstance(target, str) and target:
+                try:
+                    candidates.add(Path(target).resolve(strict=True))
+                except (OSError, RuntimeError):
+                    pass
+    if not candidates:
+        return set()
+    return {path for path in files if resolved_path(path) in candidates}
+
+
+def cache_info(state):
+    sizes = {}
+    for path in cache_files(state):
+        try:
+            sizes[path] = path.stat().st_size
+        except FileNotFoundError:
+            pass
+    active = [path for path in active_cache_files(state, list(sizes)) if path in sizes]
+    return {
+        "bytes": sum(sizes.values()),
+        "files": len(sizes),
+        "activeBytes": sum(sizes[path] for path in active),
+        "activeFiles": len(active),
+        "active": str(active[0]) if active else "",
+    }
+
+
+@contextmanager
+def state_lock(state):
+    state = Path(state)
+    state.mkdir(parents=True, exist_ok=True)
+    with (state / "lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise CacheBusy() from error
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def clean_cache(state):
+    with state_lock(state):
+        protected = active_cache_files(state)
+        freed_bytes = 0
+        freed_files = 0
+        for path in cache_files(state):
+            if path in protected:
+                continue
+            try:
+                size = path.stat().st_size
+                path.unlink()
+            except FileNotFoundError:
+                continue
+            freed_bytes += size
+            freed_files += 1
+        info = cache_info(state)
+    info["freedBytes"] = freed_bytes
+    info["freedFiles"] = freed_files
+    return info
+
+
 def prepare_video(source, state):
     settings_file = state / "render-settings.json"
     if not settings_file.exists():
@@ -156,7 +258,7 @@ def prepare_video(source, state):
     source = Path(source).resolve(strict=True)
     info = source.stat()
     key = hashlib.sha256(json.dumps([str(source), info.st_size, info.st_mtime_ns, fps, quality]).encode()).hexdigest()
-    cache = state / "video-cache"
+    cache = cache_dir(state)
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / (key + ".mp4")
     if target.is_file() and target.stat().st_size:

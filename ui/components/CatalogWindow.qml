@@ -38,6 +38,12 @@ FloatingWindow {
   property string applyId: ""
   property string applyStage: ""
   property string applyProgress: ""
+  property string cacheSize: "0 B"
+  property int cacheFiles: 0
+  property bool cacheActive: false
+  property string cacheMessage: ""
+  property string cacheFreed: ""
+  property bool cacheBusy: false
   property bool downloading: false
   property string downloadId: ""
   property string downloadProgress: ""
@@ -56,6 +62,7 @@ FloatingWindow {
   signal renderSettingsRequested(string fps, string quality)
   signal closeRequested()
   signal cancelRequested()
+  signal clearCacheRequested()
   signal tabRequested(bool online)
   signal favoritesTabRequested()
   signal favoriteRequested(string id)
@@ -93,6 +100,12 @@ FloatingWindow {
 
   function isUnsupported(item) {
     return !!item && (!item.remote || item.downloaded) && item.kind !== "video" && item.kind !== "scene"
+  }
+
+  function statusText() {
+    return root.statusMessage === "cacheCleared"
+      ? strings.t("cacheCleared").arg(root.cacheFreed)
+      : root.statusMessage ? strings.t(root.statusMessage) : ""
   }
 
   function resetScroll() {
@@ -391,6 +404,31 @@ FloatingWindow {
         Label { text: strings.t("settingsApplyHint"); color: Commons.Color.muted; Layout.fillWidth: true }
       }
 
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Commons.Style.space(8)
+
+        Label {
+          text: strings.t("videoCache") + " " + root.cacheSize
+          color: Commons.Color.muted
+          tooltipText: strings.t("cacheFiles").arg(root.cacheFiles)
+        }
+
+        Button {
+          text: strings.t("clearCache")
+          focusable: true
+          enabled: root.cacheFiles > 0 && !root.applying && !root.downloading && !root.cacheBusy
+          onClicked: root.clearCacheRequested()
+        }
+
+        Label {
+          Layout.fillWidth: true
+          text: strings.t(root.cacheActive ? "cacheActiveHint" : "cacheIdleHint")
+          color: Commons.Color.muted
+          elide: Text.ElideRight
+        }
+      }
+
       Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -549,7 +587,7 @@ FloatingWindow {
           wrapMode: Text.Wrap
           color: root.statusWarning ? Commons.Color.warning : Commons.Color.muted
           text: root.favoritesOnly && !root.query && !root.rows.length && !root.libraryBusy
-            ? strings.t("favoritesEmpty") : root.statusMessage ? strings.t(root.statusMessage) : strings.t("noResults")
+            ? strings.t("favoritesEmpty") : root.statusMessage ? root.statusText() : strings.t("noResults")
         }
       }
 
@@ -587,7 +625,7 @@ FloatingWindow {
 
         Label {
           Layout.fillWidth: true
-          text: root.statusMessage && root.rows.length ? strings.t(root.statusMessage)
+          text: root.statusMessage && root.rows.length ? root.statusText()
             : root.activeItem ? strings.t("activeWallpaper").arg(root.activeItem.title)
             : strings.t("inactiveWallpaper")
           color: root.statusWarning && root.rows.length ? Commons.Color.warning : Commons.Color.muted

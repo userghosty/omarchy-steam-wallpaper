@@ -112,5 +112,14 @@
   "converting": "Converting video…",
   "cancelConversion": "Cancel conversion",
   "cancelled": "Conversion cancelled. The original wallpaper was kept.",
-  "videoTimeout": "Video conversion timed out. The original wallpaper was kept."
+  "videoTimeout": "Video conversion timed out. The original wallpaper was kept.",
+  "videoCache": "Video cache:",
+  "clearCache": "Clear cache",
+  "cacheFiles": "Cached files: %1",
+  "cacheActiveHint": "The active wallpaper copy is kept.",
+  "cacheIdleHint": "Only unused converted videos are removed.",
+  "cacheCleared": "Video cache cleared: freed %1.",
+  "cacheAlreadyEmpty": "Video cache is already empty.",
+  "cacheError": "Could not update the video cache.",
+  "cacheBusy": "Video cache is busy. Try again after the wallpaper switch."
 }

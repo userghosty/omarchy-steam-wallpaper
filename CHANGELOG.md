@@ -5,6 +5,7 @@
 - Mark downloaded wallpapers as favorites and find them in a dedicated tab. Favorites are saved locally.
 - Restore a previous scene with its saved FPS, quality and scene options after a failed switch.
 - Show estimated video conversion progress, allow cancelling it, and stop ffmpeg after two minutes without progress or 30 minutes total.
+- Show the video cache size and clear unused copies while keeping the active wallpaper's cached video.
 
 ## 1.5.0
 
