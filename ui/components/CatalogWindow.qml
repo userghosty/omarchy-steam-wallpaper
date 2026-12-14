@@ -388,9 +388,11 @@ FloatingWindow {
                 }
 
                 Button {
-                  text: strings.t(card.busy ? root.downloadMessage
-                    : root.isUnsupported(card.modelData) ? "unsupportedShort"
-                    : card.playing ? "playing" : card.local ? "apply" : "download")
+                  text: card.busy && root.downloadMessage === "downloading" && root.downloadProgress !== ""
+                    ? "~" + root.downloadProgress + "%"
+                    : strings.t(card.busy ? root.downloadMessage
+                      : root.isUnsupported(card.modelData) ? "unsupportedShort"
+                      : card.playing ? "playing" : card.local ? "apply" : "download")
                   focusable: true
                   bordered: true
                   enabled: !card.playing && !root.isUnsupported(card.modelData) && !root.applying
