@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Configure FPS and quality for scene and video wallpapers. Video settings create a cached copy using ffmpeg.
+
 ## 1.4.0
 
 - Filter the online Workshop catalog by genre and resolution alongside type and age-rating filters.

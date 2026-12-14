@@ -31,6 +31,14 @@ class PlaybackTests(unittest.TestCase):
         self.assertEqual(self.wallpaper.run("toggle"), 0)
         self.assertEqual(self.current, str(self.original))
 
+    def test_video_conversion_failure_keeps_current_background(self):
+        with patch('core.wallpaper.playback.prepare_video', side_effect=RuntimeError('conversion failed')), \
+             patch.object(self.wallpaper, 'stop_scene') as stop:
+            with self.assertRaisesRegex(RuntimeError, 'conversion failed'):
+                self.wallpaper.run('apply', '123')
+        self.assertEqual(self.current, str(self.original))
+        stop.assert_not_called()
+
     def test_failed_state_commit_restores_background_and_old_state(self):
         self.wallpaper.state.mkdir()
         previous = {"id": "1", "kind": "video", "target": "unrelated", "restore": "old"}

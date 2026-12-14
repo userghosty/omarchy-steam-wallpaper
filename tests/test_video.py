@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from core.wallpaper.video import prepare_video
@@ -26,6 +27,21 @@ class VideoPreparationTests(unittest.TestCase):
             self.assertNotEqual(target, original)
             self.assertEqual(prepare_video(original, state), str(target))
             self.assertTrue(original.exists())
+
+    def test_failed_conversion_keeps_original_and_cleans_partial_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            original = root / 'original.mp4'
+            original.write_bytes(b'original')
+            state = root / 'state'
+            state.mkdir()
+            (state / 'render-settings.json').write_text(json.dumps({'fps': 15, 'quality': 'half'}))
+            probe = subprocess.CompletedProcess(['ffprobe'], 0, stdout='30/1')
+            with patch('core.wallpaper.video.subprocess.run', side_effect=[probe, subprocess.CalledProcessError(1, 'ffmpeg')]):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    prepare_video(original, state)
+            self.assertEqual(original.read_bytes(), b'original')
+            self.assertEqual(list((state / 'video-cache').iterdir()), [])
 
     def test_video_is_unchanged_without_settings(self):
         self.assertEqual(prepare_video('/not/read', Path('/nonexistent/steam-wallpaper-test')), '/not/read')

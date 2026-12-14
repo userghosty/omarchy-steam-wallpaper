@@ -8,7 +8,7 @@ python -m compileall -q core plugin.py
 omarchy plugin validate .
 ```
 
-The automated tests use temporary directories and simulated processes; they do not require a Steam account and must not change the desktop wallpaper. QML syntax can be checked with `qmlformat BarWidget.qml` and `qmlformat ui/components/DownloadStatus.qml` without writing their output to the source files.
+The automated tests use temporary directories and simulated processes; video preparation tests also run ffmpeg and ffprobe when available. They do not require a Steam account and must not change the desktop wallpaper. QML syntax can be checked with `qmlformat BarWidget.qml` and `qmlformat ui/components/DownloadStatus.qml` without writing their output to the source files.
 
 Before a release, also check the interface in Omarchy, a clean installation, SteamCMD sign-in and downloading, and applying and restoring both videos and scenes. These manual checks require a suitable Omarchy environment and Steam account; they are not covered by the automated suite.
 
@@ -47,3 +47,5 @@ window, Esc closes it, and left click still toggles playback. Verify a Steam
 search and its next page, filter downloaded items, and apply one item.
 For the download flow, verify both the prompt when SteamCMD needs a new
 sign-in and that a successful download refreshes the downloaded tab.
+
+On the laptop, a 4K Workshop video was prepared with the half-size and 15 FPS settings. ffprobe reported 1920×1080 at 15 FPS, and the previous scene was restored. Two scenes also started with different FPS and quality settings. This verifies the generated video and renderer arguments, not measured display FPS or long-term disk usage.
