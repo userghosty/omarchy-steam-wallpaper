@@ -65,5 +65,11 @@
   "genre_Music": "Music",
   "genre_Sci-Fi": "Sci-Fi",
   "genre_Relaxing": "Relaxing",
-  "genre_Pixel art": "Pixel art"
+  "genre_Pixel art": "Pixel art",
+  "sceneSettings": "Scenes:",
+  "quality": "Quality:",
+  "quality_full": "Full",
+  "quality_half": "Medium",
+  "quality_quarter": "Low",
+  "settingsApplyHint": "Reapply the scene to use these settings"
 }

@@ -7,7 +7,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from core.paths import find_tool
+from core.paths import find_tool, state_dir
+from core.wallpaper.state import read_state
 from core.constants import SCENE_UNIT
 from core.steam import library
 
@@ -43,6 +44,11 @@ class SceneRenderer:
         return renderer, assets
 
     def start_scene(self, path, renderer, assets):
+        settings = read_state(state_dir() / "render-settings.json")
+        fps = settings.get("fps", 30)
+        quality = settings.get("quality", "full")
+        if fps not in (15, 30, 60, 120) or quality not in ("full", "half", "quarter"):
+            raise ValueError("Invalid rendering settings")
         monitors = json.loads(subprocess.check_output(["hyprctl", "-j", "monitors"]))
         if not monitors:
             raise RuntimeError("No monitors found")
@@ -51,8 +57,10 @@ class SceneRenderer:
             cmd = ["systemd-run", "--user", "--quiet", "--collect", "--unit", self.unit, "--property=Type=exec",
                    "--setenv=WAYLAND_DISPLAY=" + os.environ["WAYLAND_DISPLAY"],
                    "--setenv=HYPRLAND_INSTANCE_SIGNATURE=" + os.environ["HYPRLAND_INSTANCE_SIGNATURE"],
-                   renderer, "--assets-dir", assets, "--layer", "bottom", "--fps", "30",
+                   renderer, "--assets-dir", assets, "--layer", "bottom", "--fps", str(fps),
                    "--silent", "--disable-mouse", "--screenshot", frame]
+            if quality != "full":
+                cmd.extend(["--resolution", quality])
             for monitor in monitors:
                 cmd.extend(["--screen-root", monitor["name"], "--bg", path, "--scaling", "fill"])
             try:

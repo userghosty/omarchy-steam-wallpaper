@@ -18,6 +18,8 @@ FloatingWindow {
   minimumSize: Qt.size(implicitWidth, implicitHeight)
   maximumSize: minimumSize
 
+  property string renderFps: "30"
+  property string renderQuality: "full"
   property bool online: true
   property string typeFilter: "all"
   property string ratingFilter: "all"
@@ -41,6 +43,7 @@ FloatingWindow {
   property string statusMessage: ""
   property bool statusWarning: false
 
+  signal renderSettingsRequested(string fps, string quality)
   signal closeRequested()
   signal tabRequested(bool online)
   signal filtersRequested(string kind, string rating)
@@ -261,6 +264,29 @@ FloatingWindow {
           onChanged: function(value) { root.extraFiltersRequested(root.genreFilter, value) }
         }
         Item { Layout.fillWidth: true }
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Commons.Style.space(8)
+        Label { text: strings.t("sceneSettings") }
+        Label { text: "FPS:" }
+        Dropdown {
+          Layout.preferredWidth: Commons.Style.space(85)
+          showLabel: false
+          value: root.renderFps
+          options: ["15", "30", "60", "120"].map(v => ({ value: v, label: v }))
+          onChanged: function(v) { root.renderSettingsRequested(v, root.renderQuality) }
+        }
+        Label { text: strings.t("quality") }
+        Dropdown {
+          Layout.preferredWidth: Commons.Style.space(150)
+          showLabel: false
+          value: root.renderQuality
+          options: ["full", "half", "quarter"].map(v => ({ value: v, label: strings.t("quality_" + v) }))
+          onChanged: function(v) { root.renderSettingsRequested(root.renderFps, v) }
+        }
+        Label { text: strings.t("settingsApplyHint"); color: Commons.Color.muted; Layout.fillWidth: true }
       }
 
       Item {

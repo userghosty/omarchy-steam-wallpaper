@@ -81,6 +81,15 @@ class SceneStartupTests(unittest.TestCase):
         self.assertEqual(fake.stop_calls, [])
         self.assertGreater(fake.polls, 1)
 
+    def test_selected_fps_and_quality_reach_renderer(self):
+        fake = FakeCommands(frame_on_run=True)
+        with patch("core.wallpaper.renderer.state_dir", return_value=self.root):
+            (self.root / "render-settings.json").write_text(json.dumps({"fps": 60, "quality": "quarter"}))
+            self.start(fake)
+        cmd = fake.run_calls[0]
+        self.assertEqual(cmd[cmd.index("--fps") + 1], "60")
+        self.assertEqual(cmd[cmd.index("--resolution") + 1], "quarter")
+
     def test_start_fails_when_service_is_stopped_when_frame_appears(self):
         fake = FakeCommands(frame_on_run=True, stop_after_polls=1)
 

@@ -3,6 +3,7 @@
 from core.errors import ExitCode
 
 import os
+import json
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,18 @@ def main():
     action = sys.argv[1] if len(sys.argv) > 1 else ""
     config = config_file()
     state = state_dir()
+    if action == "render-settings":
+        from core.wallpaper.state import read_state, save_state
+        path = state / "render-settings.json"
+        if len(sys.argv) > 2:
+            fps, quality = sys.argv[2:4]
+            if fps not in {"15", "30", "60", "120"} or quality not in {"full", "half", "quarter"}:
+                raise ValueError("Invalid rendering settings")
+            state.mkdir(parents=True, exist_ok=True)
+            save_state(path, {"fps": int(fps), "quality": quality})
+        settings = read_state(path)
+        print(json.dumps({"fps": settings.get("fps", 30), "quality": settings.get("quality", "full")}))
+        return ExitCode.SUCCESS
     if action == "dependencies":
         for program in ("python", "curl", "inotifywait"):
             if not shutil.which(program):

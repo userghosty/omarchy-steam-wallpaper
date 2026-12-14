@@ -65,5 +65,11 @@
   "genre_Music": "Музыка",
   "genre_Sci-Fi": "Научная фантастика",
   "genre_Relaxing": "Расслабляющие",
-  "genre_Pixel art": "Пиксель-арт"
+  "genre_Pixel art": "Пиксель-арт",
+  "sceneSettings": "Сцены:",
+  "quality": "Качество:",
+  "quality_full": "Полное",
+  "quality_half": "Среднее",
+  "quality_quarter": "Низкое",
+  "settingsApplyHint": "Применятся после повторного выбора сцены"
 }

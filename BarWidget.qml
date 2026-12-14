@@ -13,6 +13,8 @@ Ui.BarWidget {
 
   readonly property string backgroundDir: Quickshell.env("HOME") + "/.local/state/omarchy/current"
   readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("plugin.py")).replace(/^file:\/\//, ""))
+  property string renderFps: "30"
+  property string renderQuality: "full"
   property bool catalogOpen: false
   property string missingDependencies: ""
   property string activeId: ""
@@ -48,6 +50,7 @@ Ui.BarWidget {
 
   function openCatalog() {
     catalogOpen = true
+    settingsReadProc.running = true
     dependenciesProc.running = true
     refreshLibrary()
     steamSessionProc.running = true
@@ -136,6 +139,8 @@ Ui.BarWidget {
 
   Components.CatalogWindow {
     id: catalog
+    renderFps: root.renderFps
+    renderQuality: root.renderQuality
     visible: root.catalogOpen
     ownerScreen: root.QsWindow.window?.screen ?? null
     online: root.online
@@ -166,6 +171,12 @@ Ui.BarWidget {
 
     onVisibleChanged: {
       if (!visible) root.close()
+    }
+    onRenderSettingsRequested: function(fps, quality) {
+      root.renderFps = fps
+      root.renderQuality = quality
+      settingsSaveProc.command = ["python", root.script, "render-settings", fps, quality]
+      settingsSaveProc.running = true
     }
     onCloseRequested: root.close()
     onTabRequested: function(online) { root.showCatalog(online) }
@@ -200,6 +211,22 @@ Ui.BarWidget {
     }
     onOpenSteamRequested: function(id) { root.openSteam(id) }
     onSigninRequested: root.signIntoSteam()
+  }
+
+  Process {
+    id: settingsReadProc
+    command: ["python", root.script, "render-settings"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { const data = JSON.parse(text); root.renderFps = String(data.fps); root.renderQuality = data.quality }
+        catch (e) { root.applyMessage = "configError" }
+      }
+    }
+  }
+
+  Process {
+    id: settingsSaveProc
+    onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
   }
 
   Process {
