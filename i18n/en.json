@@ -116,7 +116,7 @@
   "videoCache": "Video cache:",
   "clearCache": "Clear cache",
   "cacheFiles": "Cached files: %1",
-  "cacheActiveHint": "The active wallpaper copy is kept.",
+  "cacheActiveHint": "The active and previous wallpaper copies are kept.",
   "cacheIdleHint": "Only unused converted videos are removed.",
   "cacheCleared": "Video cache cleared: freed %1.",
   "cacheAlreadyEmpty": "Video cache is already empty.",

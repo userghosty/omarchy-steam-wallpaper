@@ -192,6 +192,22 @@ class VideoCacheTests(unittest.TestCase):
         self.assertEqual(info["freedFiles"], 2)
         self.assertEqual(info["bytes"], 10)
 
+    def test_clean_cache_preserves_previous_background_for_toggle(self):
+        active = self.add("active.mp4", 10)
+        previous = self.add("previous.mp4", 20)
+        unused = self.add("unused.mp4", 30)
+        (self.state / "playback.json").write_text(json.dumps({
+            "target": str(active), "restore": str(previous)
+        }))
+        self.background.return_value = active
+
+        info = clean_cache(self.state)
+
+        self.assertTrue(active.exists())
+        self.assertTrue(previous.exists())
+        self.assertFalse(unused.exists())
+        self.assertEqual(info["freedBytes"], 30)
+
     def test_current_background_protects_active_copy_without_playback_state(self):
         active = self.add("active.mp4", 12)
         self.add("other.mp4", 8)

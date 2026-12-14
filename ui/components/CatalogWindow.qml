@@ -409,9 +409,8 @@ FloatingWindow {
         spacing: Commons.Style.space(8)
 
         Label {
-          text: strings.t("videoCache") + " " + root.cacheSize
+          text: strings.t("videoCache") + " " + root.cacheSize + " · " + strings.t("cacheFiles").arg(root.cacheFiles)
           color: Commons.Color.muted
-          tooltipText: strings.t("cacheFiles").arg(root.cacheFiles)
         }
 
         Button {

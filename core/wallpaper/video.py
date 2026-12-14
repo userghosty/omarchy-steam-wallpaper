@@ -182,12 +182,13 @@ def active_cache_files(state, files=None):
         except ValueError:
             data = {}
         if isinstance(data, dict):
-            target = data.get("target")
-            if isinstance(target, str) and target:
-                try:
-                    candidates.add(Path(target).resolve(strict=True))
-                except (OSError, RuntimeError):
-                    pass
+            for key in ("target", "restore"):
+                target = data.get(key)
+                if isinstance(target, str) and target:
+                    try:
+                        candidates.add(Path(target).resolve(strict=True))
+                    except (OSError, RuntimeError):
+                        pass
     if not candidates:
         return set()
     return {path for path in files if resolved_path(path) in candidates}
