@@ -2,15 +2,21 @@
 
 [English](README.md) | Русский
 
-[Omarchy Marketplace](https://omarchyplugins.com/plugin.html?id=kaba4ok.live-wallpaper) · [Релизы на GitHub](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [История версий](CHANGELOG.md)
+Ищите, скачивайте и применяйте обои Wallpaper Engine прямо из панели Omarchy.
 
-Виджет для панели Omarchy позволяет искать, скачивать и применять обои Wallpaper Engine из Steam Workshop. Правый клик открывает отдельное окно с крупными превью, поиском и вкладкой «Скачанные». Левый клик переключает между выбранными обоями и прежним фоном.
+[Маркетплейс](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Релизы](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [История версий](CHANGELOG.md)
 
-![Окно каталога Omarchy с результатами поиска обоев с пейзажами](docs/images/catalog.png)
+![Каталог Steam Workshop Wallpaper](docs/images/catalog.png)
 
-Окно на скриншоте доступно в [v1.5.0](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.5.0). Команда установки ниже загружает ветку `main`. Проверено на Omarchy 4.6.1 с Hyprland (x86_64).
+## Возможности
 
-Разработка: [архитектура](docs/ARCHITECTURE.md) · [проверки](docs/TESTING.md) · [план](docs/ROADMAP.md)
+- Просмотр и поиск обоев Steam Workshop по названию, ссылке или ID.
+- Фильтры по типу, возрастному рейтингу, жанру и разрешению; сортировка по популярности и дате.
+- Загрузка через SteamCMD с примерным прогрессом, когда он доступен.
+- Применение видео и сцен из локальной библиотеки.
+- Настройка качества и FPS, переключение на предыдущий фон с панели.
+
+Проверено на Omarchy 4.6.1 с Hyprland (x86_64). Команда ниже устанавливает текущую ветку `main`.
 
 ## Установка
 
@@ -93,3 +99,7 @@ Omarchy воспроизводит поддерживаемые видеофай
 Каждый путь в `steam_roots` должен содержать папку `steamapps`. Если сцене нужен неподвижный фон, виджет использует текущую картинку, настроенный запасной фон или изображение из активной темы Omarchy.
 
 Плагин сохраняет имя аккаунта SteamCMD и состояние воспроизведения в пользовательской папке состояния. Сама сессия входа управляется SteamCMD. В состав исходного кода входят виджет и его скрипты; инструменты Steam, ресурсы Wallpaper Engine и обои мастерской устанавливаются отдельно.
+
+## Разработка
+
+[Архитектура](docs/ARCHITECTURE.md) · [Проверки](docs/TESTING.md) · [План](docs/ROADMAP.md) · [Передача разработки](docs/HANDOFF.md)

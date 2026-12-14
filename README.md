@@ -2,15 +2,21 @@
 
 English | [Русский](README.ru.md)
 
-[Omarchy Marketplace](https://omarchyplugins.com/plugin.html?id=kaba4ok.live-wallpaper) · [GitHub releases](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [Changelog](CHANGELOG.md)
+Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 
-Browse, download, and apply Wallpaper Engine wallpapers from the Omarchy bar. Right-click the widget to open a separate catalog window with large previews, Steam search, and a downloaded library. Left-click to switch between your selected wallpaper and the previous desktop background.
+[Marketplace](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Releases](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [Changelog](CHANGELOG.md)
 
-![The wallpaper catalog showing a search for landscape wallpapers in Omarchy](docs/images/catalog.png)
+![Steam Workshop Wallpaper catalog](docs/images/catalog.png)
 
-The catalog window shown here was available in [v1.5.0](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.5.0). Run the installation command below to install from `main`. Tested on Omarchy 4.6.1 with Hyprland (x86_64).
+## Features
 
-Development: [architecture](docs/ARCHITECTURE.md) · [testing](docs/TESTING.md) · [roadmap](docs/ROADMAP.md)
+- Browse and search the Steam Workshop by name, link, or ID.
+- Filter by type, age rating, genre, and resolution, or sort by popularity and date.
+- Download wallpapers with SteamCMD and see estimated progress when available.
+- Apply video and scene wallpapers from your local library.
+- Adjust quality and FPS, and toggle back to your previous background from the bar.
+
+Tested on Omarchy 4.6.1 with Hyprland (x86_64). The installation command below installs the current `main` branch.
 
 ## Install
 
@@ -93,3 +99,7 @@ Steam libraries from the standard native, Flatpak and Snap directories and Steam
 Each `steam_roots` entry contains a `steamapps` directory. When a scene needs a still background, the widget uses your current still, the configured fallback, or a still from the active Omarchy theme.
 
 The plugin saves the SteamCMD account name and its playback state in the user state directory. SteamCMD manages its own login session. The source distribution contains the widget and its scripts. The Steam tools, Wallpaper Engine assets, and Workshop items are obtained separately.
+
+## Development
+
+[Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Roadmap](docs/ROADMAP.md) · [Handoff](docs/HANDOFF.md)
