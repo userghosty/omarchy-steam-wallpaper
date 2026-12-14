@@ -5,7 +5,7 @@
   "apply": "Apply",
   "playing": "Now playing",
   "loading": "Loading library…",
-  "switching": "Starting wallpaper…",
+  "switching": "Preparing and applying wallpaper…",
   "empty": "No Steam wallpapers downloaded yet",
   "error": "Could not start wallpaper",
   "libraryError": "Could not read the Steam library",
@@ -66,10 +66,10 @@
   "genre_Sci-Fi": "Sci-Fi",
   "genre_Relaxing": "Relaxing",
   "genre_Pixel art": "Pixel art",
-  "sceneSettings": "Scenes:",
+  "sceneSettings": "Wallpaper:",
   "quality": "Quality:",
   "quality_full": "Full",
   "quality_half": "Medium",
   "quality_quarter": "Low",
-  "settingsApplyHint": "Reapply the scene to use these settings"
+  "settingsApplyHint": "Reapply wallpaper; videos are prepared first"
 }

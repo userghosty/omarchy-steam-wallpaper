@@ -5,7 +5,7 @@
   "apply": "Применить",
   "playing": "На рабочем столе",
   "loading": "Загрузка списка…",
-  "switching": "Запуск обоев…",
+  "switching": "Подготовка и запуск обоев…",
   "empty": "Скачанных обоев Steam пока нет",
   "error": "Не удалось запустить обои",
   "libraryError": "Не удалось прочитать библиотеку Steam",
@@ -66,10 +66,10 @@
   "genre_Sci-Fi": "Научная фантастика",
   "genre_Relaxing": "Расслабляющие",
   "genre_Pixel art": "Пиксель-арт",
-  "sceneSettings": "Сцены:",
+  "sceneSettings": "Обои:",
   "quality": "Качество:",
   "quality_full": "Полное",
   "quality_half": "Среднее",
   "quality_quarter": "Низкое",
-  "settingsApplyHint": "Применятся после повторного выбора сцены"
+  "settingsApplyHint": "Примени обои заново; видео сначала подготовится"
 }

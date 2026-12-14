@@ -48,6 +48,10 @@ This version uses its own playback and SteamCMD account state; it does not autom
 
 The catalog also supports genre and resolution filters. Use the type and age-rating controls above the catalog to narrow Steam results. The Downloaded tab supports filtering by type. Age ratings use Steam's tags and are unavailable for local items. Steam may restrict results according to its own content policies. Each rating selects that exact Steam tag, and tag accuracy depends on Workshop metadata.
 
+### Quality and frame rate
+
+Choose quality and an FPS limit in the catalog, then reapply the wallpaper. Videos require `ffmpeg` and `ffprobe`: the first application creates a transcoded copy in the plugin state directory (`~/.local/state/omarchy/kaba4ok.live-wallpaper/video-cache`). This takes time and disk space; the original Steam file is unchanged. Reapplying the same settings reuses the copy. Unused copies can be removed manually when not in use. Quality reduces video dimensions, and the frame rate is never raised above the source.
+
 ### Download in the widget
 
 Install [Valve SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) and make the `steamcmd` executable available on your session's PATH, or configure its absolute path below. The official Linux archive provides a launcher named `steamcmd.sh`.

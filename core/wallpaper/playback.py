@@ -13,6 +13,7 @@ from core.steam import library
 from core.paths import current_background, state_dir
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer
 from core.wallpaper.state import read_state, save_state
+from core.wallpaper.video import prepare_video
 
 
 class Wallpaper(SceneRenderer):
@@ -92,7 +93,7 @@ class Wallpaper(SceneRenderer):
             renderer, assets = self.scene_tools()
             target = self.static_background(current)
         else:
-            target = item["file"]
+            target = prepare_video(item["file"], self.state)
         self.state.mkdir(parents=True, exist_ok=True)
         self.stop_scene()
         try:
