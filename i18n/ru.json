@@ -49,5 +49,21 @@
   "filterRating_all": "Все",
   "filterRating_everyone": "0+",
   "filterRating_questionable": "12+",
-  "filterRating_mature": "18+"
+  "filterRating_mature": "18+",
+  "filterGenre": "Жанр:",
+  "filterResolution": "Разрешение:",
+  "dynamicResolution": "Динамическое",
+  "genre_all": "Все",
+  "genre_Anime": "Аниме",
+  "genre_Nature": "Природа",
+  "genre_Cyberpunk": "Киберпанк",
+  "genre_Game": "Игры",
+  "genre_Landscape": "Пейзаж",
+  "genre_Fantasy": "Фэнтези",
+  "genre_Abstract": "Абстракция",
+  "genre_Animal": "Животные",
+  "genre_Music": "Музыка",
+  "genre_Sci-Fi": "Научная фантастика",
+  "genre_Relaxing": "Расслабляющие",
+  "genre_Pixel art": "Пиксель-арт"
 }

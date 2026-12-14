@@ -28,6 +28,8 @@ Ui.BarWidget {
   property string searchTerm: ""
   property string typeFilter: "all"
   property string ratingFilter: "all"
+  property string genreFilter: "all"
+  property string resolutionFilter: "all"
   property bool catalogFailed: false
   property bool catalogPartial: false
   property bool openedStore: false
@@ -77,7 +79,7 @@ Ui.BarWidget {
     openedStore = false
     catalogFailed = false
     catalogPartial = false
-    catalogProc.command = ["python", script, "catalog", searchTerm, String(page), typeFilter, ratingFilter]
+    catalogProc.command = ["python", script, "catalog", searchTerm, String(page), typeFilter, ratingFilter, genreFilter, resolutionFilter]
     catalogProc.running = true
   }
 
@@ -139,6 +141,8 @@ Ui.BarWidget {
     online: root.online
     typeFilter: root.typeFilter
     ratingFilter: root.ratingFilter
+    genreFilter: root.genreFilter
+    resolutionFilter: root.resolutionFilter
     wallpapers: root.wallpapers
     catalogRows: root.catalogRows
     page: root.page
@@ -176,6 +180,12 @@ Ui.BarWidget {
     onFiltersRequested: function(kind, rating) {
       root.typeFilter = kind
       root.ratingFilter = rating
+      catalog.resetScroll()
+      if (root.online) root.browse(root.searchTerm, 1)
+    }
+    onExtraFiltersRequested: function(genre, resolution) {
+      root.genreFilter = genre
+      root.resolutionFilter = resolution
       catalog.resetScroll()
       if (root.online) root.browse(root.searchTerm, 1)
     }

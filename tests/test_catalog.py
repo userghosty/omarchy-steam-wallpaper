@@ -67,6 +67,24 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(params["searchtext"], ["forest"])
         self.assertEqual(params["p"], ["2"])
 
+    def test_genre_and_resolution_combine_with_existing_filters(self):
+        html = ("431960" + SEARCH).encode()
+        with patch("core.steam.catalog.subprocess.check_output", return_value=html) as fetch, \
+             contextlib.redirect_stdout(io.StringIO()):
+            catalog.main(["forest", "2", "scene", "everyone", "Anime", "1920 x 1080"])
+        params = parse_qs(urlsplit(fetch.call_args.args[0][-1]).query)
+        self.assertEqual([params[f"requiredtags[{i}]"][0] for i in range(4)],
+                         ["Scene", "Everyone", "Anime", "1920 x 1080"])
+        self.assertEqual(params["p"], ["2"])
+
+    def test_unknown_genre_or_resolution_is_rejected(self):
+        with patch("core.steam.catalog.subprocess.check_output") as fetch:
+            for args in (["", "1", "all", "all", "unknown", "all"],
+                         ["", "1", "all", "all", "all", "unknown"]):
+                with self.assertRaises(ValueError):
+                    catalog.main(args)
+        fetch.assert_not_called()
+
     def test_invalid_filter_is_rejected_before_fetch(self):
         with patch("core.steam.catalog.subprocess.check_output") as fetch:
             with self.assertRaises(ValueError):

@@ -78,7 +78,11 @@ def main(argv=None):
     rating = args[3] if len(args) > 3 else "all"
     kinds = {"all": None, "scene": "Scene", "video": "Video"}
     ratings = {"all": None, "everyone": "Everyone", "questionable": "Questionable", "mature": "Mature"}
-    if kind not in kinds or rating not in ratings:
+    genre = args[4] if len(args) > 4 else "all"
+    resolution = args[5] if len(args) > 5 else "all"
+    genres = {"all", "Anime", "Nature", "Cyberpunk", "Game", "Landscape", "Fantasy", "Abstract", "Animal", "Music", "Sci-Fi", "Relaxing", "Pixel art"}
+    resolutions = {"all", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160", "2560 x 1080", "3440 x 1440", "1080 x 1920", "Dynamic resolution"}
+    if kind not in kinds or rating not in ratings or genre not in genres or resolution not in resolutions:
         raise ValueError("Invalid catalog filter")
     params = {
         "appid": APP_ID,
@@ -87,7 +91,8 @@ def main(argv=None):
         "searchtext": query,
         "p": page,
     }
-    tags = [tag for tag in (kinds[kind], ratings[rating]) if tag]
+    tags = [tag for tag in (kinds[kind], ratings[rating], None if genre == "all" else genre,
+                            None if resolution == "all" else resolution) if tag]
     for index, tag in enumerate(tags):
         params[f"requiredtags[{index}]"] = tag
     params = urlencode(params)

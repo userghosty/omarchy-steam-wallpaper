@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Filter the online Workshop catalog by genre and resolution alongside type and age-rating filters.
+
 ## 1.3.0
 
 - Filter the Steam Workshop catalog by wallpaper type and age-rating tag, including combinations with search and pagination.

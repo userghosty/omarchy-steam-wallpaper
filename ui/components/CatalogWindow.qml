@@ -21,6 +21,8 @@ FloatingWindow {
   property bool online: true
   property string typeFilter: "all"
   property string ratingFilter: "all"
+  property string genreFilter: "all"
+  property string resolutionFilter: "all"
   property var wallpapers: []
   property var catalogRows: []
   property int page: 1
@@ -42,6 +44,7 @@ FloatingWindow {
   signal closeRequested()
   signal tabRequested(bool online)
   signal filtersRequested(string kind, string rating)
+  signal extraFiltersRequested(string genre, string resolution)
   signal searchRequested(string query)
   signal pageRequested(int page)
   signal refreshRequested()
@@ -184,7 +187,7 @@ FloatingWindow {
           bordered: true
           focusable: true
           enabled: root.linkId
-            ? (!root.online || root.ratingFilter === "all") && !root.libraryBusy && !root.libraryFailed && !root.applying
+            ? (!root.online || (root.ratingFilter === "all" && root.genreFilter === "all" && root.resolutionFilter === "all")) && !root.libraryBusy && !root.libraryFailed && !root.applying
               && !root.isUnsupported(root.matchingItem) && (!!root.matchingItem || !root.downloading)
             : root.online && !root.catalogBusy
           onClicked: root.submitSearch()
@@ -228,6 +231,36 @@ FloatingWindow {
             onClicked: root.filtersRequested(root.typeFilter, modelData)
           }
         }
+      }
+
+      RowLayout {
+        visible: root.online
+        Layout.fillWidth: true
+        spacing: Commons.Style.space(8)
+
+        Label { text: strings.t("filterGenre") }
+        Dropdown {
+          Layout.preferredWidth: Commons.Style.space(180)
+          showLabel: false
+          enabled: !root.catalogBusy
+          value: root.genreFilter
+          options: ["all", "Anime", "Nature", "Cyberpunk", "Game", "Landscape", "Fantasy", "Abstract", "Animal", "Music", "Sci-Fi", "Relaxing", "Pixel art"].map(value =>
+            ({ value: value, label: strings.t("genre_" + value) }))
+          onChanged: function(value) { root.extraFiltersRequested(value, root.resolutionFilter) }
+        }
+
+        Label { text: strings.t("filterResolution") }
+        Dropdown {
+          Layout.preferredWidth: Commons.Style.space(180)
+          showLabel: false
+          enabled: !root.catalogBusy
+          value: root.resolutionFilter
+          options: ["all", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160", "2560 x 1080", "3440 x 1440", "1080 x 1920", "Dynamic resolution"].map(value =>
+            ({ value: value, label: value === "all" ? strings.t("filterType_all")
+              : value === "Dynamic resolution" ? strings.t("dynamicResolution") : value }))
+          onChanged: function(value) { root.extraFiltersRequested(root.genreFilter, value) }
+        }
+        Item { Layout.fillWidth: true }
       }
 
       Item {

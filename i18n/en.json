@@ -49,5 +49,21 @@
   "filterRating_all": "All",
   "filterRating_everyone": "0+",
   "filterRating_questionable": "12+",
-  "filterRating_mature": "18+"
+  "filterRating_mature": "18+",
+  "filterGenre": "Genre:",
+  "filterResolution": "Resolution:",
+  "dynamicResolution": "Dynamic",
+  "genre_all": "All",
+  "genre_Anime": "Anime",
+  "genre_Nature": "Nature",
+  "genre_Cyberpunk": "Cyberpunk",
+  "genre_Game": "Games",
+  "genre_Landscape": "Landscape",
+  "genre_Fantasy": "Fantasy",
+  "genre_Abstract": "Abstract",
+  "genre_Animal": "Animals",
+  "genre_Music": "Music",
+  "genre_Sci-Fi": "Sci-Fi",
+  "genre_Relaxing": "Relaxing",
+  "genre_Pixel art": "Pixel art"
 }
