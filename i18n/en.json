@@ -108,5 +108,9 @@
   "addFavorite": "Add to favorites",
   "removeFavorite": "Remove from favorites",
   "favoritesEmpty": "No downloaded favorites yet",
-  "favoritesError": "Could not update favorites."
+  "favoritesError": "Could not update favorites.",
+  "converting": "Converting video…",
+  "cancelConversion": "Cancel conversion",
+  "cancelled": "Conversion cancelled. The original wallpaper was kept.",
+  "videoTimeout": "Video conversion timed out. The original wallpaper was kept."
 }

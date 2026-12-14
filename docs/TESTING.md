@@ -8,7 +8,7 @@ python -m compileall -q core plugin.py
 omarchy plugin validate .
 ```
 
-The automated tests use temporary directories and simulated processes; video preparation tests also run ffmpeg and ffprobe when available. They do not require a Steam account and must not change the desktop wallpaper. Favorites tests cover persistence, duplicate handling, invalid IDs and concurrent updates of the CLI command. QML syntax can be checked with `qmlformat BarWidget.qml` and `qmlformat ui/components/DownloadStatus.qml` without writing their output to the source files.
+The automated tests use temporary directories and simulated processes; video preparation tests also run ffmpeg and ffprobe when available. They do not require a Steam account and must not change the desktop wallpaper. Favorites tests cover persistence, duplicate handling, invalid IDs and concurrent updates of the CLI command. Video conversion tests simulate ffmpeg progress, unknown duration, a stalled process, SIGTERM cancellation and cleanup of the partial cache file. A manual check should apply a large video, confirm the percentage and cancel button, cancel once, and then let a conversion finish. QML syntax can be checked with `qmlformat BarWidget.qml` and `qmlformat ui/components/DownloadStatus.qml` without writing their output to the source files.
 
 Before a release, also check the interface in Omarchy, a clean installation, SteamCMD sign-in and downloading, and applying and restoring both videos and scenes. For favorites, star a downloaded wallpaper, reopen the catalog, and restart the shell to confirm the star and the Favorites tab still reflect the saved list. These manual checks require a suitable Omarchy environment and Steam account; they are not covered by the automated suite.
 

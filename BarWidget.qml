@@ -20,6 +20,9 @@ Ui.BarWidget {
   property string missingDependencies: ""
   property string activeId: ""
   property string applyMessage: ""
+  property string applyId: ""
+  property string applyStage: ""
+  property string applyProgress: ""
   property bool listFailed: false
   property bool listRefreshPending: false
   property bool listRefreshInFlight: false
@@ -79,9 +82,20 @@ Ui.BarWidget {
   function run(action, id) {
     if (applyProc.running) return
     applyMessage = ""
+    applyStage = ""
+    applyProgress = ""
+    applyId = id || ""
     applyProc.command = ["python", script, action]
     if (id) applyProc.command = ["python", script, action, id]
     applyProc.running = true
+  }
+
+  function cancelApply() {
+    if (!applyProc.running || applyStage !== "converting") return
+    applyProc.running = false
+    applyStage = ""
+    applyProgress = ""
+    applyMessage = "cancelled"
   }
 
   function browse(query, targetPage) {
@@ -169,6 +183,9 @@ Ui.BarWidget {
     page: root.page
     activeId: root.activeId
     applying: applyProc.running
+    applyId: root.applyId
+    applyStage: root.applyStage
+    applyProgress: root.applyProgress
     downloading: downloadProc.running
     downloadId: root.downloadId
     downloadProgress: root.downloadProgress
@@ -180,7 +197,8 @@ Ui.BarWidget {
     catalogBusy: catalogProc.running
     catalogPartial: root.catalogPartial
     missingDependencies: root.missingDependencies
-    statusMessage: root.applyMessage || (applyProc.running ? "switching"
+    statusMessage: root.applyMessage || (applyProc.running
+      ? (root.applyStage === "converting" ? "converting" : "switching")
       : root.openedStore ? "subscribe" : root.online
       ? (catalogProc.running ? "catalogLoading" : root.catalogFailed ? "catalogError" : !root.results.length ? "noResults" : "")
       : (listProc.running ? "loading" : root.listFailed ? root.listError : !root.wallpapers.length ? "empty" : ""))
@@ -200,6 +218,7 @@ Ui.BarWidget {
       settingsSaveProc.running = true
     }
     onCloseRequested: root.close()
+    onCancelRequested: root.cancelApply()
     onTabRequested: function(online) {
       root.favoritesOnly = false
       root.showCatalog(online)
@@ -416,9 +435,22 @@ Ui.BarWidget {
 
   Process {
     id: applyProc
+    stdout: SplitParser {
+      onRead: function(line) {
+        if (line === "video-stage:converting") root.applyStage = "converting"
+        else if (line === "video-stage:done") root.applyStage = ""
+        else if (/^video-progress:(?:[0-9]{1,3}|unknown)$/.test(line))
+          root.applyProgress = line.slice(15) === "unknown" ? "" : line.slice(15)
+      }
+    }
     onExited: function(code) {
+      root.applyStage = ""
+      root.applyProgress = ""
+      root.applyId = ""
       root.applyMessage = code === 0 ? "" : code === 2 ? "unsupported"
-        : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError" : code === 10 ? "rendererOptionsUnsupported" : "error"
+        : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError"
+        : code === 10 ? "rendererOptionsUnsupported" : code === 11 ? "cancelled"
+        : code === 12 ? "videoTimeout" : "error"
       statusProc.running = true
       if (root.applyMessage && !root.catalogOpen)
         Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", strings.t(root.applyMessage)])

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from core.wallpaper import playback as backend
 from core.wallpaper.renderer import UnsupportedRendererOptions
+from core.wallpaper.video import ConversionCancelled
 from core.steam import library
 from core.steam import catalog
 from core.steam import downloads as steam_download
@@ -100,6 +101,10 @@ def run():
         sys.exit(ExitCode.RENDERER_OPTIONS_UNSUPPORTED)
     except backend.MissingRenderer:
         sys.exit(ExitCode.RENDERER_MISSING)
+    except ConversionCancelled:
+        sys.exit(ExitCode.CANCELLED)
+    except (TimeoutError, subprocess.TimeoutExpired):
+        sys.exit(ExitCode.CONVERSION_TIMEOUT)
     except ConfigError as error:
         print(f"Configuration error: {error}", file=sys.stderr)
         sys.exit(ExitCode.INVALID_CONFIG)

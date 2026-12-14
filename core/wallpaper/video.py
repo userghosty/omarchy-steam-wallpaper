@@ -3,11 +3,114 @@
 import hashlib
 import json
 import os
+import select
+import signal
 import subprocess
 import tempfile
+import time
+from fractions import Fraction
 from pathlib import Path
 
 from core.wallpaper.state import read_state
+
+STALL_TIMEOUT = 120
+MAX_CONVERSION_TIME = 1800
+
+
+class ConversionCancelled(Exception):
+    pass
+
+
+def emit(event, value):
+    print(f"video-{event}:{value}", flush=True)
+
+
+def progress_seconds(line):
+    if "=" not in line:
+        return None
+    key, value = line.split("=", 1)
+    if key == "out_time":
+        try:
+            hours, minutes, seconds = value.split(":")
+            return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+        except (TypeError, ValueError):
+            return None
+    if key in ("out_time_us", "out_time_ms"):
+        try:
+            return float(value) / 1_000_000
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def kill_process(process):
+    if process is None:
+        return
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        process.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+
+
+def run_ffmpeg(command, duration, context):
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               start_new_session=True)
+    context["process"] = process
+    try:
+        if context["cancelled"]:
+            raise ConversionCancelled()
+        emit("stage", "converting")
+        deadline = time.monotonic() + MAX_CONVERSION_TIME
+        last_progress = time.monotonic()
+        fd = process.stdout.fileno()
+        buffer = b""
+        unknown_sent = False
+        while True:
+            if context["cancelled"]:
+                raise ConversionCancelled()
+            now = time.monotonic()
+            wait = min(deadline - now, last_progress + STALL_TIMEOUT - now)
+            if wait <= 0:
+                raise TimeoutError("Video conversion timed out")
+            readable, _, _ = select.select([fd], [], [], wait)
+            if readable:
+                chunk = os.read(fd, 4096)
+                if not chunk:
+                    break
+                buffer += chunk
+                while b"\n" in buffer:
+                    line, buffer = buffer.split(b"\n", 1)
+                    elapsed = progress_seconds(line.decode("utf-8", "replace").strip())
+                    if elapsed is not None:
+                        last_progress = time.monotonic()
+                        if duration:
+                            percent = min(100, max(0, int(elapsed / duration * 100)))
+                            emit("progress", str(percent))
+                        elif not unknown_sent:
+                            emit("progress", "unknown")
+                            unknown_sent = True
+        try:
+            code = process.wait(timeout=max(0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired as error:
+            raise TimeoutError("Video conversion timed out") from error
+        if context["cancelled"]:
+            raise ConversionCancelled()
+        if code != 0:
+            raise subprocess.CalledProcessError(code, command)
+    except (ConversionCancelled, TimeoutError, subprocess.CalledProcessError):
+        kill_process(process)
+        raise
+    finally:
+        process.stdout.close()
+        context["process"] = None
 
 
 def prepare_video(source, state):
@@ -26,31 +129,66 @@ def prepare_video(source, state):
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / (key + ".mp4")
     if target.is_file() and target.stat().st_size:
+        emit("stage", "done")
         return str(target)
-    # The output frame rate is capped, never increased above the source rate.
-    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                            "stream=avg_frame_rate", "-of", "default=noprint_wrappers=1:nokey=1", str(source)],
-                           check=True, capture_output=True, text=True, timeout=30)
-    from fractions import Fraction
+
+    context = {"process": None, "cancelled": False}
+    previous_handler = signal.getsignal(signal.SIGTERM)
+
+    def on_term(_signum, _frame):
+        context["cancelled"] = True
+        process = context["process"]
+        if process is not None:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+
+    signal.signal(signal.SIGTERM, on_term)
     try:
-        source_fps = float(Fraction(probe.stdout.strip()))
-    except (ValueError, ZeroDivisionError):
-        raise ValueError("Unable to determine video frame rate")
-    if source_fps <= 0:
-        raise ValueError("Unable to determine video frame rate")
-    filters = []
-    if source_fps > fps:
-        filters.append(f"fps={fps}")
-    factor = {"full": 1, "half": 2, "quarter": 4}[quality]
-    filters.append(f"scale=trunc(iw/{factor}/2)*2:trunc(ih/{factor}/2)*2")
-    fd, pending = tempfile.mkstemp(prefix="video-", suffix=".mp4", dir=cache)
-    os.close(fd)
-    try:
-        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(source), "-map", "0:v:0",
-                        "-an", "-vf", ",".join(filters), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                        "-pix_fmt", "yuv420p", "-movflags", "+faststart", pending], check=True)
-        os.replace(pending, target)
+        probe_command = ["ffprobe", "-v", "error", "-select_streams", "v:0",
+                         "-show_entries", "stream=avg_frame_rate,duration:format=duration",
+                         "-of", "json", str(source)]
+        try:
+            probe = subprocess.run(probe_command, check=True, capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired as error:
+            raise TimeoutError("Video probe timed out") from error
+        if context["cancelled"]:
+            raise ConversionCancelled()
+        data = json.loads(probe.stdout)
+        streams = data.get("streams") or [{}]
+        try:
+            source_fps = float(Fraction(streams[0].get("avg_frame_rate") or ""))
+        except (TypeError, ValueError, ZeroDivisionError):
+            raise ValueError("Unable to determine video frame rate")
+        if source_fps <= 0:
+            raise ValueError("Unable to determine video frame rate")
+        raw_duration = streams[0].get("duration") or (data.get("format") or {}).get("duration")
+        try:
+            duration = float(raw_duration)
+        except (TypeError, ValueError):
+            duration = None
+        if duration is not None and duration <= 0:
+            duration = None
+
+        # The output frame rate is capped, never increased above the source rate.
+        filters = []
+        if source_fps > fps:
+            filters.append(f"fps={fps}")
+        factor = {"full": 1, "half": 2, "quarter": 4}[quality]
+        filters.append(f"scale=trunc(iw/{factor}/2)*2:trunc(ih/{factor}/2)*2")
+        fd, pending = tempfile.mkstemp(prefix="video-", suffix=".mp4", dir=cache)
+        os.close(fd)
+        try:
+            command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(source), "-map", "0:v:0",
+                       "-an", "-vf", ",".join(filters), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                       "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", pending]
+            run_ffmpeg(command, duration, context)
+            os.replace(pending, target)
+            emit("stage", "done")
+        finally:
+            if os.path.exists(pending):
+                os.unlink(pending)
+        return str(target)
     finally:
-        if os.path.exists(pending):
-            os.unlink(pending)
-    return str(target)
+        signal.signal(signal.SIGTERM, previous_handler)

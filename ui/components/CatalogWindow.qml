@@ -35,6 +35,9 @@ FloatingWindow {
   property int page: 1
   property string activeId: ""
   property bool applying: false
+  property string applyId: ""
+  property string applyStage: ""
+  property string applyProgress: ""
   property bool downloading: false
   property string downloadId: ""
   property string downloadProgress: ""
@@ -52,6 +55,7 @@ FloatingWindow {
   signal sceneOptionsRequested(var options)
   signal renderSettingsRequested(string fps, string quality)
   signal closeRequested()
+  signal cancelRequested()
   signal tabRequested(bool online)
   signal favoritesTabRequested()
   signal favoriteRequested(string id)
@@ -435,6 +439,7 @@ FloatingWindow {
             readonly property bool local: !modelData.remote || modelData.downloaded
             readonly property bool playing: itemId === root.activeId
             readonly property bool busy: root.downloading && itemId === root.downloadId
+            readonly property bool converting: root.applying && root.applyStage === "converting" && itemId === root.applyId
 
             width: gallery.cellWidth - gallery.gap
             height: gallery.cellHeight - gallery.gap
@@ -502,7 +507,10 @@ FloatingWindow {
                 }
 
                 Button {
-                  text: card.busy && root.downloadMessage === "downloading" && root.downloadProgress !== ""
+                  text: card.converting && root.applyProgress !== ""
+                    ? "~" + root.applyProgress + "%"
+                    : card.converting ? strings.t("converting")
+                    : card.busy && root.downloadMessage === "downloading" && root.downloadProgress !== ""
                     ? "~" + root.downloadProgress + "%"
                     : strings.t(card.busy ? root.downloadMessage
                       : root.isUnsupported(card.modelData) ? "unsupportedShort"
@@ -512,6 +520,14 @@ FloatingWindow {
                   enabled: !card.playing && !root.isUnsupported(card.modelData) && !root.applying
                     && (card.local || !root.downloading)
                   onClicked: root.itemRequested(card.itemId, card.local)
+                }
+
+                Button {
+                  visible: card.converting
+                  text: "×"
+                  tooltipText: strings.t("cancelConversion")
+                  focusable: true
+                  onClicked: root.cancelRequested()
                 }
 
                 Button {
