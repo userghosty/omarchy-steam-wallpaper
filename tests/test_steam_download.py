@@ -47,6 +47,9 @@ esac
         self.env = patch.dict(os.environ, env)
         self.env.start()
         self.addCleanup(self.env.stop)
+        size = patch("core.steam.downloads.workshop_size", return_value=None)
+        size.start()
+        self.addCleanup(size.stop)
 
     def run_download(self, result):
         with patch.dict(os.environ, {"TEST_RESULT": result}), contextlib.redirect_stdout(io.StringIO()):
@@ -68,6 +71,36 @@ esac
     def test_unsupported_wallpaper(self):
         (self.item / "project.json").write_text('{"type":"web","title":"test"}')
         self.assertEqual(self.run_download("success"), 2)
+
+    def test_progress_requires_growth_and_rejects_ambiguous_size(self):
+        folder = self.library / 'steamapps/workshop/downloads/431960/123'
+        folder.mkdir(parents=True)
+        file = folder / 'part'
+        watcher = steam_download.DownloadProgress([self.library / 'steamapps'], '123', 1000)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            file.write_bytes(b'x' * 100)
+            watcher.sample()
+            self.assertEqual(out.getvalue(), '')
+            file.write_bytes(b'x' * 300)
+            watcher.sample()
+            self.assertEqual(out.getvalue(), 'progress:30\n')
+            file.write_bytes(b'x' * 1000)
+            watcher.sample()
+            self.assertEqual(out.getvalue(), 'progress:30\nprogress:unknown\n')
+
+    def test_progress_ignores_multiple_locations(self):
+        apps = [self.root / 'one', self.root / 'two']
+        for app in apps:
+            folder = app / 'workshop/downloads/431960/123'
+            folder.mkdir(parents=True)
+            (folder / 'part').write_bytes(b'x' * 50)
+        watcher = steam_download.DownloadProgress(apps, '123', 100)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            watcher.sample()
+            watcher.sample()
+        self.assertEqual(out.getvalue(), '')
 
     def test_timeout_stops_the_process_group(self):
         with patch("core.steam.downloads.subprocess.Popen") as popen, \

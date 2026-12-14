@@ -71,5 +71,6 @@
   "quality_full": "Full",
   "quality_half": "Medium",
   "quality_quarter": "Low",
-  "settingsApplyHint": "Reapply wallpaper; videos are prepared first"
+  "settingsApplyHint": "Reapply wallpaper; videos are prepared first",
+  "progressEstimate": "Approximately %1%"
 }

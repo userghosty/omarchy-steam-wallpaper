@@ -32,6 +32,7 @@ FloatingWindow {
   property bool applying: false
   property bool downloading: false
   property string downloadId: ""
+  property string downloadProgress: ""
   property string downloadMessage: ""
   property bool downloadFailed: false
   property bool downloadNeedsSignin: false
@@ -396,7 +397,7 @@ FloatingWindow {
 
       DownloadStatus {
         Layout.fillWidth: true
-        message: root.downloadMessage ? strings.t(root.downloadMessage) : ""
+        message: root.downloadMessage ? strings.t(root.downloadMessage) + (root.downloadMessage === "downloading" && root.downloadProgress !== "" ? " " + strings.t("progressEstimate").arg(root.downloadProgress) : "") : ""
         failed: root.downloadFailed
         actionVisible: root.downloadNeedsSignin || root.downloadMessage === "downloadError" || root.downloadMessage === "steamcmdMissing"
         actionLabel: strings.t(root.downloadNeedsSignin ? "steamSignin" : "openSteam")

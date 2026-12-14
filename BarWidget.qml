@@ -36,6 +36,7 @@ Ui.BarWidget {
   property bool catalogPartial: false
   property bool openedStore: false
   property string downloadId: ""
+  property string downloadProgress: ""
   property string downloadMessage: ""
   property bool downloadFailed: false
   property bool downloadNeedsSignin: false
@@ -100,6 +101,7 @@ Ui.BarWidget {
     downloadFailed = false
     downloadNeedsSignin = false
     downloadId = id
+    downloadProgress = ""
     downloadMessage = "checkingLicense"
     downloadProc.command = ["python", script, "download", id]
     downloadProc.running = true
@@ -155,6 +157,7 @@ Ui.BarWidget {
     applying: applyProc.running
     downloading: downloadProc.running
     downloadId: root.downloadId
+    downloadProgress: root.downloadProgress
     downloadMessage: root.downloadMessage
     downloadFailed: root.downloadFailed
     downloadNeedsSignin: root.downloadNeedsSignin
@@ -303,10 +306,13 @@ Ui.BarWidget {
     stdout: SplitParser {
       onRead: function(line) {
         if (line === "license-verified") root.downloadMessage = "downloading"
+        else if (/^progress:(?:[0-9]{1,2}|unknown)$/.test(line))
+          root.downloadProgress = line.slice(9) === "unknown" ? "" : line.slice(9)
       }
     }
     onExited: function(code) {
       const messages = ["downloadedOk", "downloadError", "unsupported", "signinNeeded", "noLicense", "steamcmdMissing", "downloadError", "downloadError", "steamcmdBusy", "configError"]
+      root.downloadProgress = ""
       root.downloadFailed = code !== 0
       root.downloadNeedsSignin = code === 3 || code === 4
       root.downloadMessage = messages[code] || "downloadError"

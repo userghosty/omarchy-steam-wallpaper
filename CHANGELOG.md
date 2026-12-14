@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show an estimated Workshop download percentage when temporary file growth and item size are available.
+
 - Configure FPS and quality for scene and video wallpapers. Video settings create a cached copy using ffmpeg.
 
 ## 1.4.0

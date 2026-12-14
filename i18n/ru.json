@@ -71,5 +71,6 @@
   "quality_full": "Полное",
   "quality_half": "Среднее",
   "quality_quarter": "Низкое",
-  "settingsApplyHint": "Примени обои заново; видео сначала подготовится"
+  "settingsApplyHint": "Примени обои заново; видео сначала подготовится",
+  "progressEstimate": "Примерно %1%"
 }

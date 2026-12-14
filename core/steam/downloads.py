@@ -3,6 +3,8 @@
 from core.errors import ExitCode
 
 import fcntl
+import json
+import time
 import os
 import re
 import signal
@@ -17,11 +19,77 @@ from core.paths import find_tool, state_dir
 from core.steam import library
 
 
-def run_steamcmd(command, state, env, log, timeout):
+def workshop_size(item_id):
+    """Return the public Workshop item size, or None when unavailable."""
+    try:
+        raw = subprocess.check_output([
+            "curl", "--fail", "--silent", "--show-error", "--max-time", "5",
+            "--proto", "=https", "--data", f"itemcount=1&publishedfileids[0]={item_id}",
+            "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/",
+        ], timeout=7)
+        details = json.loads(raw)["response"]["publishedfiledetails"][0]
+        if str(details.get("publishedfileid")) != item_id or details.get("consumer_app_id") != int(APP_ID) or details.get("result") != 1:
+            return None
+        size = int(details["file_size"])
+        return size if 0 < size <= 100_000_000_000 else None
+    except (OSError, ValueError, KeyError, IndexError, TypeError, subprocess.SubprocessError):
+        return None
+
+
+class DownloadProgress:
+    def __init__(self, apps, item_id, total):
+        self.paths = [app / "workshop/downloads" / APP_ID / item_id for app in apps]
+        self.total = total
+        self.previous = None
+        self.last = None
+        self.growing = False
+
+    def sample(self):
+        directories = [p for p in self.paths if p.is_dir() and not p.is_symlink()]
+        if not self.total or len(directories) != 1:
+            return self.clear()
+        size = 0
+        try:
+            for root, dirs, files in os.walk(directories[0], followlinks=False):
+                dirs[:] = [d for d in dirs if not (Path(root) / d).is_symlink()]
+                for name in files:
+                    file = Path(root) / name
+                    if not file.is_symlink():
+                        size += file.stat().st_size
+        except OSError:
+            return self.clear()
+        if not 0 < size < self.total or (self.previous is not None and size < self.previous):
+            return self.clear()
+        if self.previous is not None and size > self.previous:
+            self.growing = True
+        self.previous = size
+        if self.growing:
+            percent = min(99, size * 100 // self.total)
+            if percent != self.last:
+                self.last = percent
+                print(f"progress:{percent}", flush=True)
+
+    def clear(self):
+        if self.last is not None:
+            print("progress:unknown", flush=True)
+        self.previous = self.last = None
+        self.growing = False
+
+
+def run_steamcmd(command, state, env, log, timeout, progress=None):
     process = subprocess.Popen(command, cwd=state, env=env, stdin=subprocess.DEVNULL,
                                stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     try:
-        return process.wait(timeout=timeout)
+        if progress is None:
+            return process.wait(timeout=timeout)
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                return process.wait(timeout=min(1, max(0, deadline - time.monotonic())))
+            except subprocess.TimeoutExpired:
+                if time.monotonic() >= deadline:
+                    raise
+                progress.sample()
     except subprocess.TimeoutExpired:
         try:
             os.killpg(process.pid, signal.SIGKILL)
@@ -70,10 +138,11 @@ def download(config_path, item_id):
         if result:
             return result
         print("license-verified", flush=True)
+        progress = DownloadProgress(library.steam_apps(settings), item_id, workshop_size(item_id))
         with tempfile.TemporaryFile() as log:
             base = [steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user]
             result = run_steamcmd(base + ["+workshop_download_item", APP_ID, item_id, "+quit"],
-                                  state, env, log, 600)
+                                  state, env, log, 600, progress)
             if result != 0:
                 return ExitCode.FAILURE
             log.seek(0)
