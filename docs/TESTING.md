@@ -51,3 +51,14 @@ sign-in and that a successful download refreshes the downloaded tab.
 On the laptop, a 4K Workshop video was prepared with the half-size and 15 FPS settings. ffprobe reported 1920×1080 at 15 FPS, and the previous scene was restored. Two scenes also started with different FPS and quality settings. This verifies the generated video and renderer arguments, not measured display FPS or long-term disk usage.
 
 Scene settings were checked on the laptop with Workshop scenes 3585875739 and 3151551777. Both launched with the selected post-processing, shadow, volumetric and MSAA arguments. On battery power, an initial test exposed a startup timeout when pause was enabled before the first frame. After changing the order, the scene started and the renderer journal reported `Hotswap: applied fps-battery 0 live` and `Paused: battery`. The previous background and default settings were restored. Fullscreen pause was tested using a fullscreen test window: the renderer logged `Paused: windows` and `Resumed` after leaving fullscreen. With fullscreen pause disabled, the renderer received `--no-fullscreen-pause` and did not report a window pause during the short test. The visual effect of each quality option was not independently verified.
+
+On the Ryzen 5 PRO 5650U laptop while discharging, two scenes were sampled at 15 FPS for eight seconds per setting. Post-processing was disabled, shadows and volumetrics were low, and MSAA was disabled. The GPU percentage is the whole desktop, not the renderer alone; CPU is the renderer process as a percentage of one core. Other applications remained open.
+
+| Scene | Resolution setting | GPU average / peak | Renderer CPU |
+| --- | --- | ---: | ---: |
+| 3585875739 | full | 72.6% / 75% | 11.9% |
+| 3585875739 | quarter | 52.8% / 54% | 12.1% |
+| 3151551777 | full | 69.9% / 72% | 17.1% |
+| 3151551777 | quarter | 48.6% / 51% | 17.5% |
+
+These are short observations, not controlled benchmarks; visual quality and long-term temperature were not measured. The previous background and the 15 FPS / half-resolution settings were restored.
