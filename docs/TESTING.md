@@ -81,5 +81,7 @@ On the desktop PC, the system renderer was checked before replacing an active
 scene. Selecting half quality returned the unsupported-options exit code and
 left the previous scene service active. Default scene settings were tested
 separately. A real Workshop download emitted estimated progress values from
-28% through 98% and completed successfully. The visual progress display in
-the installed interface still needs a real-download check.
+28% through 98% and completed successfully. A real 120 MB Workshop download was then tested through the new catalog
+window on the desktop PC: estimated progress appeared on the wallpaper button
+and in the status, reached 99%, and cleared after the success status. The
+window was run from the project checkout as an isolated Quickshell instance.
