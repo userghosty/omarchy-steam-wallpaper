@@ -70,10 +70,10 @@ class SceneStartupTests(unittest.TestCase):
         environment.start()
         self.addCleanup(environment.stop)
 
-    def start(self, fake):
+    def start(self, fake, config=None):
         with patch("core.wallpaper.playback.subprocess.run", side_effect=fake.run), \
              patch("core.wallpaper.playback.subprocess.check_output", side_effect=fake.check_output):
-            return self.wallpaper.start_scene("/scene", "renderer", "/assets")
+            return self.wallpaper.start_scene("/scene", "renderer", "/assets", config)
 
     def test_rejects_unsupported_options_before_stopping_scene(self):
         (self.root / "render-settings.json").write_text(json.dumps({"fps": 15, "quality": "half"}))
@@ -113,6 +113,20 @@ class SceneStartupTests(unittest.TestCase):
         cmd = fake.run_calls[0]
         self.assertEqual(cmd[cmd.index("--fps") + 1], "60")
         self.assertEqual(cmd[cmd.index("--resolution") + 1], "quarter")
+
+    def test_explicit_config_is_used_instead_of_files(self):
+        fake = FakeCommands(frame_on_run=True)
+        (self.root / "render-settings.json").write_text(json.dumps({"fps": 15, "quality": "quarter"}))
+        (self.root / "scene-options.json").write_text(json.dumps({"msaa": "x8"}))
+        config = {"fps": 60, "quality": "full", "options": {"msaa": "x2"}}
+
+        with patch("core.wallpaper.renderer.state_dir", return_value=self.root):
+            self.start(fake, config)
+
+        cmd = fake.run_calls[0]
+        self.assertEqual(cmd[cmd.index("--fps") + 1], "60")
+        self.assertNotIn("--resolution", cmd)
+        self.assertEqual(cmd[cmd.index("--msaa") + 1], "x2")
 
     def test_battery_pause_is_enabled_after_first_frame(self):
         fake = FakeCommands(frame_on_run=True)

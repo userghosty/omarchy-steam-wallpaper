@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Mark downloaded wallpapers as favorites and find them in a dedicated tab. Favorites are saved locally.
+- Restore a previous scene with its saved FPS, quality and scene options after a failed switch.
 
 ## 1.5.0
 

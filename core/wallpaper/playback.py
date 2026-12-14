@@ -30,6 +30,15 @@ class Wallpaper(SceneRenderer):
     def read_playback(self):
         return read_state(self.playback)
 
+    def previous_scene_config(self, state):
+        config = state.get("scene")
+        if not config:
+            return None
+        try:
+            return self.scene_config(config)
+        except (TypeError, ValueError):
+            return None
+
     def active(self):
         state = self.read_playback()
         if state.get("target") != self.current() or not state.get("target"):
@@ -69,12 +78,12 @@ class Wallpaper(SceneRenderer):
             raise RuntimeError("Wallpaper not found")
         return found[0]
 
-    def restore_previous(self, current, previous_id, previous_kind):
+    def restore_previous(self, current, previous_id, previous_kind, config=None):
         self.set_background(current)
         if previous_kind == "scene":
             item = self.item(previous_id)
             renderer, assets = self.scene_tools()
-            self.start_scene(item["dir"], renderer, assets)
+            self.start_scene(item["dir"], renderer, assets, config)
 
     def apply(self, item_id):
         if not library.ITEM_ID.fullmatch(item_id):
@@ -89,9 +98,11 @@ class Wallpaper(SceneRenderer):
         restore = old.get("restore", current)
         if not Path(restore).is_file():
             restore = self.static_background(current)
+        config = None
         if kind == "scene":
             renderer, assets = self.scene_tools()
-            self.validate_scene_options(renderer)
+            config = self.scene_config()
+            self.validate_scene_options(renderer, config)
             target = self.static_background(current)
         else:
             target = prepare_video(item["file"], self.state)
@@ -99,14 +110,16 @@ class Wallpaper(SceneRenderer):
         self.stop_scene()
         try:
             if kind == "scene":
-                self.start_scene(item["dir"], renderer, assets)
+                self.start_scene(item["dir"], renderer, assets, config)
             self.set_background(target)
             state = {"id": item_id, "kind": kind, "target": self.current(), "restore": restore}
+            if config is not None:
+                state["scene"] = config
             save_state(self.playback, state)
         except Exception:
             self.stop_scene()
             try:
-                self.restore_previous(current, previous_id, old.get("kind", ""))
+                self.restore_previous(current, previous_id, old.get("kind", ""), self.previous_scene_config(old))
             except Exception as error:
                 print(f"Could not restore previous wallpaper: {error}", file=sys.stderr)
             raise
@@ -126,7 +139,7 @@ class Wallpaper(SceneRenderer):
             self.set_background(restore)
         except Exception:
             try:
-                self.restore_previous(current, item_id, state.get("kind", ""))
+                self.restore_previous(current, item_id, state.get("kind", ""), self.previous_scene_config(state))
             except Exception as error:
                 print(f"Could not restore previous wallpaper: {error}", file=sys.stderr)
             raise

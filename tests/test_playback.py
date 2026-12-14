@@ -51,19 +51,89 @@ class PlaybackTests(unittest.TestCase):
 
     def test_failed_new_scene_restarts_previous_scene(self):
         self.wallpaper.state.mkdir()
-        previous = {"id": "1", "kind": "scene", "target": str(self.original), "restore": str(self.original)}
+        previous_config = {"fps": 15, "quality": "full", "options": {"fullscreen": "continue"}}
+        previous = {"id": "1", "kind": "scene", "target": str(self.original),
+                    "restore": str(self.original), "scene": previous_config}
+        current_config = {"fps": 60, "quality": "quarter", "options": {"battery": "pause"}}
         self.wallpaper.playback.write_text(json.dumps(previous))
         self.wallpaper.active = lambda: "1"
         self.wallpaper.item = lambda item_id: {"kind": "scene", "dir": f"/scene/{item_id}"}
         self.wallpaper.scene_tools = lambda: ("renderer", "assets")
-        self.wallpaper.validate_scene_options = lambda renderer: None
-        with patch.object(self.wallpaper, "start_scene", side_effect=[RuntimeError("startup failed"), None]) as start:
+        self.wallpaper.scene_config = lambda value=None: current_config if value is None else value
+        with patch.object(self.wallpaper, "validate_scene_options") as validate, \
+             patch.object(self.wallpaper, "start_scene", side_effect=[RuntimeError("startup failed"), None]) as start:
             with self.assertRaises(RuntimeError):
                 self.wallpaper.run("apply", "2")
+        validate.assert_called_once_with("renderer", current_config)
         self.assertEqual(start.call_count, 2)
-        self.assertEqual(start.call_args.args[0], "/scene/1")
+        self.assertEqual(start.call_args_list[0].args, ("/scene/2", "renderer", "assets", current_config))
+        self.assertEqual(start.call_args_list[1].args, ("/scene/1", "renderer", "assets", previous_config))
         self.assertEqual(self.current, str(self.original))
         self.assertEqual(json.loads(self.wallpaper.playback.read_text()), previous)
+
+    def test_legacy_scene_state_restores_with_current_settings(self):
+        self.wallpaper.state.mkdir()
+        previous = {"id": "1", "kind": "scene", "target": str(self.original), "restore": str(self.original)}
+        current_config = {"fps": 30, "quality": "half", "options": {"msaa": "x2"}}
+        self.wallpaper.playback.write_text(json.dumps(previous))
+        self.wallpaper.active = lambda: "1"
+        self.wallpaper.item = lambda item_id: {"kind": "scene", "dir": f"/scene/{item_id}"}
+        self.wallpaper.scene_tools = lambda: ("renderer", "assets")
+        self.wallpaper.scene_config = lambda value=None: current_config if value is None else value
+        starts = []
+
+        def start(path, renderer, assets, config=None):
+            starts.append((path, renderer, assets, self.wallpaper.scene_config(config)))
+            if len(starts) == 1:
+                raise RuntimeError("startup failed")
+
+        with patch.object(self.wallpaper, "validate_scene_options"), \
+             patch.object(self.wallpaper, "start_scene", side_effect=start):
+            with self.assertRaises(RuntimeError):
+                self.wallpaper.run("apply", "2")
+        self.assertEqual(starts[1], ("/scene/1", "renderer", "assets", current_config))
+
+    def test_invalid_scene_snapshot_falls_back_to_current_settings(self):
+        self.wallpaper.state.mkdir()
+        previous = {"id": "1", "kind": "scene", "target": str(self.original),
+                    "restore": str(self.original), "scene": {"fps": "invalid"}}
+        current_config = {"fps": 30, "quality": "full", "options": {"msaa": "x2"}}
+        self.wallpaper.playback.write_text(json.dumps(previous))
+        self.wallpaper.active = lambda: "1"
+        self.wallpaper.item = lambda item_id: {"kind": "scene", "dir": f"/scene/{item_id}"}
+        self.wallpaper.scene_tools = lambda: ("renderer", "assets")
+
+        def scene_config(value=None):
+            if value is None:
+                return current_config
+            raise ValueError("Invalid rendering settings")
+
+        self.wallpaper.scene_config = scene_config
+        starts = []
+
+        def start(path, renderer, assets, config=None):
+            starts.append((path, renderer, assets, current_config if config is None else config))
+            if len(starts) == 1:
+                raise RuntimeError("startup failed")
+
+        with patch.object(self.wallpaper, "validate_scene_options"), \
+             patch.object(self.wallpaper, "start_scene", side_effect=start):
+            with self.assertRaises(RuntimeError):
+                self.wallpaper.run("apply", "2")
+        self.assertEqual(starts[1], ("/scene/1", "renderer", "assets", current_config))
+
+    def test_apply_saves_scene_settings_snapshot(self):
+        self.wallpaper.active = lambda: ""
+        self.wallpaper.item = lambda item_id: {"kind": "scene", "dir": f"/scene/{item_id}"}
+        self.wallpaper.scene_tools = lambda: ("renderer", "assets")
+        config = {"fps": 30, "quality": "half", "options": {"msaa": "x2"}}
+        self.wallpaper.scene_config = lambda value=None: config if value is None else value
+        with patch.object(self.wallpaper, "validate_scene_options") as validate, \
+             patch.object(self.wallpaper, "start_scene") as start:
+            self.assertEqual(self.wallpaper.run("apply", "123"), 0)
+        validate.assert_called_once_with("renderer", config)
+        start.assert_called_once_with("/scene/123", "renderer", "assets", config)
+        self.assertEqual(json.loads(self.wallpaper.playback.read_text())["scene"], config)
 
     def test_external_background_change_stops_scene(self):
         self.wallpaper.state.mkdir()

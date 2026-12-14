@@ -10,7 +10,7 @@ from pathlib import Path
 
 from core.paths import find_tool, state_dir
 from core.wallpaper.state import read_state
-from core.wallpaper.options import load as load_scene_options, arguments as scene_arguments
+from core.wallpaper.options import load as load_scene_options, arguments as scene_arguments, validate as validate_options
 from core.constants import SCENE_UNIT
 from core.steam import library
 
@@ -49,12 +49,26 @@ class SceneRenderer:
             raise MissingRenderer()
         return renderer, assets
 
-    def validate_scene_options(self, renderer):
-        settings = read_state(state_dir() / "render-settings.json")
-        quality = settings.get("quality", "full")
-        if settings.get("fps", 30) not in (15, 30, 60, 120) or quality not in ("full", "half", "quarter"):
+    def scene_config(self, value=None):
+        if value is None:
+            settings = read_state(state_dir() / "render-settings.json")
+            value = {
+                "fps": settings.get("fps", 30),
+                "quality": settings.get("quality", "full"),
+                "options": load_scene_options(state_dir() / "scene-options.json"),
+            }
+        if not isinstance(value, dict):
             raise ValueError("Invalid rendering settings")
-        options = load_scene_options(state_dir() / "scene-options.json")
+        fps = value.get("fps", 30)
+        quality = value.get("quality", "full")
+        if fps not in (15, 30, 60, 120) or quality not in ("full", "half", "quarter"):
+            raise ValueError("Invalid rendering settings")
+        return {"fps": fps, "quality": quality, "options": validate_options(value.get("options", {}))}
+
+    def validate_scene_options(self, renderer, config=None):
+        config = self.scene_config(config)
+        quality = config["quality"]
+        options = config["options"]
         requested = [arg for arg in scene_arguments(options) if arg.startswith("--")]
         if options["battery"] == "pause":
             requested.remove("--pause-on-battery")
@@ -71,12 +85,10 @@ class SceneRenderer:
         if result.returncode or any(flag not in supported for flag in requested):
             raise UnsupportedRendererOptions()
 
-    def start_scene(self, path, renderer, assets):
-        settings = read_state(state_dir() / "render-settings.json")
-        fps = settings.get("fps", 30)
-        quality = settings.get("quality", "full")
-        if fps not in (15, 30, 60, 120) or quality not in ("full", "half", "quarter"):
-            raise ValueError("Invalid rendering settings")
+    def start_scene(self, path, renderer, assets, config=None):
+        config = self.scene_config(config)
+        fps = config["fps"]
+        quality = config["quality"]
         monitors = json.loads(subprocess.check_output(["hyprctl", "-j", "monitors"]))
         if not monitors:
             raise RuntimeError("No monitors found")
@@ -87,7 +99,7 @@ class SceneRenderer:
                    "--setenv=HYPRLAND_INSTANCE_SIGNATURE=" + os.environ["HYPRLAND_INSTANCE_SIGNATURE"],
                    renderer, "--assets-dir", assets, "--layer", "bottom", "--fps", str(fps),
                    "--silent", "--disable-mouse", "--screenshot", frame]
-            options = load_scene_options(state_dir() / "scene-options.json")
+            options = config["options"]
             extra_args = scene_arguments(options)
             battery_pause = options["battery"] == "pause"
             if battery_pause:
