@@ -25,6 +25,7 @@ FloatingWindow {
   property string ratingFilter: "all"
   property string genreFilter: "all"
   property string resolutionFilter: "all"
+  property string catalogSort: "week"
   property var wallpapers: []
   property var catalogRows: []
   property int page: 1
@@ -51,6 +52,7 @@ FloatingWindow {
   signal extraFiltersRequested(string genre, string resolution)
   signal searchRequested(string query)
   signal pageRequested(int page)
+  signal sortRequested(string sort)
   signal refreshRequested()
   signal itemRequested(string id, bool local)
   signal openSteamRequested(string id)
@@ -263,6 +265,15 @@ FloatingWindow {
             ({ value: value, label: value === "all" ? strings.t("filterType_all")
               : value === "Dynamic resolution" ? strings.t("dynamicResolution") : value }))
           onChanged: function(value) { root.extraFiltersRequested(root.genreFilter, value) }
+        }
+        Label { text: strings.t("sortLabel") }
+        Dropdown {
+          Layout.preferredWidth: Commons.Style.space(175)
+          showLabel: false
+          enabled: !root.catalogBusy
+          value: root.catalogSort
+          options: ["day", "week", "month", "year", "recent"].map(v => ({ value: v, label: strings.t("sort_" + v) }))
+          onChanged: function(v) { root.sortRequested(v) }
         }
         Item { Layout.fillWidth: true }
       }

@@ -81,16 +81,22 @@ def main(argv=None):
     genre = args[4] if len(args) > 4 else "all"
     resolution = args[5] if len(args) > 5 else "all"
     genres = {"all", "Anime", "Nature", "Cyberpunk", "Game", "Landscape", "Fantasy", "Abstract", "Animal", "Music", "Sci-Fi", "Relaxing", "Pixel art"}
+    sort = args[6] if len(args) > 6 else "week"
+    sorts = {"day": 1, "week": 7, "month": 30, "year": 365, "recent": None}
+    if sort not in sorts:
+        raise ValueError("Invalid catalog sort")
     resolutions = {"all", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160", "2560 x 1080", "3440 x 1440", "1080 x 1920", "Dynamic resolution"}
     if kind not in kinds or rating not in ratings or genre not in genres or resolution not in resolutions:
         raise ValueError("Invalid catalog filter")
     params = {
         "appid": APP_ID,
         "section": "readytouseitems",
-        "browsesort": "textsearch" if query else "trend",
+        "browsesort": "mostrecent" if sort == "recent" else "trend",
         "searchtext": query,
         "p": page,
     }
+    if sort != "recent":
+        params["days"] = sorts[sort]
     tags = [tag for tag in (kinds[kind], ratings[rating], None if genre == "all" else genre,
                             None if resolution == "all" else resolution) if tag]
     for index, tag in enumerate(tags):

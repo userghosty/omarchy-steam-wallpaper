@@ -32,6 +32,7 @@ Ui.BarWidget {
   property string ratingFilter: "all"
   property string genreFilter: "all"
   property string resolutionFilter: "all"
+  property string catalogSort: "week"
   property bool catalogFailed: false
   property bool catalogPartial: false
   property bool openedStore: false
@@ -83,7 +84,7 @@ Ui.BarWidget {
     openedStore = false
     catalogFailed = false
     catalogPartial = false
-    catalogProc.command = ["python", script, "catalog", searchTerm, String(page), typeFilter, ratingFilter, genreFilter, resolutionFilter]
+    catalogProc.command = ["python", script, "catalog", searchTerm, String(page), typeFilter, ratingFilter, genreFilter, resolutionFilter, catalogSort]
     catalogProc.running = true
   }
 
@@ -150,6 +151,7 @@ Ui.BarWidget {
     ratingFilter: root.ratingFilter
     genreFilter: root.genreFilter
     resolutionFilter: root.resolutionFilter
+    catalogSort: root.catalogSort
     wallpapers: root.wallpapers
     catalogRows: root.catalogRows
     page: root.page
@@ -202,6 +204,11 @@ Ui.BarWidget {
       root.resolutionFilter = resolution
       catalog.resetScroll()
       if (root.online) root.browse(root.searchTerm, 1)
+    }
+    onSortRequested: function(sort) {
+      root.catalogSort = sort
+      catalog.resetScroll()
+      root.browse(root.searchTerm, 1)
     }
     onRefreshRequested: {
       catalog.resetScroll()

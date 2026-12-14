@@ -72,5 +72,11 @@
   "quality_half": "Среднее",
   "quality_quarter": "Низкое",
   "settingsApplyHint": "Примени обои заново; видео сначала подготовится",
-  "progressEstimate": "Примерно %1%"
+  "progressEstimate": "Примерно %1%",
+  "sortLabel": "Сортировка:",
+  "sort_day": "Популярные за день",
+  "sort_week": "Популярные за неделю",
+  "sort_month": "Популярные за месяц",
+  "sort_year": "Популярные за год",
+  "sort_recent": "Новые"
 }

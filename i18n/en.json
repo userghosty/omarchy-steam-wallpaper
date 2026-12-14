@@ -72,5 +72,11 @@
   "quality_half": "Medium",
   "quality_quarter": "Low",
   "settingsApplyHint": "Reapply wallpaper; videos are prepared first",
-  "progressEstimate": "Approximately %1%"
+  "progressEstimate": "Approximately %1%",
+  "sortLabel": "Sort:",
+  "sort_day": "Popular today",
+  "sort_week": "Popular this week",
+  "sort_month": "Popular this month",
+  "sort_year": "Popular this year",
+  "sort_recent": "Newest"
 }

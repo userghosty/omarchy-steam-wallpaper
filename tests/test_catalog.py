@@ -77,6 +77,26 @@ class CatalogTests(unittest.TestCase):
                          ["Scene", "Everyone", "Anime", "1920 x 1080"])
         self.assertEqual(params["p"], ["2"])
 
+    def test_sort_options_preserve_search_and_filters(self):
+        html = ("431960" + SEARCH).encode()
+        for selected, expected_sort, days in (("day", "trend", "1"), ("week", "trend", "7"),
+                                               ("month", "trend", "30"), ("year", "trend", "365"),
+                                               ("recent", "mostrecent", None)):
+            with self.subTest(sort=selected), patch("core.steam.catalog.subprocess.check_output", return_value=html) as fetch, contextlib.redirect_stdout(io.StringIO()):
+                catalog.main(["forest", "2", "scene", "everyone", "Nature", "all", selected])
+                params = parse_qs(urlsplit(fetch.call_args.args[0][-1]).query)
+                self.assertEqual(params["browsesort"], [expected_sort])
+                self.assertEqual(params.get("days"), [days] if days else None)
+                self.assertEqual(params["searchtext"], ["forest"])
+                self.assertEqual(params["requiredtags[2]"], ["Nature"])
+                self.assertEqual(params["p"], ["2"])
+
+    def test_invalid_sort_is_rejected(self):
+        with patch("core.steam.catalog.subprocess.check_output") as fetch:
+            with self.assertRaises(ValueError):
+                catalog.main(["", "1", "all", "all", "all", "all", "invalid"])
+            fetch.assert_not_called()
+
     def test_unknown_genre_or_resolution_is_rejected(self):
         with patch("core.steam.catalog.subprocess.check_output") as fetch:
             for args in (["", "1", "all", "all", "unknown", "all"],
