@@ -384,7 +384,7 @@ Ui.BarWidget {
     id: applyProc
     onExited: function(code) {
       root.applyMessage = code === 0 ? "" : code === 2 ? "unsupported"
-        : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError" : "error"
+        : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError" : code === 10 ? "rendererOptionsUnsupported" : "error"
       statusProc.running = true
       if (root.applyMessage && !root.catalogOpen)
         Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", strings.t(root.applyMessage)])

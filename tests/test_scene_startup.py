@@ -75,6 +75,27 @@ class SceneStartupTests(unittest.TestCase):
              patch("core.wallpaper.playback.subprocess.check_output", side_effect=fake.check_output):
             return self.wallpaper.start_scene("/scene", "renderer", "/assets")
 
+    def test_rejects_unsupported_options_before_stopping_scene(self):
+        (self.root / "render-settings.json").write_text(json.dumps({"fps": 15, "quality": "half"}))
+        self.wallpaper.item = lambda _id: {"kind": "scene"}
+        self.wallpaper.scene_tools = lambda: ("renderer", "/assets")
+        self.wallpaper.current = lambda: str(self.root / "background.png")
+        (self.root / "background.png").write_bytes(b"background")
+        self.wallpaper.active = lambda: ""
+        with patch("core.wallpaper.renderer.state_dir", return_value=self.root), \
+             patch("core.wallpaper.renderer.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout="--fps", stderr="")), \
+             patch.object(self.wallpaper, "stop_scene") as stop:
+            from core.wallpaper.renderer import UnsupportedRendererOptions
+            with self.assertRaises(UnsupportedRendererOptions):
+                self.wallpaper.apply("123")
+            stop.assert_not_called()
+
+    def test_accepts_supported_scene_options(self):
+        (self.root / "render-settings.json").write_text(json.dumps({"fps": 15, "quality": "half"}))
+        with patch("core.wallpaper.renderer.state_dir", return_value=self.root), \
+             patch("core.wallpaper.renderer.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout="--fps --resolution", stderr="")):
+            self.wallpaper.validate_scene_options("renderer")
+
     def test_start_succeeds_when_renderer_stays_active(self):
         fake = FakeCommands(frame_after_polls=2)
 

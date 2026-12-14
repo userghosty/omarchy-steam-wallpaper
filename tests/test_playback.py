@@ -56,6 +56,7 @@ class PlaybackTests(unittest.TestCase):
         self.wallpaper.active = lambda: "1"
         self.wallpaper.item = lambda item_id: {"kind": "scene", "dir": f"/scene/{item_id}"}
         self.wallpaper.scene_tools = lambda: ("renderer", "assets")
+        self.wallpaper.validate_scene_options = lambda renderer: None
         with patch.object(self.wallpaper, "start_scene", side_effect=[RuntimeError("startup failed"), None]) as start:
             with self.assertRaises(RuntimeError):
                 self.wallpaper.run("apply", "2")

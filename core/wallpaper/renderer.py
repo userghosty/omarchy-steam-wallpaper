@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -15,6 +16,10 @@ from core.steam import library
 
 
 class MissingRenderer(Exception):
+    pass
+
+
+class UnsupportedRendererOptions(Exception):
     pass
 
 
@@ -43,6 +48,28 @@ class SceneRenderer:
         if not renderer or not isinstance(assets, str) or not Path(assets).is_absolute() or not Path(assets).is_dir():
             raise MissingRenderer()
         return renderer, assets
+
+    def validate_scene_options(self, renderer):
+        settings = read_state(state_dir() / "render-settings.json")
+        quality = settings.get("quality", "full")
+        if settings.get("fps", 30) not in (15, 30, 60, 120) or quality not in ("full", "half", "quarter"):
+            raise ValueError("Invalid rendering settings")
+        options = load_scene_options(state_dir() / "scene-options.json")
+        requested = [arg for arg in scene_arguments(options) if arg.startswith("--")]
+        if options["battery"] == "pause":
+            requested.remove("--pause-on-battery")
+            requested.append("--control-file")
+        if quality != "full":
+            requested.append("--resolution")
+        if not requested:
+            return
+        try:
+            result = subprocess.run([renderer, "--help"], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise UnsupportedRendererOptions() from error
+        supported = set(re.findall(r"(?<![\w-])--[a-z][a-z0-9-]*", result.stdout + result.stderr))
+        if result.returncode or any(flag not in supported for flag in requested):
+            raise UnsupportedRendererOptions()
 
     def start_scene(self, path, renderer, assets):
         settings = read_state(state_dir() / "render-settings.json")

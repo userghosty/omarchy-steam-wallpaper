@@ -14,3 +14,4 @@ class ExitCode(IntEnum):
     NO_SELECTION = 7
     BUSY = 8
     INVALID_CONFIG = 9
+    RENDERER_OPTIONS_UNSUPPORTED = 10

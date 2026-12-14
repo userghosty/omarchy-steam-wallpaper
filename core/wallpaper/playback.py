@@ -91,6 +91,7 @@ class Wallpaper(SceneRenderer):
             restore = self.static_background(current)
         if kind == "scene":
             renderer, assets = self.scene_tools()
+            self.validate_scene_options(renderer)
             target = self.static_background(current)
         else:
             target = prepare_video(item["file"], self.state)

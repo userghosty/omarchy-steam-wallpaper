@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from core.wallpaper import playback as backend
+from core.wallpaper.renderer import UnsupportedRendererOptions
 from core.steam import library
 from core.steam import catalog
 from core.steam import downloads as steam_download
@@ -71,6 +72,8 @@ def main():
 def run():
     try:
         sys.exit(main())
+    except UnsupportedRendererOptions:
+        sys.exit(ExitCode.RENDERER_OPTIONS_UNSUPPORTED)
     except backend.MissingRenderer:
         sys.exit(ExitCode.RENDERER_MISSING)
     except ConfigError as error:

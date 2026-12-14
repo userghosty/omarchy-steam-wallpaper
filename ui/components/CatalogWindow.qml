@@ -139,17 +139,18 @@ FloatingWindow {
               {key:"msaa", values:["default", "none", "x2", "x4", "x8"]}
             ]
             delegate: RowLayout {
+              id: optionRow
               required property var modelData
               Layout.fillWidth: true
-              Label { text: strings.t("setting_" + modelData.key); Layout.fillWidth: true }
+              Label { text: strings.t("setting_" + optionRow.modelData.key); Layout.fillWidth: true }
               Dropdown {
                 Layout.preferredWidth: Commons.Style.space(230)
                 showLabel: false
-                value: settingsOverlay.draft[modelData.key] || "default"
-                options: modelData.values.map(v => ({value:v, label:strings.t("option_" + v)}))
+                value: settingsOverlay.draft[optionRow.modelData.key] || "default"
+                options: optionRow.modelData.values.map(v => ({value:v, label:strings.t("option_" + v)}))
                 onChanged: function(v) {
                   const next = Object.assign({}, settingsOverlay.draft)
-                  next[modelData.key] = v
+                  next[optionRow.modelData.key] = v
                   settingsOverlay.draft = next
                 }
               }

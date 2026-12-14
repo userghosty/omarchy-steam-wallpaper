@@ -60,6 +60,8 @@ Install [Valve SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) and 
 
 When prompted, choose **Sign in to SteamCMD**. Enter your login and any Steam Guard confirmation in the SteamCMD terminal. Use a Steam account that owns Wallpaper Engine. The widget checks for an active license for app `431960` before each download. Newly downloaded files appear in **Downloaded**. You can also subscribe on an item's page in the Steam client.
 
+The plugin checks whether the selected scene options are supported before switching wallpapers. If they are unavailable, choose full quality and default scene options or install a compatible renderer.
+
 **Scene settings** controls fullscreen and battery pause, post-processing, shadows, volumetric lighting, and anti-aliasing. Reapply the scene after saving. These options do not control videos, and individual options depend on the linux-wallpaperengine version.
 
 ### Apply scene wallpapers

@@ -62,3 +62,24 @@ On the Ryzen 5 PRO 5650U laptop while discharging, two scenes were sampled at 15
 | 3151551777 | quarter | 48.6% / 51% | 17.5% |
 
 These are short observations, not controlled benchmarks; visual quality and long-term temperature were not measured. The previous background and the 15 FPS / half-resolution settings were restored.
+
+On the desktop PC with linux-wallpaperengine-git r643.a0ddce58, a scene
+started in a separate test service with default rendering options. The same
+renderer stopped before startup when half-resolution was requested; its
+`--help` output does not list the new `--resolution` and advanced scene
+quality flags. Compatibility with that renderer must be addressed before
+claiming those settings work on this PC. The user's existing scene stayed
+active throughout this check.
+
+A generated 1280×720, 30 FPS video was prepared at half resolution and
+15 FPS. ffprobe confirmed 640×360 at 15 FPS and the second preparation
+reused the cached file. This check did not change the desktop wallpaper.
+Steam returned the item size for a previously downloaded Workshop item;
+the new progress UI has not yet been verified with a real download on this PC.
+
+On the desktop PC, the system renderer was checked before replacing an active
+scene. Selecting half quality returned the unsupported-options exit code and
+left the previous scene service active. Default scene settings were tested
+separately. A real Workshop download emitted estimated progress values from
+28% through 98% and completed successfully. The visual progress display in
+the installed interface still needs a real-download check.
