@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Filter the Steam Workshop catalog by wallpaper type and age-rating tag, including combinations with search and pagination.
+- Filter downloaded wallpapers by type. Age-rating filters apply to the online catalog.
+- Preserve Steam's content restrictions and display only results returned by Steam.
+
 ## 1.2.0
 
 - Open the Steam Workshop catalog in a separate window with large previews. Left-clicking the bar icon still toggles between the selected wallpaper and the previous desktop background.
