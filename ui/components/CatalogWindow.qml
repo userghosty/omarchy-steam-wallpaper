@@ -306,6 +306,31 @@ FloatingWindow {
           model: root.rows
           Controls.ScrollBar.vertical: Controls.ScrollBar {}
 
+          WheelHandler {
+            acceptedDevices: PointerDevice.Mouse
+            target: null
+            onWheel: function(event) {
+              if (!event.angleDelta.y) return
+              const maxY = Math.max(gallery.originY, gallery.contentHeight - gallery.height + gallery.originY)
+              const step = gallery.cellHeight * 0.8 * event.angleDelta.y / 120
+              gallery.contentY = Math.max(gallery.originY, Math.min(maxY, gallery.contentY - step))
+              event.accepted = true
+            }
+          }
+
+          WheelHandler {
+            acceptedDevices: PointerDevice.TouchPad
+            target: null
+            onWheel: function(event) {
+              const delta = event.pixelDelta.y || event.angleDelta.y
+              if (!delta) return
+              const maxY = Math.max(gallery.originY, gallery.contentHeight - gallery.height + gallery.originY)
+              const distance = event.pixelDelta.y ? delta * 2 : gallery.cellHeight * 0.8 * delta / 120
+              gallery.contentY = Math.max(gallery.originY, Math.min(maxY, gallery.contentY - distance))
+              event.accepted = true
+            }
+          }
+
           delegate: Rectangle {
             id: card
             required property var modelData
