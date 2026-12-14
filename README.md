@@ -8,7 +8,7 @@ Browse, download, and apply Wallpaper Engine wallpapers from the Omarchy bar. Ri
 
 ![The wallpaper catalog showing a search for landscape wallpapers in Omarchy](docs/images/catalog.png)
 
-The catalog window shown here was introduced in [v1.2.0](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.2.0). Run the installation command below to install from `main`. Tested on Omarchy 4.6.1 with Hyprland (x86_64).
+The catalog window shown here was available in [v1.4.0](https://github.com/userghosty/omarchy-steam-wallpaper/releases/tag/v1.4.0). Run the installation command below to install from `main`. Tested on Omarchy 4.6.1 with Hyprland (x86_64).
 
 Development: [architecture](docs/ARCHITECTURE.md) · [testing](docs/TESTING.md) · [roadmap](docs/ROADMAP.md)
 

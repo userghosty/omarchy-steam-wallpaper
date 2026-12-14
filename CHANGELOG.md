@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 - Filter the online Workshop catalog by genre and resolution alongside type and age-rating filters.
 
