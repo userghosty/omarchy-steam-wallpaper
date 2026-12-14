@@ -51,7 +51,7 @@ class VideoPreparationTests(unittest.TestCase):
     def test_progress_is_emitted_from_ffmpeg_output(self):
         process = FakeProcess(b"out_time=00:00:00.50\nout_time=00:00:01.00\nprogress=end\n")
         events = []
-        with patch("core.wallpaper.video.subprocess.run", return_value=probe_result()), \
+        with patch("core.wallpaper.video.run_probe", return_value=probe_result().stdout), \
              patch("core.wallpaper.video.subprocess.Popen", return_value=process), \
              patch("core.wallpaper.video.emit", side_effect=lambda event, value: events.append((event, value))), \
              patch("core.wallpaper.video.os.killpg"):
@@ -64,7 +64,7 @@ class VideoPreparationTests(unittest.TestCase):
     def test_unknown_duration_reports_unknown_progress(self):
         process = FakeProcess(b"out_time=00:00:00.50\n")
         events = []
-        with patch("core.wallpaper.video.subprocess.run", return_value=probe_result(duration=None)), \
+        with patch("core.wallpaper.video.run_probe", return_value=probe_result(duration=None).stdout), \
              patch("core.wallpaper.video.subprocess.Popen", return_value=process), \
              patch("core.wallpaper.video.emit", side_effect=lambda event, value: events.append((event, value))), \
              patch("core.wallpaper.video.os.killpg"):
@@ -75,7 +75,7 @@ class VideoPreparationTests(unittest.TestCase):
         process = FakeProcess()
         with patch("core.wallpaper.video.STALL_TIMEOUT", 0.01), \
              patch("core.wallpaper.video.select.select", return_value=([], [], [])), \
-             patch("core.wallpaper.video.subprocess.run", return_value=probe_result()), \
+             patch("core.wallpaper.video.run_probe", return_value=probe_result().stdout), \
              patch("core.wallpaper.video.subprocess.Popen", return_value=process), \
              patch("core.wallpaper.video.emit"), \
              patch("core.wallpaper.video.os.killpg") as kill:
@@ -96,7 +96,7 @@ class VideoPreparationTests(unittest.TestCase):
                                on_start=lambda: handlers[signal.SIGTERM](signal.SIGTERM, None))
 
         with patch("core.wallpaper.video.signal.signal", side_effect=remember), \
-             patch("core.wallpaper.video.subprocess.run", return_value=probe_result()), \
+             patch("core.wallpaper.video.run_probe", return_value=probe_result().stdout), \
              patch("core.wallpaper.video.subprocess.Popen", side_effect=start_process), \
              patch("core.wallpaper.video.emit"), \
              patch("core.wallpaper.video.os.killpg") as kill:
@@ -107,7 +107,7 @@ class VideoPreparationTests(unittest.TestCase):
 
     def test_failed_conversion_keeps_original_and_cleans_partial_file(self):
         process = FakeProcess(b"progress=end\n", code=1)
-        with patch("core.wallpaper.video.subprocess.run", return_value=probe_result()), \
+        with patch("core.wallpaper.video.run_probe", return_value=probe_result().stdout), \
              patch("core.wallpaper.video.subprocess.Popen", return_value=process), \
              patch("core.wallpaper.video.emit"), \
              patch("core.wallpaper.video.os.killpg"):
@@ -115,6 +115,37 @@ class VideoPreparationTests(unittest.TestCase):
                 prepare_video(self.original, self.state)
         self.assertEqual(self.original.read_bytes(), b"original")
         self.assertEqual(list((self.state / "video-cache").iterdir()), [])
+
+    def test_cancellation_stops_probe_promptly(self):
+        import sys
+        import time
+
+        probe = self.original.parent / "ffprobe"
+        marker = self.original.parent / "probe-started"
+        probe.write_text("#!/bin/sh\ntouch \"$PROBE_MARKER\"\nsleep 30\n")
+        probe.chmod(0o755)
+        script = ("from pathlib import Path; import sys; "
+                  "from core.wallpaper.video import prepare_video; "
+                  "prepare_video(sys.argv[1], Path(sys.argv[2]))")
+        env = dict(os.environ, PATH=str(probe.parent) + os.pathsep + os.environ.get("PATH", ""),
+                   PROBE_MARKER=str(marker))
+        process = subprocess.Popen([sys.executable, "-c", script, str(self.original), str(self.state)],
+                                   env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   start_new_session=True)
+        try:
+            deadline = time.monotonic() + 5
+            while not marker.exists() and time.monotonic() < deadline and process.poll() is None:
+                time.sleep(0.05)
+            self.assertTrue(marker.exists(), "ffprobe did not start")
+            process.send_signal(signal.SIGTERM)
+            stdout, stderr = process.communicate(timeout=4)
+            self.assertIn(b"ConversionCancelled", stderr)
+            self.assertNotEqual(process.returncode, 0)
+            self.assertEqual(list((self.state / "video-cache").iterdir()), [])
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.communicate(timeout=5)
 
     def test_video_is_unchanged_without_settings(self):
         self.assertEqual(prepare_video("/not/read", Path("/nonexistent/steam-wallpaper-test")), "/not/read")

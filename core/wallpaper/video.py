@@ -60,6 +60,37 @@ def kill_process(process):
         process.wait()
 
 
+def run_probe(command, context):
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, start_new_session=True)
+    context["process"] = process
+    try:
+        if context["cancelled"]:
+            raise ConversionCancelled()
+        deadline = time.monotonic() + 30
+        while True:
+            if context["cancelled"]:
+                raise ConversionCancelled()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Video probe timed out")
+            try:
+                stdout, stderr = process.communicate(timeout=min(0.25, remaining))
+                break
+            except subprocess.TimeoutExpired:
+                continue
+        if context["cancelled"]:
+            raise ConversionCancelled()
+        if process.returncode:
+            raise subprocess.CalledProcessError(process.returncode, command, output=stdout, stderr=stderr)
+        return stdout
+    except (ConversionCancelled, TimeoutError, subprocess.CalledProcessError):
+        kill_process(process)
+        raise
+    finally:
+        context["process"] = None
+
+
 def run_ffmpeg(command, duration, context):
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                start_new_session=True)
@@ -149,13 +180,7 @@ def prepare_video(source, state):
         probe_command = ["ffprobe", "-v", "error", "-select_streams", "v:0",
                          "-show_entries", "stream=avg_frame_rate,duration:format=duration",
                          "-of", "json", str(source)]
-        try:
-            probe = subprocess.run(probe_command, check=True, capture_output=True, text=True, timeout=30)
-        except subprocess.TimeoutExpired as error:
-            raise TimeoutError("Video probe timed out") from error
-        if context["cancelled"]:
-            raise ConversionCancelled()
-        data = json.loads(probe.stdout)
+        data = json.loads(run_probe(probe_command, context))
         streams = data.get("streams") or [{}]
         try:
             source_fps = float(Fraction(streams[0].get("avg_frame_rate") or ""))
