@@ -4,7 +4,7 @@
   "name": "Steam Workshop Wallpaper",
   "version": "1.8.0",
   "author": "kaba4ok",
-  "description": "Choose and toggle Steam Workshop wallpapers",
+  "description": "Preview and download Steam Workshop wallpapers, play local videos and organize collections from the Omarchy bar.",
   "kinds": [
     "bar-widget"
   ],
@@ -13,7 +13,7 @@
   },
   "barWidget": {
     "displayName": "Steam Workshop Wallpaper",
-    "description": "Choose and toggle Steam Workshop wallpapers",
+    "description": "Browse Steam Workshop, preview wallpapers and switch backgrounds",
     "category": "Tools",
     "allowMultiple": false,
     "defaultSection": "right"
