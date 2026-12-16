@@ -36,6 +36,8 @@ Ui.BarWidget {
   property bool listRefreshInFlight: false
   property string listError: "libraryError"
   property var wallpapers: []
+  property var groups: []
+  property bool groupsFailed: false
   property var favorites: []
   property bool favoritesOnly: false
   property bool personalOnly: false
@@ -69,6 +71,7 @@ Ui.BarWidget {
 
   function openCatalog() {
     catalogOpen = true
+    updateGroups([])
     if (!favoritesProc.running) {
       favoritesProc.command = ["python", root.script, "favorites"]
       favoritesProc.running = true
@@ -81,6 +84,13 @@ Ui.BarWidget {
     steamSessionProc.running = true
     statusProc.running = true
     if (online && !results.length) browse(searchTerm, page)
+  }
+
+  function updateGroups(args) {
+    if (groupsProc.running) return
+    groupsFailed = false
+    groupsProc.command = ["python", script, "collections"].concat(args)
+    groupsProc.running = true
   }
 
   function refreshLibrary() {
@@ -218,6 +228,10 @@ Ui.BarWidget {
 
   Components.CatalogWindow {
     id: catalog
+    groups: root.groups
+    groupsBusy: groupsProc.running
+    groupsFailed: root.groupsFailed
+    onGroupsRequested: args => root.updateGroups(args)
     sceneOptions: root.sceneOptions
     renderFps: root.renderFps
     renderQuality: root.renderQuality
@@ -453,6 +467,17 @@ Ui.BarWidget {
   }
 
   Process {
+    id: groupsProc
+    stdout: StdioCollector { id: groupsOut }
+    onExited: function(code) {
+      root.groupsFailed = code !== 0
+      if (code !== 0) return
+      try { root.groups = JSON.parse(groupsOut.text) }
+      catch (_) { root.groupsFailed = true }
+    }
+  }
+
+  Process {
     id: videoProc
     onExited: function(code) {
       if (code !== 0) {
@@ -460,6 +485,7 @@ Ui.BarWidget {
         return
       }
       if (command[2] === "remove-video") {
+        root.updateGroups([])
         root.favorites = root.favorites.filter(item => item !== command[3])
         root.historyIds = root.historyIds.filter(item => item !== command[3])
       }

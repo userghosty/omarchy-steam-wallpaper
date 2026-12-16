@@ -13,6 +13,14 @@ FloatingWindow {
   title: "Steam Workshop Wallpaper"
   color: Commons.Color.background
   property var ownerScreen: null
+  property var groups: []
+  property bool groupsBusy: false
+  property bool groupsFailed: false
+  property string selection: ""
+  readonly property var group: groups.find(entry => entry.name === selection)
+  signal groupsRequested(var args)
+  onGroupChanged: if (!group) selection = ""
+  onSelectionChanged: resetScroll()
   property string previewVideo: ""
   property string previewImage: ""
 
@@ -23,7 +31,12 @@ FloatingWindow {
     viewer.requestActivate()
   }
 
-  onVisibleChanged: if (!visible) viewer.hide()
+  onVisibleChanged: {
+    if (!visible) {
+      viewer.hide()
+      collectionsPanel.visible = false
+    }
+  }
 
   Window {
     id: viewer
@@ -134,11 +147,13 @@ FloatingWindow {
   property string catalogInput: ""
   property string libraryInput: ""
   readonly property string query: (online ? catalogInput : libraryInput).trim()
-  readonly property string linkId: personalOnly ? "" : workshopId(query)
+  readonly property string linkId: personalOnly || group ? "" : workshopId(query)
   readonly property var matchingItem: wallpapers.find(item => item.workshopId === linkId)
   readonly property var activeItem: wallpapers.find(item => item.workshopId === activeId)
   readonly property var downloaded: wallpapers.filter(item => !item.personal)
-  readonly property var libraryRows: historyOnly
+  readonly property var libraryRows: group
+    ? wallpapers.filter(item => group.ids.includes(item.workshopId))
+    : historyOnly
     ? historyIds.map(id => wallpapers.find(item => item.workshopId === id)).filter(item => !!item)
     : personalOnly ? wallpapers.filter(item => item.personal)
     : favoritesOnly ? wallpapers : downloaded
@@ -260,14 +275,35 @@ FloatingWindow {
       }
     }
 
+    CollectionsPanel {
+      id: collectionsPanel
+      anchors.fill: parent
+      z: 110
+      groups: root.groups
+      busy: root.groupsBusy
+      failed: root.groupsFailed
+      onRequested: args => root.groupsRequested(args)
+      onSelected: function(name) {
+        root.libraryInput = ""
+        root.tabRequested(false)
+        root.filtersRequested("all", root.ratingFilter)
+        root.selection = name
+      }
+    }
+
     Shortcut {
       sequence: "Escape"
       enabled: !viewer.visible
-      onActivated: { if (settingsOverlay.visible) settingsOverlay.visible = false; else root.closeRequested() }
+      onActivated: {
+        if (collectionsPanel.visible) collectionsPanel.visible = false
+        else if (settingsOverlay.visible) settingsOverlay.visible = false
+        else root.closeRequested()
+      }
     }
 
     Shortcut {
       sequence: "Ctrl+F"
+      enabled: !collectionsPanel.visible
       onActivated: search.forceActiveFocus()
     }
 
@@ -287,9 +323,16 @@ FloatingWindow {
 
         Label {
           Layout.fillWidth: true
-          text: root.title
+          text: root.group ? root.title + "  /  " + root.selection : root.title
+          elide: Text.ElideRight
           font.pixelSize: root.typeScale.title
           font.bold: true
+        }
+
+        CatalogTab {
+          current: !!root.group
+          text: strings.t("collections")
+          onClicked: collectionsPanel.show("")
         }
 
         Button {
@@ -307,31 +350,31 @@ FloatingWindow {
         CatalogTab {
           text: strings.t("catalog")
           current: root.online
-          onClicked: root.tabRequested(true)
+          onClicked: { root.selection = ""; root.tabRequested(true) }
         }
 
         CatalogTab {
           text: strings.t("downloadedCount").arg(Commons.I18n.formatNumber(root.downloaded.length))
-          current: !root.online && !root.favoritesOnly && !root.historyOnly && !root.personalOnly
-          onClicked: root.tabRequested(false)
+          current: !root.online && !root.favoritesOnly && !root.historyOnly && !root.personalOnly && !root.group
+          onClicked: { root.selection = ""; root.tabRequested(false) }
         }
 
         CatalogTab {
           text: strings.t("favorites")
           current: !root.online && root.favoritesOnly
-          onClicked: root.favoritesTabRequested()
+          onClicked: { root.selection = ""; root.favoritesTabRequested() }
         }
 
         CatalogTab {
           text: strings.t("history")
           current: !root.online && root.historyOnly
-          onClicked: root.historyTabRequested()
+          onClicked: { root.selection = ""; root.historyTabRequested() }
         }
 
         CatalogTab {
           text: strings.t("personal")
           current: root.personalOnly
-          onClicked: root.personalTabRequested()
+          onClicked: { root.selection = ""; root.personalTabRequested() }
         }
 
         Controls.TextField {
@@ -613,7 +656,7 @@ FloatingWindow {
                 PreviewOverlay {
                   id: motion
                   anchors.fill: parent
-                  paused: !root.visible || viewer.visible || settingsOverlay.visible || gallery.moving
+                  paused: !root.visible || collectionsPanel.visible || viewer.visible || settingsOverlay.visible || gallery.moving
                   videoUrl: card.modelData.kind === "video" && card.modelData.file && !card.modelData.missing
                     ? Commons.Util.fileUrl(card.modelData.file) : ""
                   imageUrl: preview.source
@@ -633,6 +676,14 @@ FloatingWindow {
                   textFormat: Text.PlainText
                   elide: Text.ElideRight
                   font.bold: true
+                }
+
+                Button {
+                  visible: card.local
+                  text: "+"
+                  tooltipText: strings.t("manageMembership")
+                  enabled: !root.videoBusy
+                  onClicked: collectionsPanel.show(card.itemId)
                 }
 
                 Button {
@@ -691,7 +742,8 @@ FloatingWindow {
           horizontalAlignment: Text.AlignHCenter
           wrapMode: Text.Wrap
           color: root.statusWarning ? Commons.Color.warning : Commons.Color.muted
-          text: root.personalOnly && !root.libraryRows.length && !root.libraryBusy && !root.statusWarning
+          text: root.group && !root.libraryRows.length && !root.libraryBusy && !root.statusWarning
+            ? strings.t("collectionHint") : root.personalOnly && !root.libraryRows.length && !root.libraryBusy && !root.statusWarning
             ? strings.t("personalEmpty") : root.historyOnly && !root.libraryRows.length && !root.libraryBusy && !root.libraryFailed
             ? strings.t("historyEmpty") : root.favoritesOnly && !root.query && !root.rows.length && !root.libraryBusy
             ? strings.t("favoritesEmpty") : root.statusMessage ? root.statusText() : strings.t("noResults")

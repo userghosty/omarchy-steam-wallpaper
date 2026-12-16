@@ -26,6 +26,10 @@ def main():
     action = sys.argv[1] if len(sys.argv) > 1 else ""
     config = config_file()
     state = state_dir()
+    if action == "collections":
+        from core.wallpaper import collections
+        print(json.dumps(collections.update(state, sys.argv[2:])))
+        return ExitCode.SUCCESS
     if action == "favorites":
         from core.wallpaper.state import read_favorites, save_state
         path = state / "favorites.json"

@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from core.paths import current_background
+from core.wallpaper import collections
 from core.wallpaper.state import read_favorites, read_state, save_state
 from core.wallpaper.video import state_lock
 
@@ -75,6 +76,7 @@ def remove_video(state, key):
         reference = folder / (key + ".json")
         if not reference.is_file():
             raise ValueError("Video not found")
+        collections.update(state, ["discard", key])
         with (state / "favorites.lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             path = state / "favorites.json"

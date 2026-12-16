@@ -60,9 +60,51 @@ esac
         key = result.stdout.strip()
         self.assertEqual(json.loads(self.run_plugin("list").stdout)[0]["workshopId"], key)
         self.assertEqual(json.loads(self.run_plugin("favorites", "add", key).stdout), [key])
+        self.assertEqual(self.run_plugin("collections", "create", "Videos", key).returncode, 0)
         self.assertEqual(self.run_plugin("remove-video", key).returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("collections").stdout)[0]["ids"], [])
         self.assertEqual(json.loads(self.run_plugin("list").stdout), [])
         self.assertTrue(source.is_file())
+
+    def test_named_collections_persist_independently(self):
+        def groups(*args):
+            result = self.run_plugin("collections", *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+
+        self.assertEqual(groups(), [])
+        groups("create", "Ночной город", "123")
+        groups("create", "Work")
+        groups("add", "Work", "123")
+        groups("add", "Work", "123")
+        self.assertEqual(groups(), [{"name": "Ночной город", "ids": ["123"]},
+                                    {"name": "Work", "ids": ["123"]}])
+        for args in (("create", "work"), ("create", " "), ("create", "x" * 49),
+                     ("add", "Work", "../123"), ("delete", "missing")):
+            self.assertNotEqual(self.run_plugin("collections", *args).returncode, 0)
+        groups("remove", "Work", "123")
+        self.assertEqual(groups("delete", "Work"), [{"name": "Ночной город", "ids": ["123"]}])
+        self.assertEqual(groups("delete", "Ночной город"), [])
+        self.assertTrue((self.item / "scene.pkg").exists())
+
+    def test_invalid_collection_data_is_not_overwritten(self):
+        path = self.root / "state/omarchy/kaba4ok.live-wallpaper/collections.json"
+        path.parent.mkdir(parents=True)
+        for data in ('{"broken":', '{"Work": ["invalid"]}', '[]'):
+            path.write_text(data)
+            self.assertNotEqual(self.run_plugin("collections", "create", "New").returncode, 0)
+            self.assertEqual(path.read_text(), data)
+
+    def test_concurrent_collection_updates_are_preserved(self):
+        self.assertEqual(self.run_plugin("collections", "create", "Work").returncode, 0)
+        keys = {str(i) for i in range(10)}
+        processes = [subprocess.Popen([sys.executable, str(PLUGIN), "collections", "add", "Work", key],
+                                      env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                     for key in keys]
+        for process in processes:
+            _, error = process.communicate(timeout=10)
+            self.assertEqual(process.returncode, 0, error)
+        self.assertEqual(set(json.loads(self.run_plugin("collections").stdout)[0]["ids"]), keys)
 
     def test_cycle_empty_favorites(self):
         for action in ("next-favorite", "previous-favorite"):
