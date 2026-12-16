@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Queue Workshop downloads in order, remove waiting items, and retry or skip failed downloads.
 - Organize downloaded and personal wallpapers into named local collections.
 - Hover over thumbnails to preview local videos silently or play animated images. Click for full-screen preview. Qt Multimedia is required.
 

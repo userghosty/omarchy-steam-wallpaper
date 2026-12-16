@@ -107,6 +107,17 @@ FloatingWindow {
   property string cacheFreed: ""
   property bool cacheBusy: false
   property bool downloading: false
+  property var jobs: []
+  property bool queuePaused: false
+  readonly property var queuedIds: jobs.map(job => job.itemId)
+  signal removeJobRequested(string itemId)
+  signal retryRequested()
+  signal clearWaitingRequested()
+
+  function downloadLabel(itemId) {
+    if (queuedIds.includes(itemId)) return "queued"
+    return jobs.length ? "enqueue" : "download"
+  }
   property string downloadId: ""
   property string downloadProgress: ""
   property string downloadMessage: ""
@@ -410,12 +421,12 @@ FloatingWindow {
         Button {
           id: searchButton
           text: strings.t(!root.linkId ? "find" : root.isUnsupported(root.matchingItem)
-            ? "unsupportedShort" : root.matchingItem ? "apply" : "download")
+            ? "unsupportedShort" : root.matchingItem ? "apply" : root.downloadLabel(root.linkId))
           bordered: true
           focusable: true
           enabled: root.linkId
             ? (!root.online || (root.ratingFilter === "all" && root.genreFilter === "all" && root.resolutionFilter === "all")) && !root.libraryBusy && !root.libraryFailed && !root.applying
-              && !root.isUnsupported(root.matchingItem) && (!!root.matchingItem || !root.downloading)
+              && !root.isUnsupported(root.matchingItem) && (!!root.matchingItem || !root.queuedIds.includes(root.linkId))
             : root.online && !root.catalogBusy
           onClicked: root.submitSearch()
         }
@@ -704,11 +715,11 @@ FloatingWindow {
                     ? "~" + root.downloadProgress + "%"
                     : strings.t(card.busy ? root.downloadMessage
                       : root.isUnsupported(card.modelData) ? "unsupportedShort"
-                      : card.modelData.missing ? "videoMissing" : card.playing ? "playing" : card.local ? "apply" : "download")
+                      : card.modelData.missing ? "videoMissing" : card.playing ? "playing" : card.local ? "apply" : root.downloadLabel(card.itemId))
                   focusable: true
                   bordered: true
                   enabled: !card.playing && !card.modelData.missing && !root.isUnsupported(card.modelData) && !root.applying
-                    && (card.local || !root.downloading)
+                    && (card.local || !root.queuedIds.includes(card.itemId))
                   onClicked: root.itemRequested(card.itemId, card.local)
                 }
 
@@ -747,6 +758,52 @@ FloatingWindow {
             ? strings.t("personalEmpty") : root.historyOnly && !root.libraryRows.length && !root.libraryBusy && !root.libraryFailed
             ? strings.t("historyEmpty") : root.favoritesOnly && !root.query && !root.rows.length && !root.libraryBusy
             ? strings.t("favoritesEmpty") : root.statusMessage ? root.statusText() : strings.t("noResults")
+        }
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        visible: root.jobs.length > 0
+        Label {
+          Layout.maximumWidth: Commons.Style.space(290)
+          Layout.fillWidth: true
+          text: root.jobs.length ? strings.t(root.queuePaused ? "queuePaused" : "queueCurrent").arg(root.jobs[0].title) : ""
+          elide: Text.ElideRight
+          font.bold: true
+        }
+        Controls.ComboBox {
+          id: waiting
+          visible: root.jobs.length > 1
+          Layout.fillWidth: true
+          Layout.preferredWidth: Commons.Style.space(240)
+          model: root.jobs.slice(1)
+          textRole: "title"
+          displayText: strings.t("waitingCount").arg(Math.max(0, root.jobs.length - 1)) + " · " + currentText
+        }
+        Button {
+          visible: root.jobs.length > 1
+          text: strings.t("removeWaiting")
+          enabled: waiting.currentIndex >= 0
+          onClicked: {
+            const job = root.jobs[waiting.currentIndex + 1]
+            if (job) root.removeJobRequested(job.itemId)
+          }
+        }
+        Button {
+          visible: root.jobs.length > 1
+          text: strings.t("clearWaiting")
+          onClicked: root.clearWaitingRequested()
+        }
+        Button {
+          visible: root.queuePaused
+          text: strings.t("retryDownload")
+          bordered: true
+          onClicked: root.retryRequested()
+        }
+        Button {
+          visible: root.queuePaused
+          text: strings.t("skipDownload")
+          onClicked: root.removeJobRequested(root.downloadId)
         }
       }
 

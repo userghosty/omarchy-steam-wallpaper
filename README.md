@@ -57,6 +57,8 @@ This version uses its own playback and SteamCMD account state; it does not autom
 
 5. **Scroll up or down** over the bar icon to cycle forward or backward through favorites in the order you starred them. The list wraps at both ends.
 
+**Download queue** — start a download, then use **Queue** on more cards or paste a Workshop ID or link. Downloads run one at a time in selection order. Select a waiting title to remove it, or clear all waiting items without interrupting the current download. On failure, retry or skip the current item. After SteamCMD sign-in, reopen the catalog and press **Retry**. Closing the catalog keeps the queue running. Restarting the shell clears the queue.
+
 **Collections** opens your saved groups. Use **+** on a downloaded or personal wallpaper to add it to one or more groups, or create a group with that wallpaper. Open a collection to search and filter it. Select any other tab to leave it. Deleting a collection requires a second click and keeps your files and favorites intact.
 
 **Preview** requires Qt Multimedia (`qt6-multimedia` on Arch) and its playback backend. Hover over a thumbnail for 350 ms to play a downloaded video silently or view an animated image. Click the thumbnail to open it full screen. Click again or press Esc to return. Scenes and Workshop items without a local video use their preview image, which can be static. Previewing leaves your desktop background unchanged.

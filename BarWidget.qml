@@ -170,8 +170,12 @@ Ui.BarWidget {
     if (!online) refreshLibrary()
   }
 
-  function download(id) {
-    if (!/^[0-9]{1,20}$/.test(id) || downloadProc.running) return
+  Components.DownloadQueue {
+    id: downloadQueue
+    onStartRequested: itemId => root.startDownload(itemId)
+  }
+
+  function startDownload(id) {
     openedStore = false
     downloadFailed = false
     downloadNeedsSignin = false
@@ -264,7 +268,20 @@ Ui.BarWidget {
     cacheMessage: root.cacheMessage
     cacheFreed: root.cacheFreed
     cacheBusy: cacheProc.running
-    downloading: downloadProc.running
+    downloading: downloadQueue.running
+    jobs: downloadQueue.jobs
+    queuePaused: downloadQueue.paused
+    onRetryRequested: downloadQueue.retry()
+    onClearWaitingRequested: downloadQueue.clearWaiting()
+    onRemoveJobRequested: function(itemId) {
+      if (itemId === root.downloadId && downloadQueue.paused) {
+        root.downloadMessage = ""
+        root.downloadNeedsSignin = false
+        root.downloadFailed = false
+        root.downloadId = ""
+      }
+      downloadQueue.remove(itemId)
+    }
     downloadId: root.downloadId
     downloadProgress: root.downloadProgress
     downloadMessage: root.downloadMessage
@@ -367,7 +384,10 @@ Ui.BarWidget {
     }
     onItemRequested: function(id, local) {
       if (local) root.run("apply", id)
-      else root.download(id)
+      else {
+        const match = root.results.find(item => item.workshopId === id)
+        downloadQueue.enqueue(id, match ? match.title : id)
+      }
     }
     onOpenSteamRequested: function(id) { root.openSteam(id) }
     onSigninRequested: root.signIntoSteam()
@@ -569,6 +589,7 @@ Ui.BarWidget {
       root.downloadFailed = code !== 0
       root.downloadNeedsSignin = code === 3 || code === 4
       root.downloadMessage = messages[code] || "downloadError"
+      downloadQueue.finish(code)
       if (code === 0 || code === 2) root.refreshLibrary()
       if (!root.catalogOpen)
         Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", strings.t(root.downloadMessage)])

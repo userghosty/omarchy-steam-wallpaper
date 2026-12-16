@@ -131,3 +131,11 @@ runs the offscreen hover tests with short generated MP4 and GIF fixtures.
 Check the full-screen viewer separately by clicking a thumbnail, pressing Esc,
 and repeating with a click to dismiss. Confirm the catalog remains open,
 audio stays silent and the desktop background stays in place.
+
+### Download queue
+
+The Qt Quick Test suite simulates download exit codes without calling SteamCMD.
+It checks serial execution, duplicate rejection, unsupported projects, retry,
+skip and removal of waiting items. For a live check, queue two different items,
+close and reopen the catalog and confirm that the second starts after the first.
+A shell restart clears the in-memory queue.
