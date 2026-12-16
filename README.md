@@ -22,6 +22,8 @@ Mark downloaded wallpapers with a star to collect them in the **Favorites** tab.
 
 ## Install
 
+Version 1.8.0 requires Qt Multimedia to load the widget. On Arch, install `qt6-multimedia` and a playback backend such as `qt6-multimedia-ffmpeg` if missing.
+
 On Omarchy, run
 
 ```bash

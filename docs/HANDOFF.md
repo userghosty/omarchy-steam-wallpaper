@@ -2,7 +2,7 @@
 
 ## Current state
 
-The latest tagged release is v1.7.0. Hover and full-screen previews are in the working tree. The plugin runs as an Omarchy bar widget and opens a separate Workshop catalog window on right-click. Left-click toggles the selected wallpaper and the previous background.
+Version 1.8.0 includes hover and full-screen previews, local collections, a sequential download queue, a settings window and an optional video cache limit. The queue lives in the widget and resets when the shell restarts. The plugin runs as an Omarchy bar widget and opens a separate Workshop catalog window on right-click. Left-click toggles the selected wallpaper and the previous background.
 
 The catalog supports search, downloaded wallpapers, type and age-rating filters, and online genre and resolution filters. Steam supplies the tags and can restrict the results it returns. Local downloads can be filtered by type.
 

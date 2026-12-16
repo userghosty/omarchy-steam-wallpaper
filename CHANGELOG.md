@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.0
 
 - Optionally limit the video cache and remove oldest unused converted copies after saving a limit or applying a wallpaper.
 - Edit FPS, quality and scene options in a separate Settings window, manage the video cache there and reapply the active wallpaper directly.
