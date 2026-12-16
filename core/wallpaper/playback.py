@@ -3,6 +3,7 @@
 from core.errors import ExitCode
 
 import fcntl
+import json
 import os
 import random
 import subprocess
@@ -15,6 +16,16 @@ from core.paths import current_background, state_dir
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer
 from core.wallpaper.state import read_favorites, read_state, save_state
 from core.wallpaper.video import prepare_video
+
+
+HISTORY_LIMIT = 50
+
+
+def history_ids(state):
+    ids = state.get("history", [state.get("id")])
+    if not isinstance(ids, list):
+        return []
+    return [key for key in ids if isinstance(key, str) and library.ITEM_ID.fullmatch(key)][:HISTORY_LIMIT]
 
 
 class Wallpaper(SceneRenderer):
@@ -95,7 +106,8 @@ class Wallpaper(SceneRenderer):
             return ExitCode.UNSUPPORTED
         current = self.current()
         previous_id = self.active()
-        old = self.read_playback() if previous_id else {}
+        saved = self.read_playback()
+        old = saved if previous_id else {}
         restore = old.get("restore", current)
         if not Path(restore).is_file():
             restore = self.static_background(current)
@@ -116,6 +128,8 @@ class Wallpaper(SceneRenderer):
             state = {"id": item_id, "kind": kind, "target": self.current(), "restore": restore}
             if config is not None:
                 state["scene"] = config
+            history = [key for key in history_ids(saved) if key != item_id]
+            state["history"] = [item_id] + history[:HISTORY_LIMIT - 1]
             save_state(self.playback, state)
         except Exception:
             self.stop_scene()
@@ -172,7 +186,10 @@ class Wallpaper(SceneRenderer):
                             self.stop_scene()
                     except BlockingIOError:
                         pass
-            print(self.active(), end="")
+            if item_id == "--json":
+                print(json.dumps({"active": self.active(), "history": history_ids(state)}))
+            else:
+                print(self.active(), end="")
             return ExitCode.SUCCESS
         self.state.mkdir(parents=True, exist_ok=True)
         with (self.state / "lock").open("w") as lock:

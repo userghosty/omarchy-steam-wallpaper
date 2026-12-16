@@ -55,6 +55,8 @@ This version uses its own playback and SteamCMD account state; it does not autom
 3. Choose **Apply** for a downloaded item. **Left-click** the bar icon to switch between the last wallpaper you applied with the widget and the wallpaper it replaced.
 4. **Middle-click** the bar icon to play a random downloaded favorite. The current wallpaper stays in place if it is the only available favorite.
 
+**History** shows the last 50 distinct wallpapers applied through the widget, newest first. Only items still in your local library appear.
+
 The catalog supports sorting by newest or popularity over the last day, week, month, or year, along with genre and resolution filters. Use the type and age-rating controls above the catalog to narrow Steam results. The Downloaded tab supports filtering by type. Age ratings use Steam's tags and are unavailable for local items. Steam may restrict results according to its own content policies. Each rating selects that exact Steam tag, and tag accuracy depends on Workshop metadata.
 
 ### Quality and frame rate

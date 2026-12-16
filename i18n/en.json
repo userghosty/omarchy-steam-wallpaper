@@ -104,6 +104,8 @@
   "cancel": "Cancel",
   "save": "Save",
   "rendererOptionsUnsupported": "The renderer does not support the selected scene settings. Choose Full quality and default scene options, or install a compatible renderer.",
+  "history": "History",
+  "historyEmpty": "No recently used wallpapers available",
   "favorites": "Favorites",
   "addFavorite": "Add to favorites",
   "removeFavorite": "Remove from favorites",

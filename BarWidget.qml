@@ -38,6 +38,8 @@ Ui.BarWidget {
   property var wallpapers: []
   property var favorites: []
   property bool favoritesOnly: false
+  property bool historyOnly: false
+  property var historyIds: []
   property bool online: true
   property var results: []
   property int page: 1
@@ -217,6 +219,8 @@ Ui.BarWidget {
     catalogSort: root.catalogSort
     favorites: root.favorites
     favoritesOnly: root.favoritesOnly
+    historyOnly: root.historyOnly
+    historyIds: root.historyIds
     favoritesBusy: favoritesProc.running
     wallpapers: root.wallpapers
     catalogRows: root.catalogRows
@@ -269,10 +273,17 @@ Ui.BarWidget {
     onCancelRequested: root.cancelApply()
     onClearCacheRequested: root.clearCache()
     onTabRequested: function(online) {
+      root.historyOnly = false
       root.favoritesOnly = false
       root.showCatalog(online)
     }
+    onHistoryTabRequested: {
+      root.favoritesOnly = false
+      root.historyOnly = true
+      root.showCatalog(false)
+    }
     onFavoritesTabRequested: {
+      root.historyOnly = false
       root.favoritesOnly = true
       root.showCatalog(false)
     }
@@ -497,9 +508,18 @@ Ui.BarWidget {
   Process {
     id: statusProc
     running: true
-    command: ["python", root.script, "status"]
+    command: ["python", root.script, "status", "--json"]
     stdout: StdioCollector {
-      onStreamFinished: root.activeId = text.trim()
+      onStreamFinished: {
+        try {
+          const status = JSON.parse(text)
+          root.activeId = status.active
+          if (root.historyIds.join(",") !== status.history.join(","))
+            root.historyIds = status.history
+        } catch (_) {
+          root.activeId = ""
+        }
+      }
     }
     onExited: function(code) {
       if (code !== 0) root.activeId = ""

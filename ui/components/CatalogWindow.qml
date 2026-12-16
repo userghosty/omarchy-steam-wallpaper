@@ -30,6 +30,8 @@ FloatingWindow {
   property var wallpapers: []
   property var favorites: []
   property bool favoritesOnly: false
+  property bool historyOnly: false
+  property var historyIds: []
   property bool favoritesBusy: false
   property var catalogRows: []
   property int page: 1
@@ -65,6 +67,7 @@ FloatingWindow {
   signal clearCacheRequested()
   signal tabRequested(bool online)
   signal favoritesTabRequested()
+  signal historyTabRequested()
   signal favoriteRequested(string id)
   signal filtersRequested(string kind, string rating)
   signal extraFiltersRequested(string genre, string resolution)
@@ -85,7 +88,10 @@ FloatingWindow {
   readonly property string linkId: workshopId(query)
   readonly property var matchingItem: wallpapers.find(item => item.workshopId === linkId)
   readonly property var activeItem: wallpapers.find(item => item.workshopId === activeId)
-  readonly property var rows: online ? catalogRows : wallpapers.filter(item =>
+  readonly property var libraryRows: historyOnly
+    ? historyIds.map(id => wallpapers.find(item => item.workshopId === id)).filter(item => !!item)
+    : wallpapers
+  readonly property var rows: online ? catalogRows : libraryRows.filter(item =>
     (!favoritesOnly || favorites.includes(item.workshopId)) &&
     (typeFilter === "all" || item.kind === typeFilter) &&
     (linkId ? item.workshopId === linkId : item.title.toLowerCase().includes(query.toLowerCase())))
@@ -120,6 +126,7 @@ FloatingWindow {
 
   onOnlineChanged: resetScroll()
   onFavoritesOnlyChanged: resetScroll()
+  onHistoryOnlyChanged: resetScroll()
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../../i18n") }
 
@@ -241,7 +248,7 @@ FloatingWindow {
 
         CatalogTab {
           text: strings.t("downloadedCount").arg(Commons.I18n.formatNumber(root.wallpapers.length))
-          current: !root.online && !root.favoritesOnly
+          current: !root.online && !root.favoritesOnly && !root.historyOnly
           onClicked: root.tabRequested(false)
         }
 
@@ -249,6 +256,12 @@ FloatingWindow {
           text: strings.t("favorites")
           current: !root.online && root.favoritesOnly
           onClicked: root.favoritesTabRequested()
+        }
+
+        CatalogTab {
+          text: strings.t("history")
+          current: !root.online && root.historyOnly
+          onClicked: root.historyTabRequested()
         }
 
         Controls.TextField {
@@ -585,7 +598,8 @@ FloatingWindow {
           horizontalAlignment: Text.AlignHCenter
           wrapMode: Text.Wrap
           color: root.statusWarning ? Commons.Color.warning : Commons.Color.muted
-          text: root.favoritesOnly && !root.query && !root.rows.length && !root.libraryBusy
+          text: root.historyOnly && !root.libraryRows.length && !root.libraryBusy && !root.libraryFailed
+            ? strings.t("historyEmpty") : root.favoritesOnly && !root.query && !root.rows.length && !root.libraryBusy
             ? strings.t("favoritesEmpty") : root.statusMessage ? root.statusText() : strings.t("noResults")
         }
       }

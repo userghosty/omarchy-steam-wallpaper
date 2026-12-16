@@ -42,6 +42,12 @@ esac
         return subprocess.run([sys.executable, str(PLUGIN), *args], env=self.env,
                               input=input_text, capture_output=True, text=True, timeout=10)
 
+    def test_status_json_includes_history_and_preserves_plain_status(self):
+        self.assertEqual(self.run_plugin("status").stdout, "")
+        result = self.run_plugin("status", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {"active": "", "history": []})
+
     def test_random_favorite_without_downloads(self):
         self.assertEqual(self.run_plugin("random-favorite").returncode, 13)
         self.assertEqual(self.run_plugin("favorites", "add", "999").returncode, 0)

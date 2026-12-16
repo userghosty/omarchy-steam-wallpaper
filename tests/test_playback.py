@@ -25,6 +25,25 @@ class PlaybackTests(unittest.TestCase):
         self.wallpaper.stop_scene = lambda: None
         self.wallpaper.item = lambda item_id: {"kind": "video", "file": str(self.video)}
 
+    def test_history_preserves_legacy_selection_and_moves_repeats_to_front(self):
+        self.wallpaper.state.mkdir()
+        self.wallpaper.playback.write_text(json.dumps({"id": "123"}))
+        self.wallpaper.run("apply", "456")
+        self.assertEqual(self.wallpaper.read_playback()["history"], ["456", "123"])
+        self.wallpaper.run("toggle")
+        self.wallpaper.run("apply", "123")
+        self.assertEqual(self.wallpaper.read_playback()["history"], ["123", "456"])
+        with patch.object(self.wallpaper, "item", side_effect=RuntimeError("missing")):
+            with self.assertRaises(RuntimeError):
+                self.wallpaper.run("apply", "789")
+        self.assertEqual(self.wallpaper.read_playback()["history"], ["123", "456"])
+
+    def test_history_keeps_latest_fifty(self):
+        for number in range(1, 52):
+            self.wallpaper.run("apply", str(number))
+        expected = [str(n) for n in range(51, 1, -1)]
+        self.assertEqual(self.wallpaper.read_playback()["history"], expected)
+
     def test_apply_and_toggle_restore_original(self):
         self.assertEqual(self.wallpaper.run("apply", "123"), 0)
         self.assertEqual(self.current, str(self.video))
