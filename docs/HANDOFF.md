@@ -2,7 +2,7 @@
 
 ## Current state
 
-The working tree targets v1.6.0. The latest tagged release is v1.5.0. The plugin runs as an Omarchy bar widget and opens a separate Workshop catalog window on right-click. Left-click toggles the selected wallpaper and the previous background.
+The working tree targets v1.7.0. The latest tagged release is v1.5.0. The plugin runs as an Omarchy bar widget and opens a separate Workshop catalog window on right-click. Left-click toggles the selected wallpaper and the previous background.
 
 The catalog supports search, downloaded wallpapers, type and age-rating filters, and online genre and resolution filters. Steam supplies the tags and can restrict the results it returns. Local downloads can be filtered by type.
 

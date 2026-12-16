@@ -110,3 +110,16 @@ the desktop PC. Manifest validation, default settings, Steam library discovery
 and the bar widget preview passed. The test used the host system, Steam library
 and dependencies, and simulated the shell rescan. It does not replace a clean
 Omarchy installation and a live enablement test.
+
+### Personal videos and bar controls (v1.7.0)
+
+On a test desktop, open **My wallpapers → Add video** and choose a local video.
+Check the thumbnail and apply it. Star two videos, then use the middle button
+and scroll in both directions on the bar icon. Verify that History lists the
+last selection first after reopening the window. Toggle back to the original
+background, remove the video from My wallpapers, and verify that the source
+still plays from its original location. Repeat for MP4, WebM and MKV.
+
+The automated tests use FFmpeg to generate small clips and exercise import,
+preview generation and removal. They simulate desktop playback. An isolated
+bar preview does not exercise the native file chooser or actual wallpaper changes.

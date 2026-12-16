@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
 
 - Import MP4, WebM and MKV videos in My wallpapers with FFmpeg previews, no Steam account required.
 - Scroll up or down over the bar icon to cycle through downloaded favorites.
