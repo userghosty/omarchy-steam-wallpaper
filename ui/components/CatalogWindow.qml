@@ -102,6 +102,8 @@ FloatingWindow {
   property string applyId: ""
   property string applyStage: ""
   property string applyProgress: ""
+  property int cacheLimit: 0
+  property bool cacheOverLimit: false
   property string cacheSize: "0 B"
   property int cacheFiles: 0
   property bool cacheActive: false
@@ -137,6 +139,7 @@ FloatingWindow {
   signal renderSettingsRequested(string fps, string quality)
   signal closeRequested()
   signal cancelRequested()
+  signal cacheLimitRequested(int limit)
   signal clearCacheRequested()
   signal tabRequested(bool online)
   signal favoritesTabRequested()
@@ -222,6 +225,8 @@ FloatingWindow {
   SettingsWindow {
     id: settings
     transientParent: root.contentItem.Window.window
+    busy: root.cacheBusy || root.applying
+    overLimit: root.cacheOverLimit
     cacheSize: root.cacheSize
     cacheFiles: root.cacheFiles
     cacheActive: root.cacheActive
@@ -229,7 +234,8 @@ FloatingWindow {
       : root.cacheMessage ? strings.t(root.cacheMessage) : ""
     canClear: root.cacheFiles > 0 && !root.applying && !root.downloading && !root.cacheBusy
     onClearRequested: root.clearCacheRequested()
-    onSaved: function(fps, quality, options) {
+    onSaved: function(fps, quality, options, limit) {
+      if (limit !== root.cacheLimit) root.cacheLimitRequested(limit)
       if (fps !== root.renderFps || quality !== root.renderQuality)
         root.renderSettingsRequested(fps, quality)
       if (JSON.stringify(options) !== JSON.stringify(root.sceneOptions))
@@ -299,8 +305,8 @@ FloatingWindow {
         Button {
           text: strings.t("settings")
           bordered: true
-          enabled: !root.settingsBusy && !root.applying
-          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions)
+          enabled: !root.settingsBusy && !root.cacheBusy && !root.applying
+          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.cacheLimit)
         }
 
         CatalogTab {

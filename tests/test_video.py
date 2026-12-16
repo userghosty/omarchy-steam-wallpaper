@@ -232,6 +232,24 @@ class VideoCacheTests(unittest.TestCase):
         self.assertEqual(list(self.cache.iterdir()), [])
         self.assertEqual(info["freedFiles"], 2)
 
+    def test_limit_protects_imported_copy_and_skips_unlimited_cache(self):
+        from core.wallpaper.video import enforce_cache_limit, set_cache_limit
+        source = self.add("a" * 64 + ".mp4", 1)
+        with source.open("r+b") as file:
+            file.truncate(513 * 1024 * 1024)
+        folder = self.state / "videos"
+        folder.mkdir()
+        (folder / "local-demo.json").write_text(json.dumps({"file": str(source)}))
+        stale = self.add("b" * 64 + ".mp4", 10)
+        enforce_cache_limit(self.state)
+        self.assertTrue(stale.exists())
+        info = set_cache_limit(self.state, "512")
+        self.assertEqual(info["files"], 1)
+        self.assertTrue(source.exists())
+        self.assertFalse(stale.exists())
+        self.assertEqual(clean_cache(self.state)["freedFiles"], 0)
+        self.assertTrue(source.exists())
+
     def test_clean_cache_reports_busy_state(self):
         self.add("other.mp4", 5)
         lock = (self.state / "lock").open("w")

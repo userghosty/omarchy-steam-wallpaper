@@ -23,6 +23,7 @@ Ui.BarWidget {
   property string applyId: ""
   property string applyStage: ""
   property string applyProgress: ""
+  property int cacheLimit: 0
   property double cacheBytes: 0
   property string cacheSize: "0 B"
   property int cacheFiles: 0
@@ -263,6 +264,8 @@ Ui.BarWidget {
     applyId: root.applyId
     applyStage: root.applyStage
     applyProgress: root.applyProgress
+    cacheLimit: root.cacheLimit
+    cacheOverLimit: root.cacheLimit > 0 && root.cacheBytes > root.cacheLimit * 1024 * 1024
     cacheSize: root.cacheSize
     cacheFiles: root.cacheFiles
     cacheActive: root.cacheActive
@@ -316,6 +319,10 @@ Ui.BarWidget {
     onCloseRequested: root.close()
     onCancelRequested: root.cancelApply()
     onClearCacheRequested: root.clearCache()
+    onCacheLimitRequested: function(limit) {
+      cacheProc.command = ["python", root.script, "video-cache", "limit", String(limit)]
+      cacheProc.running = true
+    }
     onPersonalTabRequested: {
       root.personalOnly = true
       root.historyOnly = false
@@ -449,6 +456,7 @@ Ui.BarWidget {
         let data
         try {
           data = JSON.parse(cacheOut.text)
+          root.cacheLimit = Number(data.limitMiB) || 0
           root.cacheBytes = Number(data.bytes) || 0
           root.cacheFiles = Number(data.files) || 0
           root.cacheActive = !!data.active

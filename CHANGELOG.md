@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Optionally limit the video cache and remove oldest unused converted copies after saving a limit or applying a wallpaper.
 - Edit FPS, quality and scene options in a separate Settings window, manage the video cache there and reapply the active wallpaper directly.
 - Queue Workshop downloads in order, remove waiting items, and retry or skip failed downloads.
 - Organize downloaded and personal wallpapers into named local collections.

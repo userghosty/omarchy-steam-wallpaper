@@ -24,14 +24,18 @@ Window {
   property string quality: "full"
   property var draft: ({})
   property string cacheSize: ""
+  property bool busy: false
+  property bool overLimit: false
+  property int limit: 0
   property int cacheFiles: 0
   property bool cacheActive: false
   property bool canClear: false
   property string cacheStatus: ""
-  signal saved(string fps, string quality, var options)
+  signal saved(string fps, string quality, var options, int limit)
   signal clearRequested()
 
-  function open(savedFps, savedQuality, options) {
+  function open(savedFps, savedQuality, options, savedLimit) {
+    limit = savedLimit
     fps = savedFps
     quality = savedQuality
     draft = Object.assign({}, options)
@@ -40,7 +44,7 @@ Window {
   }
 
   function save() {
-    saved(fps, quality, draft)
+    saved(fps, quality, draft, limit)
     hide()
   }
 
@@ -113,6 +117,28 @@ Window {
         Hint { text: strings.t("optionsApplyHint") }
         Heading { text: strings.t("videoCache") }
         RowLayout {
+          Label { text: strings.t("cacheLimit"); Layout.fillWidth: true }
+          Dropdown {
+            Layout.preferredWidth: Commons.Style.space(230)
+            showLabel: false
+            value: String(root.limit)
+            options: [0, 512, 1024, 2048, 5120, 10240].map(n => ({
+              value: String(n),
+              label: n === 0 ? strings.t("unlimited") : n < 1024 ? n + " MiB" : (n / 1024) + " GiB"
+            }))
+            onChanged: v => root.limit = Number(v)
+          }
+        }
+        Hint {
+          visible: root.limit > 0
+          text: strings.t("cacheLimitHint")
+        }
+        Hint {
+          visible: root.overLimit && root.limit > 0
+          color: Commons.Color.warning
+          text: strings.t("cacheOverLimit")
+        }
+        RowLayout {
           Label {
             Layout.fillWidth: true
             text: root.cacheSize + " · " + strings.t("cacheFiles").arg(root.cacheFiles)
@@ -131,7 +157,7 @@ Window {
     RowLayout {
       Layout.alignment: Qt.AlignRight
       Button { text: strings.t("cancel"); bordered: true; onClicked: root.hide() }
-      Button { text: strings.t("save"); bordered: true; foreground: Commons.Color.accent; onClicked: root.save() }
+      Button { enabled: !root.busy; text: strings.t("save"); bordered: true; foreground: Commons.Color.accent; onClicked: root.save() }
     }
   }
 

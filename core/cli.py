@@ -67,11 +67,14 @@ def main():
         print(json.dumps({"fps": settings.get("fps", 30), "quality": settings.get("quality", "full")}))
         return ExitCode.SUCCESS
     if action == "video-cache":
-        from core.wallpaper.video import cache_info, clean_cache
+        from core.wallpaper.video import cache_info, clean_cache, set_cache_limit
         command = sys.argv[2] if len(sys.argv) > 2 else "info"
-        if command not in {"info", "clean"} or len(sys.argv) > 3:
+        if command == "limit" and len(sys.argv) == 4:
+            info = set_cache_limit(state, sys.argv[3])
+        elif command in {"info", "clean"} and len(sys.argv) <= 3:
+            info = clean_cache(state) if command == "clean" else cache_info(state)
+        else:
             raise ValueError("Invalid video cache action")
-        info = clean_cache(state) if command == "clean" else cache_info(state)
         print(json.dumps(info))
         return ExitCode.SUCCESS
     if action == "dependencies":

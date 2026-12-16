@@ -25,6 +25,24 @@ class PlaybackTests(unittest.TestCase):
         self.wallpaper.stop_scene = lambda: None
         self.wallpaper.item = lambda item_id: {"kind": "video", "file": str(self.video)}
 
+    def test_cache_limit_after_apply_keeps_oversized_active_copy(self):
+        cache = self.wallpaper.state / "video-cache"
+        cache.mkdir(parents=True)
+        (self.wallpaper.state / "cache-limit.json").write_text('{"limitMiB": 512}')
+        target = cache / ("a" * 64 + ".mp4")
+        with target.open("wb") as file:
+            file.truncate(513 * 1024 * 1024)
+        unused = cache / ("b" * 64 + ".mp4")
+        unused.write_bytes(b"old")
+        unrelated = cache / "original.mp4"
+        unrelated.write_bytes(b"original")
+        with patch.object(backend, "prepare_video", return_value=str(target)):
+            self.assertEqual(self.wallpaper.run("apply", "123"), 0)
+        self.assertEqual(self.wallpaper.active(), "123")
+        self.assertTrue(target.exists())
+        self.assertFalse(unused.exists())
+        self.assertTrue(unrelated.exists())
+
     def test_history_preserves_legacy_selection_and_moves_repeats_to_front(self):
         self.wallpaper.state.mkdir()
         self.wallpaper.playback.write_text(json.dumps({"id": "123"}))

@@ -16,7 +16,7 @@ from core.paths import current_background, state_dir
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer
 from core.wallpaper import local
 from core.wallpaper.state import WALLPAPER_ID, read_favorites, read_state, save_state
-from core.wallpaper.video import prepare_video
+from core.wallpaper.video import enforce_cache_limit, prepare_video
 
 
 HISTORY_LIMIT = 50
@@ -143,6 +143,10 @@ class Wallpaper(SceneRenderer):
             except Exception as error:
                 print(f"Could not restore previous wallpaper: {error}", file=sys.stderr)
             raise
+        try:
+            enforce_cache_limit(self.state)
+        except (OSError, ValueError) as error:
+            print(f"Could not enforce video cache limit: {error}", file=sys.stderr)
         return ExitCode.SUCCESS
 
     def switch_favorite(self, action):

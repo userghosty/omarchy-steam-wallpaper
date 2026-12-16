@@ -165,6 +165,24 @@ esac
             self.assertEqual(process.returncode, 0, error)
         self.assertEqual(set(json.loads(self.run_plugin("favorites").stdout)), {str(i) for i in range(20)})
 
+    def test_cache_limit_persists_and_protects_active_and_restore(self):
+        state = self.root / "state/omarchy/kaba4ok.live-wallpaper"
+        cache = state / "video-cache"
+        cache.mkdir(parents=True)
+        paths = [cache / (digit * 64 + ".mp4") for digit in "abcd"]
+        for index, path in enumerate(paths):
+            with path.open("wb") as file:
+                file.truncate(160 * 1024 * 1024)
+            os.utime(path, (index + 1, index + 1))
+        (state / "playback.json").write_text(json.dumps({"target": str(paths[0]), "restore": str(paths[1])}))
+        self.assertEqual(json.loads(self.run_plugin("video-cache").stdout)["limitMiB"], 0)
+        self.assertEqual(self.run_plugin("video-cache", "limit", "512").returncode, 0)
+        self.assertEqual([path.exists() for path in paths], [True, True, False, True])
+        self.assertNotEqual(self.run_plugin("video-cache", "limit", "-1").returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("video-cache").stdout)["limitMiB"], 512)
+        self.assertEqual(self.run_plugin("video-cache", "limit", "0").returncode, 0)
+        self.assertTrue(paths[3].exists())
+
     def test_video_cache_info_and_clean_keep_active_copy(self):
         state = self.root / "state/omarchy/kaba4ok.live-wallpaper"
         cache = state / "video-cache"
