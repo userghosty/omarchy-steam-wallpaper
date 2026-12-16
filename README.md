@@ -71,7 +71,7 @@ The catalog supports sorting by newest or popularity over the last day, week, mo
 
 ### Quality and frame rate
 
-Choose quality and an FPS limit in the catalog, then reapply the wallpaper. Videos require `ffmpeg` and `ffprobe`: the first application creates a transcoded copy in the plugin state directory (`~/.local/state/omarchy/kaba4ok.live-wallpaper/video-cache`). This takes time and disk space; the original Steam file is unchanged. Reapplying the same settings reuses the copy. Unused copies can be removed manually when not in use. Quality reduces video dimensions, and the frame rate is never raised above the source. During conversion the catalog shows an estimated percentage and a cancel button. Conversion stops after two minutes without progress or 30 minutes total; the original wallpaper remains unchanged. The catalog shows the video cache size and can clear unused copies; the active and previous wallpaper copies are kept. There is no automatic cache cleanup or size limit.
+Open **Settings** in the catalog header, choose quality and an FPS limit, and select **Save**. Use **Reapply** on the active card to use the new settings. Cancel or Esc discards unsaved edits. Clearing the video cache takes effect immediately. Videos require `ffmpeg` and `ffprobe`: the first application creates a transcoded copy in the plugin state directory (`~/.local/state/omarchy/kaba4ok.live-wallpaper/video-cache`). This takes time and disk space; the original Steam file is unchanged. Reapplying the same settings reuses the copy. Unused copies can be removed manually when not in use. Quality reduces video dimensions, and the frame rate is never raised above the source. During conversion the catalog shows an estimated percentage and a cancel button. Conversion stops after two minutes without progress or 30 minutes total; the original wallpaper remains unchanged. The settings window shows the video cache size and can clear unused copies; the active and previous wallpaper copies are kept. There is no automatic cache cleanup or size limit.
 
 When possible, the widget estimates download progress by comparing temporary file sizes with the size reported by Steam. If the data is missing or ambiguous, it only shows the downloading status.
 
@@ -83,7 +83,7 @@ When prompted, choose **Sign in to SteamCMD**. Enter your login and any Steam Gu
 
 The plugin checks whether the selected scene options are supported before switching wallpapers. If they are unavailable, choose full quality and default scene options or install a compatible renderer.
 
-**Scene settings** controls fullscreen and battery pause, post-processing, shadows, volumetric lighting, and anti-aliasing. Reapply the scene after saving. These options do not control videos, and individual options depend on the linux-wallpaperengine version.
+The **Scene settings** section in **Settings** controls fullscreen and battery pause, post-processing, shadows, volumetric lighting, and anti-aliasing. Reapply the scene after saving. These options do not control videos, and individual options depend on the linux-wallpaperengine version.
 
 ### Apply scene wallpapers
 

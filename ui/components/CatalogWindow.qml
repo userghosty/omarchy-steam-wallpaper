@@ -34,6 +34,7 @@ FloatingWindow {
   onVisibleChanged: {
     if (!visible) {
       viewer.hide()
+      settings.hide()
       collectionsPanel.visible = false
     }
   }
@@ -76,6 +77,7 @@ FloatingWindow {
   minimumSize: Qt.size(implicitWidth, implicitHeight)
   maximumSize: minimumSize
 
+  property bool settingsBusy: false
   property var sceneOptions: ({})
   property string renderFps: "30"
   property string renderQuality: "full"
@@ -217,74 +219,29 @@ FloatingWindow {
     }
   }
 
+  SettingsWindow {
+    id: settings
+    transientParent: root.contentItem.Window.window
+    cacheSize: root.cacheSize
+    cacheFiles: root.cacheFiles
+    cacheActive: root.cacheActive
+    cacheStatus: root.cacheMessage === "cacheCleared" ? strings.t("cacheCleared").arg(root.cacheFreed)
+      : root.cacheMessage ? strings.t(root.cacheMessage) : ""
+    canClear: root.cacheFiles > 0 && !root.applying && !root.downloading && !root.cacheBusy
+    onClearRequested: root.clearCacheRequested()
+    onSaved: function(fps, quality, options) {
+      if (fps !== root.renderFps || quality !== root.renderQuality)
+        root.renderSettingsRequested(fps, quality)
+      if (JSON.stringify(options) !== JSON.stringify(root.sceneOptions))
+        root.sceneOptionsRequested(options)
+    }
+  }
+
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../../i18n") }
 
   Rectangle {
     anchors.fill: parent
     color: root.color
-
-    Rectangle {
-      id: settingsOverlay
-      z: 100
-      anchors.fill: parent
-      visible: false
-      color: "#bb000000"
-      property var draft: ({})
-
-      MouseArea { anchors.fill: parent }
-      Rectangle {
-        anchors.centerIn: parent
-        width: Math.min(parent.width - Commons.Style.space(30), Commons.Style.space(650))
-        height: settingsContent.implicitHeight + Commons.Style.space(36)
-        color: root.color
-        border.color: Qt.alpha(Commons.Color.foreground, 0.25)
-        radius: Commons.Style.cornerRadius
-
-        ColumnLayout {
-          id: settingsContent
-          anchors.left: parent.left
-          anchors.right: parent.right
-          anchors.top: parent.top
-          anchors.margins: Commons.Style.space(18)
-          spacing: Commons.Style.space(8)
-          Label { text: strings.t("advancedSettings"); font.pixelSize: root.typeScale.title; font.bold: true }
-          Label { text: strings.t("sceneOnly"); color: Commons.Color.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
-          Repeater {
-            model: [
-              {key:"fullscreen", values:["pause", "continue"]},
-              {key:"battery", values:["continue", "pause"]},
-              {key:"post", values:["default", "disabled", "enabled", "ultra"]},
-              {key:"shadows", values:["default", "disabled", "low", "medium", "high", "ultra"]},
-              {key:"volumetrics", values:["default", "disabled", "low", "medium", "high", "ultra"]},
-              {key:"msaa", values:["default", "none", "x2", "x4", "x8"]}
-            ]
-            delegate: RowLayout {
-              id: optionRow
-              required property var modelData
-              Layout.fillWidth: true
-              Label { text: strings.t("setting_" + optionRow.modelData.key); Layout.fillWidth: true }
-              Dropdown {
-                Layout.preferredWidth: Commons.Style.space(230)
-                showLabel: false
-                value: settingsOverlay.draft[optionRow.modelData.key] || "default"
-                options: optionRow.modelData.values.map(v => ({value:v, label:strings.t("option_" + v)}))
-                onChanged: function(v) {
-                  const next = Object.assign({}, settingsOverlay.draft)
-                  next[optionRow.modelData.key] = v
-                  settingsOverlay.draft = next
-                }
-              }
-            }
-          }
-          Label { text: strings.t("optionsApplyHint"); color: Commons.Color.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
-          RowLayout {
-            Layout.alignment: Qt.AlignRight
-            Button { text: strings.t("cancel"); bordered: true; onClicked: settingsOverlay.visible = false }
-            Button { text: strings.t("save"); bordered: true; onClicked: { root.sceneOptionsRequested(settingsOverlay.draft); settingsOverlay.visible = false } }
-          }
-        }
-      }
-    }
 
     CollectionsPanel {
       id: collectionsPanel
@@ -307,7 +264,6 @@ FloatingWindow {
       enabled: !viewer.visible
       onActivated: {
         if (collectionsPanel.visible) collectionsPanel.visible = false
-        else if (settingsOverlay.visible) settingsOverlay.visible = false
         else root.closeRequested()
       }
     }
@@ -338,6 +294,13 @@ FloatingWindow {
           elide: Text.ElideRight
           font.pixelSize: root.typeScale.title
           font.bold: true
+        }
+
+        Button {
+          text: strings.t("settings")
+          bordered: true
+          enabled: !root.settingsBusy && !root.applying
+          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions)
         }
 
         CatalogTab {
@@ -425,7 +388,7 @@ FloatingWindow {
           bordered: true
           focusable: true
           enabled: root.linkId
-            ? (!root.online || (root.ratingFilter === "all" && root.genreFilter === "all" && root.resolutionFilter === "all")) && !root.libraryBusy && !root.libraryFailed && !root.applying
+            ? (!root.online || (root.ratingFilter === "all" && root.genreFilter === "all" && root.resolutionFilter === "all")) && !root.libraryBusy && !root.libraryFailed && !root.applying && !root.settingsBusy
               && !root.isUnsupported(root.matchingItem) && (!!root.matchingItem || !root.queuedIds.includes(root.linkId))
             : root.online && !root.catalogBusy
           onClicked: root.submitSearch()
@@ -515,61 +478,6 @@ FloatingWindow {
           onChanged: function(v) { root.sortRequested(v) }
         }
         Item { Layout.fillWidth: true }
-      }
-
-      RowLayout {
-        Layout.fillWidth: true
-        spacing: Commons.Style.space(8)
-        Button {
-          text: strings.t("advancedSettings")
-          bordered: true
-          onClicked: {
-            settingsOverlay.draft = Object.assign({}, root.sceneOptions)
-            settingsOverlay.visible = true
-          }
-        }
-        Label { text: strings.t("sceneSettings") }
-        Label { text: "FPS:" }
-        Dropdown {
-          Layout.preferredWidth: Commons.Style.space(85)
-          showLabel: false
-          value: root.renderFps
-          options: ["15", "30", "60", "120"].map(v => ({ value: v, label: v }))
-          onChanged: function(v) { root.renderSettingsRequested(v, root.renderQuality) }
-        }
-        Label { text: strings.t("quality") }
-        Dropdown {
-          Layout.preferredWidth: Commons.Style.space(150)
-          showLabel: false
-          value: root.renderQuality
-          options: ["full", "half", "quarter"].map(v => ({ value: v, label: strings.t("quality_" + v) }))
-          onChanged: function(v) { root.renderSettingsRequested(root.renderFps, v) }
-        }
-        Label { text: strings.t("settingsApplyHint"); color: Commons.Color.muted; Layout.fillWidth: true }
-      }
-
-      RowLayout {
-        Layout.fillWidth: true
-        spacing: Commons.Style.space(8)
-
-        Label {
-          text: strings.t("videoCache") + " " + root.cacheSize + " · " + strings.t("cacheFiles").arg(root.cacheFiles)
-          color: Commons.Color.muted
-        }
-
-        Button {
-          text: strings.t("clearCache")
-          focusable: true
-          enabled: root.cacheFiles > 0 && !root.applying && !root.downloading && !root.cacheBusy
-          onClicked: root.clearCacheRequested()
-        }
-
-        Label {
-          Layout.fillWidth: true
-          text: strings.t(root.cacheActive ? "cacheActiveHint" : "cacheIdleHint")
-          color: Commons.Color.muted
-          elide: Text.ElideRight
-        }
       }
 
       Item {
@@ -667,7 +575,7 @@ FloatingWindow {
                 PreviewOverlay {
                   id: motion
                   anchors.fill: parent
-                  paused: !root.visible || collectionsPanel.visible || viewer.visible || settingsOverlay.visible || gallery.moving
+                  paused: !root.visible || collectionsPanel.visible || viewer.visible || settings.visible || gallery.moving
                   videoUrl: card.modelData.kind === "video" && card.modelData.file && !card.modelData.missing
                     ? Commons.Util.fileUrl(card.modelData.file) : ""
                   imageUrl: preview.source
@@ -715,10 +623,10 @@ FloatingWindow {
                     ? "~" + root.downloadProgress + "%"
                     : strings.t(card.busy ? root.downloadMessage
                       : root.isUnsupported(card.modelData) ? "unsupportedShort"
-                      : card.modelData.missing ? "videoMissing" : card.playing ? "playing" : card.local ? "apply" : root.downloadLabel(card.itemId))
+                      : card.modelData.missing ? "videoMissing" : card.playing ? "reapply" : card.local ? "apply" : root.downloadLabel(card.itemId))
                   focusable: true
                   bordered: true
-                  enabled: !card.playing && !card.modelData.missing && !root.isUnsupported(card.modelData) && !root.applying
+                  enabled: !root.settingsBusy && !card.modelData.missing && !root.isUnsupported(card.modelData) && !root.applying
                     && (card.local || !root.queuedIds.includes(card.itemId))
                   onClicked: root.itemRequested(card.itemId, card.local)
                 }

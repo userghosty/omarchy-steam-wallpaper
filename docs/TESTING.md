@@ -139,3 +139,12 @@ It checks serial execution, duplicate rejection, unsupported projects, retry,
 skip and removal of waiting items. For a live check, queue two different items,
 close and reopen the catalog and confirm that the second starts after the first.
 A shell restart clears the in-memory queue.
+
+### Settings window
+
+Open Settings from My wallpapers, change FPS and a scene option, then cancel.
+Reopen Settings and confirm the old values. Change both again, save, and
+verify the values after reopening the catalog. Check that the selected tab
+and search text survive closing Settings. Use Reapply on an active card to
+test the new values. Clearing unused cache files is an immediate action
+independent of Save and Cancel.

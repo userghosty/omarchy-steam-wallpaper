@@ -236,6 +236,7 @@ Ui.BarWidget {
     groupsBusy: groupsProc.running
     groupsFailed: root.groupsFailed
     onGroupsRequested: args => root.updateGroups(args)
+    settingsBusy: optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
     sceneOptions: root.sceneOptions
     renderFps: root.renderFps
     renderQuality: root.renderQuality
@@ -309,8 +310,6 @@ Ui.BarWidget {
       optionsSaveProc.running = true
     }
     onRenderSettingsRequested: function(fps, quality) {
-      root.renderFps = fps
-      root.renderQuality = quality
       settingsSaveProc.command = ["python", root.script, "render-settings", fps, quality]
       settingsSaveProc.running = true
     }
@@ -429,7 +428,13 @@ Ui.BarWidget {
 
   Process {
     id: settingsSaveProc
-    onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
+    onExited: function(code) {
+      if (code !== 0) root.applyMessage = "configError"
+      else {
+        root.renderFps = command[3]
+        root.renderQuality = command[4]
+      }
+    }
   }
 
   Process {
