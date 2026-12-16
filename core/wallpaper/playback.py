@@ -4,6 +4,7 @@ from core.errors import ExitCode
 
 import fcntl
 import os
+import random
 import subprocess
 import sys
 import time
@@ -12,7 +13,7 @@ from pathlib import Path
 from core.steam import library
 from core.paths import current_background, state_dir
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer
-from core.wallpaper.state import read_state, save_state
+from core.wallpaper.state import read_favorites, read_state, save_state
 from core.wallpaper.video import prepare_video
 
 
@@ -125,6 +126,21 @@ class Wallpaper(SceneRenderer):
             raise
         return ExitCode.SUCCESS
 
+    def random_favorite(self):
+        favorites = read_favorites(self.state / "favorites.json")
+        if not favorites:
+            return ExitCode.NO_FAVORITES
+        active = self.active()
+        apps = library.steam_apps(self.settings)
+        random.shuffle(favorites)
+        for item_id in favorites:
+            if item_id == active:
+                continue
+            items = library.items(apps, item_id)
+            if items and items[0]["kind"] in {"scene", "video"}:
+                return self.apply(item_id)
+        return ExitCode.SUCCESS if active in favorites else ExitCode.NO_FAVORITES
+
     def toggle(self):
         item_id = self.active()
         state = self.read_playback()
@@ -164,4 +180,6 @@ class Wallpaper(SceneRenderer):
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 return ExitCode.FAILURE
+            if action == "random-favorite":
+                return self.random_favorite()
             return self.apply(item_id) if action == "apply" else self.toggle()

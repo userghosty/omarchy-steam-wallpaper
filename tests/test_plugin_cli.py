@@ -42,6 +42,11 @@ esac
         return subprocess.run([sys.executable, str(PLUGIN), *args], env=self.env,
                               input=input_text, capture_output=True, text=True, timeout=10)
 
+    def test_random_favorite_without_downloads(self):
+        self.assertEqual(self.run_plugin("random-favorite").returncode, 13)
+        self.assertEqual(self.run_plugin("favorites", "add", "999").returncode, 0)
+        self.assertEqual(self.run_plugin("random-favorite").returncode, 13)
+
     def test_library_and_invalid_configuration(self):
         result = self.run_plugin("list")
         self.assertEqual(result.returncode, 0, result.stderr)

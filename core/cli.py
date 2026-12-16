@@ -26,17 +26,12 @@ def main():
     config = config_file()
     state = state_dir()
     if action == "favorites":
-        from core.wallpaper.state import save_state
+        from core.wallpaper.state import read_favorites, save_state
         path = state / "favorites.json"
         state.mkdir(parents=True, exist_ok=True)
         with (state / "favorites.lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            try:
-                favorites = json.loads(path.read_text())
-            except FileNotFoundError:
-                favorites = []
-            if not isinstance(favorites, list) or not all(isinstance(item, str) and library.ITEM_ID.fullmatch(item) for item in favorites):
-                raise ValueError("Invalid favorites")
+            favorites = read_favorites(path)
             if len(sys.argv) > 2:
                 if len(sys.argv) != 4 or sys.argv[2] not in {"add", "remove"} or not library.ITEM_ID.fullmatch(sys.argv[3]):
                     raise ValueError("Invalid favorite action")
@@ -97,7 +92,7 @@ def main():
         return steam_download.download(str(config), sys.argv[2] if len(sys.argv) > 2 else "")
     if action == "steam-signin":
         return steam_signin.signin(str(config))
-    if action in {"status", "apply", "toggle"}:
+    if action in {"status", "apply", "toggle", "random-favorite"}:
         return backend.Wallpaper(load_settings(config)).run(action, sys.argv[2] if len(sys.argv) > 2 else "")
     return ExitCode.UNSUPPORTED
 

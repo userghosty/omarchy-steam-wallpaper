@@ -4,6 +4,20 @@ import json
 import os
 import tempfile
 
+from core.steam import library
+
+
+def read_favorites(path):
+    try:
+        favorites = json.loads(path.read_text())
+    except FileNotFoundError:
+        favorites = []
+    if not isinstance(favorites, list) or not all(
+        isinstance(item, str) and library.ITEM_ID.fullmatch(item) for item in favorites
+    ):
+        raise ValueError("Invalid favorites")
+    return favorites
+
 
 def read_state(path):
     try:

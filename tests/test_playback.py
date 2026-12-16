@@ -31,6 +31,23 @@ class PlaybackTests(unittest.TestCase):
         self.assertEqual(self.wallpaper.run("toggle"), 0)
         self.assertEqual(self.current, str(self.original))
 
+    def test_random_favorite_skips_active_missing_and_unsupported(self):
+        self.wallpaper.state.mkdir()
+        favorites = self.wallpaper.state / "favorites.json"
+        favorites.write_text(json.dumps(["123", "456", "999", "789"]))
+        self.wallpaper.run("apply", "123")
+        items = {"456": [{"kind": "web"}], "789": [{"kind": "video"}]}
+        with patch.object(backend.random, "shuffle"), \
+             patch.object(backend.library, "steam_apps", return_value=[]), \
+             patch.object(backend.library, "items", side_effect=lambda apps, key: items.get(key, [])):
+            self.assertEqual(self.wallpaper.run("random-favorite"), 0)
+            self.assertEqual(self.wallpaper.active(), "789")
+            favorites.write_text('["789"]')
+            self.assertEqual(self.wallpaper.run("random-favorite"), 0)
+            self.assertEqual(self.current, str(self.video))
+        self.assertEqual(self.wallpaper.run("toggle"), 0)
+        self.assertEqual(self.current, str(self.original))
+
     def test_video_conversion_failure_keeps_current_background(self):
         with patch('core.wallpaper.playback.prepare_video', side_effect=RuntimeError('conversion failed')), \
              patch.object(self.wallpaper, 'stop_scene') as stop:

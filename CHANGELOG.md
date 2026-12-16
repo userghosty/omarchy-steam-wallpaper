@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Middle-click the bar icon to play a random downloaded favorite without repeating the active wallpaper.
+
 ## 1.6.0
 
 - Mark downloaded wallpapers as favorites and find them in a dedicated tab. Favorites are saved locally.

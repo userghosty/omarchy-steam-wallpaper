@@ -190,10 +190,11 @@ Ui.BarWidget {
     text: "󰋩"
     active: root.activeId !== ""
     dimmed: !active
-    pressFeedbackButtons: Qt.LeftButton | Qt.RightButton
+    pressFeedbackButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
     tooltipText: strings.t(root.applyMessage || "tooltip")
     onPressed: function(button) {
       if (button === Qt.LeftButton) root.run("toggle", "")
+      if (button === Qt.MiddleButton) root.run("random-favorite", "")
       if (button === Qt.RightButton) {
         if (root.catalogOpen) root.close()
         else root.openCatalog()
@@ -531,7 +532,7 @@ Ui.BarWidget {
       root.applyMessage = code === 0 ? "" : code === 2 ? "unsupported"
         : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError"
         : code === 10 ? "rendererOptionsUnsupported" : code === 11 ? "cancelled"
-        : code === 12 ? "videoTimeout" : "error"
+        : code === 12 ? "videoTimeout" : code === 13 ? "favoritesEmpty" : "error"
       statusProc.running = true
       root.refreshCache()
       if (root.applyMessage && !root.catalogOpen)
