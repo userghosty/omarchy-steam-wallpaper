@@ -13,6 +13,50 @@ FloatingWindow {
   title: "Steam Workshop Wallpaper"
   color: Commons.Color.background
   property var ownerScreen: null
+  property string previewVideo: ""
+  property string previewImage: ""
+
+  function openPreview(video, image) {
+    previewVideo = video
+    previewImage = image
+    viewer.showFullScreen()
+    viewer.requestActivate()
+  }
+
+  onVisibleChanged: if (!visible) viewer.hide()
+
+  Window {
+    id: viewer
+    title: root.title
+    color: "black"
+    flags: Qt.Window | Qt.FramelessWindowHint
+    visible: false
+
+    Loader {
+      anchors.fill: parent
+      active: viewer.visible
+      sourceComponent: PreviewMedia {
+        videoUrl: root.previewVideo
+        imageUrl: root.previewImage
+      }
+    }
+
+    MouseArea {
+      anchors.fill: parent
+      cursorShape: Qt.PointingHandCursor
+      onClicked: viewer.hide()
+    }
+    Shortcut { sequence: "Escape"; onActivated: viewer.hide() }
+    Button {
+      anchors.top: parent.top
+      anchors.right: parent.right
+      anchors.margins: Commons.Style.space(16)
+      text: "×"
+      bordered: true
+      tooltipText: strings.t("close")
+      onClicked: viewer.hide()
+    }
+  }
   implicitWidth: Math.min(Commons.Style.space(1100), ownerScreen ? ownerScreen.width - Commons.Style.space(36) : Infinity)
   implicitHeight: Math.min(Commons.Style.space(760), ownerScreen ? ownerScreen.height - Commons.Style.space(72) : Infinity)
   // Hyprland floats fixed-size windows without a user window rule.
@@ -218,6 +262,7 @@ FloatingWindow {
 
     Shortcut {
       sequence: "Escape"
+      enabled: !viewer.visible
       onActivated: { if (settingsOverlay.visible) settingsOverlay.visible = false; else root.closeRequested() }
     }
 
@@ -559,10 +604,21 @@ FloatingWindow {
 
                 Label {
                   anchors.centerIn: parent
-                  visible: preview.status !== Image.Ready
+                  visible: preview.status !== Image.Ready && !motion.loaded
                   text: "󰋩"
                   color: Commons.Color.muted
                   font.pixelSize: root.typeScale.title
+                }
+
+                PreviewOverlay {
+                  id: motion
+                  anchors.fill: parent
+                  paused: !root.visible || viewer.visible || settingsOverlay.visible || gallery.moving
+                  videoUrl: card.modelData.kind === "video" && card.modelData.file && !card.modelData.missing
+                    ? Commons.Util.fileUrl(card.modelData.file) : ""
+                  imageUrl: preview.source
+                  onClicked: root.openPreview(videoUrl.toString(), card.modelData.remote
+                    ? imageUrl.toString().replace("imw=480", "imw=1920") : imageUrl.toString())
                 }
               }
 

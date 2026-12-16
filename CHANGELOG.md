@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Hover over thumbnails to preview local videos silently or play animated images. Click for full-screen preview. Qt Multimedia is required.
+
 ## 1.7.0
 
 - Import MP4, WebM and MKV videos in My wallpapers with FFmpeg previews, no Steam account required.

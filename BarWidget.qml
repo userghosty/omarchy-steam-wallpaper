@@ -62,7 +62,7 @@ Ui.BarWidget {
   readonly property var catalogRows: results.map(item => {
     const local = wallpapers.find(entry => entry.workshopId === item.workshopId)
     return { workshopId: item.workshopId, title: item.title, thumb: item.thumb,
-      remote: true, downloaded: !!local, kind: local ? local.kind : "" }
+      remote: true, downloaded: !!local, file: local ? local.file : "", kind: local ? local.kind : "" }
   })
 
   function close() { catalogOpen = false }

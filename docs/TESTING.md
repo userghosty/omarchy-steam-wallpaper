@@ -123,3 +123,11 @@ still plays from its original location. Repeat for MP4, WebM and MKV.
 The automated tests use FFmpeg to generate small clips and exercise import,
 preview generation and removal. They simulate desktop playback. An isolated
 bar preview does not exercise the native file chooser or actual wallpaper changes.
+
+### Media previews
+
+With the Qt 6 Quick Test runner and FFmpeg installed, unittest discovery also
+runs the offscreen hover tests with short generated MP4 and GIF fixtures.
+Check the full-screen viewer separately by clicking a thumbnail, pressing Esc,
+and repeating with a click to dismiss. Confirm the catalog remains open,
+audio stays silent and the desktop background stays in place.
