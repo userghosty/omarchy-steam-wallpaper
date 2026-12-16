@@ -2,11 +2,11 @@
 
 ## Current state
 
-The latest release is v1.5.0. The plugin runs as an Omarchy bar widget and opens a separate Workshop catalog window on right-click. Left-click toggles the selected wallpaper and the previous background.
+The working tree targets v1.6.0. The latest tagged release is v1.5.0. The plugin runs as an Omarchy bar widget and opens a separate Workshop catalog window on right-click. Left-click toggles the selected wallpaper and the previous background.
 
 The catalog supports search, downloaded wallpapers, type and age-rating filters, and online genre and resolution filters. Steam supplies the tags and can restrict the results it returns. Local downloads can be filtered by type.
 
-Downloaded wallpapers can be marked with a star and collected in the Favorites tab. The list is stored in the plugin state directory. Commit `3eaf072` added this feature; it is listed under `Unreleased` in the changelog.
+Downloaded wallpapers can be marked with a star and collected in the Favorites tab. The list is stored in the plugin state directory. Commit `3eaf072` added this feature; it is listed under `1.6.0` in the changelog.
 
 Omarchy Marketplace update request [#18263](https://github.com/omacom/omarchy-plugin-marketplace/issues/18263) was open and awaiting manual review when this handoff was updated. It targets commit `e9d4b8b` (the v1.5.0 release preparation), although its title still mentions v1.3.0. Check the issue for its current status before submitting another update. Do not edit the issue or the marketplace page without the project owner's explicit permission.
 

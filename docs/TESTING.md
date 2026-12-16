@@ -8,7 +8,22 @@ python -m compileall -q core plugin.py
 omarchy plugin validate .
 ```
 
-The automated tests use temporary directories and simulated processes; video preparation tests also run ffmpeg and ffprobe when available. They do not require a Steam account and must not change the desktop wallpaper. Favorites tests cover persistence, duplicate handling, invalid IDs and concurrent updates of the CLI command. Video conversion tests simulate ffmpeg progress, unknown duration, a stalled process, SIGTERM cancellation and cleanup of the partial cache file. Video cache tests count disk usage, protect the active copy from playback state or the current background, remove stale files and report a busy state; the CLI test covers cache info and clean. A manual cache check should create several cached videos, apply one, confirm the shown size, clear the cache, and verify that the background still plays. A manual conversion check should apply a large video, confirm the percentage and cancel button, cancel once, and then let a conversion finish. QML syntax can be checked with `qmlformat BarWidget.qml`, `qmlformat ui/components/CatalogWindow.qml` and `qmlformat ui/components/DownloadStatus.qml` without writing their output to the source files.
+The automated tests use temporary directories and simulated processes; video preparation tests also run ffmpeg and ffprobe when available. They do not require a Steam account and must not change the desktop wallpaper. Favorites tests cover persistence, duplicate handling, invalid IDs and concurrent updates of the CLI command. Video conversion tests simulate ffmpeg progress, unknown duration, a stalled process, SIGTERM cancellation and cleanup of the partial cache file. Video cache tests count disk usage, protect the active copy from playback state or the current background, remove stale files and report a busy state; the CLI test covers cache info and clean. A manual cache check should create several cached videos, apply one, confirm the shown size, clear the cache, and verify that the background still plays. A manual conversion check should apply a large video, confirm the percentage and cancel button, cancel once, and then let a conversion finish.
+
+Use the Qt 6 tools on Omarchy to check QML without rewriting source files. The temporary import path lets the linter resolve the shell's `qs.Commons` and `qs.Ui` modules.
+
+```bash
+(
+  set -e
+  imports=$(mktemp -d)
+  ln -s /usr/share/omarchy/shell "$imports/qs"
+  trap 'unlink "$imports/qs" && rmdir "$imports"' EXIT
+  for file in BarWidget.qml ui/components/*.qml; do
+    /usr/lib/qt6/bin/qmlformat "$file" >/dev/null
+  done
+  /usr/lib/qt6/bin/qmllint -I "$imports" BarWidget.qml ui/components/*.qml
+)
+```
 
 Before a release, also check the interface in Omarchy, a clean installation, SteamCMD sign-in and downloading, and applying and restoring both videos and scenes. For favorites, star a downloaded wallpaper, reopen the catalog, and restart the shell to confirm the star and the Favorites tab still reflect the saved list. These manual checks require a suitable Omarchy environment and Steam account; they are not covered by the automated suite.
 
