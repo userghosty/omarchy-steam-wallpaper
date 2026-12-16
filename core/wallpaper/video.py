@@ -17,6 +17,7 @@ from pathlib import Path
 from core.paths import current_background
 from core.wallpaper.state import read_state, save_state
 
+LOCAL_INPUT = ("-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm")
 CACHE_LIMITS_MIB = (0, 512, 1024, 2048, 5120, 10240)
 STALL_TIMEOUT = 120
 MAX_CONVERSION_TIME = 1800
@@ -226,7 +227,7 @@ def enforce_cache_limit(state):
         return
     protected = protected_cache_files(state, files)
     for path in sorted(files, key=lambda item: sizes[item].st_mtime_ns):
-        if path in protected or path.is_symlink() or not re.fullmatch(r"[a-f0-9]{64}\.mp4", path.name):
+        if path in protected or path.is_symlink() or not re.fullmatch(r"[a-f0-9]{64}\.(?:mp4|mkv)", path.name):
             continue
         path.unlink()
         excess -= sizes[path].st_size
@@ -297,9 +298,10 @@ def clean_cache(state):
     return info
 
 
-def prepare_video(source, state):
+def prepare_video(source, state, *, personal=False):
     settings_file = state / "render-settings.json"
-    if not settings_file.exists():
+    passthrough = not settings_file.exists()
+    if passthrough and not personal:
         return source
     settings = read_state(settings_file)
     fps = settings.get("fps", 30)
@@ -308,11 +310,15 @@ def prepare_video(source, state):
         raise ValueError("Invalid rendering settings")
     source = Path(source).resolve(strict=True)
     info = source.stat()
-    key = hashlib.sha256(json.dumps([str(source), info.st_size, info.st_mtime_ns, fps, quality]).encode()).hexdigest()
+    signature = [str(source), info.st_size, info.st_mtime_ns, fps, quality]
+    if personal:
+        signature.extend(["local-only", info.st_ctime_ns, info.st_ino, passthrough])
+    key = hashlib.sha256(json.dumps(signature).encode()).hexdigest()
     cache = cache_dir(state)
     cache.mkdir(parents=True, exist_ok=True)
-    target = cache / (key + ".mp4")
-    if target.is_file() and target.stat().st_size:
+    suffix = ".mkv" if passthrough else ".mp4"
+    target = cache / (key + suffix)
+    if not target.is_symlink() and target.is_file() and target.stat().st_size:
         emit("stage", "done")
         return str(target)
 
@@ -330,7 +336,7 @@ def prepare_video(source, state):
 
     signal.signal(signal.SIGTERM, on_term)
     try:
-        probe_command = ["ffprobe", "-v", "error", "-select_streams", "v:0",
+        probe_command = ["ffprobe", "-v", "error", *LOCAL_INPUT, "-select_streams", "V:0",
                          "-show_entries", "stream=avg_frame_rate,duration:format=duration",
                          "-of", "json", str(source)]
         data = json.loads(run_probe(probe_command, context))
@@ -355,12 +361,17 @@ def prepare_video(source, state):
             filters.append(f"fps={fps}")
         factor = {"full": 1, "half": 2, "quarter": 4}[quality]
         filters.append(f"scale=trunc(iw/{factor}/2)*2:trunc(ih/{factor}/2)*2")
-        fd, pending = tempfile.mkstemp(prefix="video-", suffix=".mp4", dir=cache)
+        # Remux the original video stream when no conversion was requested.
+        encoding = ["-c:v", "copy"] if passthrough else [
+            "-vf", ",".join(filters), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+        ]
+        fd, pending = tempfile.mkstemp(prefix="video-", suffix=suffix, dir=cache)
         os.close(fd)
         try:
-            command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(source), "-map", "0:v:0",
-                       "-an", "-vf", ",".join(filters), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                       "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", pending]
+            command = ["ffmpeg", "-nostdin", "-v", "error", "-y", *LOCAL_INPUT, "-i", str(source),
+                       "-map", "0:V:0", "-an", "-map_metadata", "-1", "-map_chapters", "-1",
+                       *encoding, "-progress", "pipe:1", "-nostats", pending]
             run_ffmpeg(command, duration, context)
             os.replace(pending, target)
             emit("stage", "done")

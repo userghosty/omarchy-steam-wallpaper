@@ -95,8 +95,15 @@ class Wallpaper(SceneRenderer):
             raise RuntimeError("Wallpaper not found")
         return found[0]
 
+    def restore_target(self, path):
+        # Older versions stored the imported source as the desktop background.
+        key = local.reference_id(Path(path))
+        if (self.state / "videos" / (key + ".json")).is_file():
+            return prepare_video(path, self.state, personal=True)
+        return path
+
     def restore_previous(self, current, previous_id, previous_kind, config=None):
-        self.set_background(current)
+        self.set_background(self.restore_target(current))
         if previous_kind == "scene":
             item = self.item(previous_id)
             renderer, assets = self.scene_tools()
@@ -123,7 +130,7 @@ class Wallpaper(SceneRenderer):
             self.validate_scene_options(renderer, config)
             target = self.static_background(current)
         else:
-            target = prepare_video(item["file"], self.state)
+            target = prepare_video(item["file"], self.state, personal=bool(local.LOCAL_ID.fullmatch(item_id)))
         self.state.mkdir(parents=True, exist_ok=True)
         self.stop_scene()
         try:
@@ -181,6 +188,7 @@ class Wallpaper(SceneRenderer):
         restore = state.get("restore", "")
         if not Path(restore).is_file():
             restore = self.static_background(current)
+        restore = self.restore_target(restore)
         self.stop_scene()
         try:
             self.set_background(restore)

@@ -1,18 +1,23 @@
-"""Manage references to user-owned videos without copying the originals."""
+"""Manage local video references and plugin-generated previews."""
 
 import fcntl
 import hashlib
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from core.paths import current_background
 from core.wallpaper import collections
 from core.wallpaper.state import read_favorites, read_state, save_state
-from core.wallpaper.video import state_lock
+from core.wallpaper.video import LOCAL_INPUT, state_lock
 
 LOCAL_ID = re.compile(r"local-[a-f0-9]{64}")
+
+
+def reference_id(source):
+    return "local-" + hashlib.sha256(bytes(source)).hexdigest()
 
 
 def import_video(state, value):
@@ -24,20 +29,26 @@ def import_video(state, value):
     source = Path(value).resolve(strict=True)
     if not source.is_file() or source.suffix.lower() not in {".mp4", ".webm", ".mkv"}:
         raise ValueError("Unsupported video")
-    key = "local-" + hashlib.sha256(bytes(source)).hexdigest()
+    key = reference_id(source)
     folder = state / "videos"
     folder.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run([
-        "ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "file",
-        "-format_whitelist", "mov,matroska,webm", "-i", str(source), "-map", "0:V:0",
-        "-frames:v", "1", "-vf", "scale=480:270:force_original_aspect_ratio=decrease",
-        "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"
-    ], capture_output=True, check=True, timeout=30)
-    if not result.stdout:
-        raise ValueError("No video frame")
-    with state_lock(state):
-        (folder / (key + ".jpg")).write_bytes(result.stdout)
-        save_state(folder / (key + ".json"), {"file": str(source)})
+    # Qt cannot apply the input restrictions. Only expose generated media to it.
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
+        still = Path(temp) / "preview.jpg"
+        clip = Path(temp) / "preview.mp4"
+        scale = "scale=480:270:force_original_aspect_ratio=decrease:force_divisible_by=2"
+        subprocess.run([
+            "ffmpeg", "-nostdin", "-v", "error", *LOCAL_INPUT, "-i", str(source),
+            "-map", "0:V:0", "-frames:v", "1", "-vf", scale, str(still),
+            "-map", "0:V:0", "-t", "6", "-an", "-map_metadata", "-1", "-map_chapters", "-1",
+            "-vf", scale + ",fps=15", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip),
+        ], capture_output=True, check=True, timeout=30)
+        if not still.is_file() or not clip.is_file() or not clip.stat().st_size:
+            raise ValueError("No video frame")
+        with state_lock(state):
+            still.replace(folder / (key + ".jpg"))
+            clip.replace(folder / (key + ".mp4"))
+            save_state(folder / (key + ".json"), {"file": str(source)})
     return key
 
 
@@ -57,7 +68,9 @@ def items(state, key=None):
             continue
         if key and not available:
             continue
-        rows.append({"workshopId": path.stem, "personal": True, "kind": "video",
+        preview = path.with_suffix(".mp4")
+        rows.append({"previewFile": str(preview) if preview.is_file() and not preview.is_symlink() else "",
+                     "workshopId": path.stem, "personal": True, "kind": "video",
                      "title": source.stem, "file": str(source), "missing": not available,
                      "thumb": str(path.with_suffix(".jpg"))})
     return sorted(rows, key=lambda row: row["title"].casefold())
@@ -91,3 +104,4 @@ def remove_video(state, key):
             save_state(state / "playback.json", playback)
         reference.unlink()
         (folder / (key + ".jpg")).unlink(missing_ok=True)
+        (folder / (key + ".mp4")).unlink(missing_ok=True)

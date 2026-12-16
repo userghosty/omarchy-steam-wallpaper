@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Restrict FFprobe and FFmpeg to local video inputs on playback and import. Use generated clips for personal previews and video-only cache files for playback.
 - Animate visible Workshop GIFs before download. Choose automatic, hover-only or static thumbnails in Settings.
 
 ## 1.8.0

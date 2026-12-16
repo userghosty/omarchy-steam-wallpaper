@@ -102,7 +102,10 @@ def main():
         return ExitCode.SUCCESS
     if action == "list":
         rows = library.items(library.steam_apps(load_settings(config)))
-        print(json.dumps(rows + local.items(state)))
+        for item in local.items(state):
+            item["file"] = item.pop("previewFile")
+            rows.append(item)
+        print(json.dumps(rows))
         return ExitCode.SUCCESS
     if action in {"import-video", "remove-video"} and len(sys.argv) == 3:
         if action == "import-video":

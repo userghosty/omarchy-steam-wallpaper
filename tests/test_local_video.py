@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core.wallpaper import local
+from core.wallpaper import local, video
 from core.wallpaper.playback import Wallpaper
 
 
@@ -52,7 +52,7 @@ class LocalVideoTests(unittest.TestCase):
         player.stop_scene = lambda: None
         with patch("core.wallpaper.playback.prepare_video", return_value=str(source)) as prepare:
             self.assertEqual(player.run("next-favorite"), 0)
-            prepare.assert_called_once_with(str(source), self.state)
+            prepare.assert_called_once_with(str(source), self.state, personal=True)
         self.assertEqual(player.active(), key)
         self.assertEqual(player.read_playback()["history"], [key])
         with patch.object(local, "current_background", return_value=source):
@@ -65,6 +65,66 @@ class LocalVideoTests(unittest.TestCase):
         local.remove_video(self.state, key)
         self.assertEqual(player.read_playback(), {"history": []})
         self.assertEqual(json.loads((self.state / "favorites.json").read_text()), [])
+
+    def test_replaced_import_is_rejected_before_switching(self):
+        source = self.video("mp4")
+        key = local.import_video(self.state, str(source))
+        (self.state / "favorites.json").write_text(json.dumps([key]))
+        player = Wallpaper({})
+        player.state = self.state
+        player.playback = self.state / "playback.json"
+        original = self.root / "original.jpg"
+        original.touch()
+        player.current = lambda: str(original)
+        source.write_bytes(b"not a video")
+        with patch.object(player, "set_background") as switch, patch.object(player, "stop_scene") as stop:
+            for action in ("apply", "next-favorite", "random-favorite"):
+                with self.subTest(action=action), self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                    player.run(action, key)
+            switch.assert_not_called()
+            stop.assert_not_called()
+        self.assertFalse(player.playback.exists())
+        with patch.object(player, "set_background") as switch:
+            with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                player.restore_previous(str(source), key, "video")
+            switch.assert_not_called()
+
+    @unittest.skipUnless(shutil.which("ffprobe"), "FFprobe required")
+    def test_restricted_probe_and_conversion_for_personal_video(self):
+        for extension in ("mp4", "webm", "mkv"):
+            source = self.video(extension)
+            for convert in (False, True):
+                with self.subTest(extension=extension, convert=convert):
+                    state = self.root / str(convert)
+                    state.mkdir(exist_ok=True)
+                    if convert:
+                        (state / "render-settings.json").write_text('{"quality":"half","fps":15}')
+                    with patch.object(video, "run_probe", wraps=video.run_probe) as probe, \
+                         patch.object(video, "run_ffmpeg", wraps=video.run_ffmpeg) as encode, \
+                         patch.object(video, "emit"):
+                        target = video.prepare_video(source, state, personal=True)
+                        self.assertEqual(video.prepare_video(source, state, personal=True), target)
+                    self.assertNotEqual(Path(target), source)
+                    self.assertTrue(Path(target).stat().st_size)
+                    for call in (probe, encode):
+                        call.assert_called_once()
+                        command = call.call_args.args[0]
+                        inputs = command[:command.index(str(source))]
+                        self.assertEqual(inputs[inputs.index("-protocol_whitelist") + 1], "file")
+                        self.assertEqual(inputs[inputs.index("-format_whitelist") + 1], "mov,matroska,webm")
+
+    @unittest.skipUnless(shutil.which("ffprobe"), "FFprobe required")
+    def test_valid_but_disallowed_replacement_is_rejected(self):
+        source = self.video("mp4")
+        local.import_video(self.state, str(source))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                        "color=red:s=128x96:d=1", "-f", "avi", str(source)], check=True)
+        for convert in (False, True):
+            if convert:
+                (self.state / "render-settings.json").write_text('{"quality":"half","fps":15}')
+            with self.assertRaises(subprocess.CalledProcessError):
+                video.prepare_video(source, self.state, personal=True)
+        self.assertFalse(any((self.state / "video-cache").iterdir()))
 
     def test_invalid_input(self):
         source = self.root / "broken.mp4"
