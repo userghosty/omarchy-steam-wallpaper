@@ -20,6 +20,7 @@ Window {
 
   readonly property var typeScale: Commons.Style.font
   readonly property var themePalette: Commons.Color.popups
+  property string previewMode: "always"
   property string fps: "30"
   property string quality: "full"
   property var draft: ({})
@@ -31,10 +32,11 @@ Window {
   property bool cacheActive: false
   property bool canClear: false
   property string cacheStatus: ""
-  signal saved(string fps, string quality, var options, int limit)
+  signal saved(string fps, string quality, var options, int limit, string mode)
   signal clearRequested()
 
-  function open(savedFps, savedQuality, options, savedLimit) {
+  function open(savedFps, savedQuality, options, savedLimit, mode) {
+    previewMode = mode
     limit = savedLimit
     fps = savedFps
     quality = savedQuality
@@ -44,7 +46,7 @@ Window {
   }
 
   function save() {
-    saved(fps, quality, draft, limit)
+    saved(fps, quality, draft, limit, previewMode)
     hide()
   }
 
@@ -66,6 +68,16 @@ Window {
       ColumnLayout {
         width: scroll.availableWidth - Commons.Style.space(12)
         spacing: Commons.Style.space(9)
+        RowLayout {
+          Label { text: strings.t("previewMode"); Layout.fillWidth: true }
+          Dropdown {
+            Layout.preferredWidth: Commons.Style.space(230)
+            showLabel: false
+            value: root.previewMode
+            options: ["always", "hover", "off"].map(v => ({ value: v, label: strings.t("preview_" + v) }))
+            onChanged: v => root.previewMode = v
+          }
+        }
         RowLayout {
           Label { text: "FPS" }
           Dropdown {

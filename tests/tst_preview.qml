@@ -30,6 +30,29 @@ Item {
       tryCompare(overlay, "loaded", false)
     }
 
+    function test_onlineModes() {
+      mouseMove(parent, 300, 210)
+      overlay.remote = true
+      overlay.videoUrl = ""
+      overlay.imageUrl = Qt.resolvedUrl("preview.gif")
+      overlay.mode = "always"
+      verify(overlay.animateImage)
+      overlay.paused = true
+      verify(!overlay.animateImage)
+      overlay.paused = false
+      verify(overlay.animateImage)
+      overlay.mode = "hover"
+      verify(!overlay.animateImage)
+      mouseMove(overlay, 50, 50)
+      tryCompare(overlay, "animateImage", true)
+      verify(!overlay.loaded)
+      overlay.mode = "off"
+      verify(!overlay.animateImage)
+      verify(overlay.enabled)
+      overlay.remote = false
+      overlay.mode = "hover"
+    }
+
     function test_hoverAndRelease() {
       overlay.imageUrl = ""
       overlay.videoUrl = Qt.resolvedUrl("sample.mp4")

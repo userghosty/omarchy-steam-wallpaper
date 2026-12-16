@@ -7,7 +7,11 @@ MouseArea {
   property url videoUrl
   property url imageUrl
   property bool paused: false
-  readonly property bool hovering: containsMouse && visible && enabled && !paused
+  property bool remote: false
+  property string mode: "hover"
+  readonly property bool available: visible && enabled && !paused && mode !== "off"
+  readonly property bool animateImage: available && ((remote && mode === "always") || motion.ready)
+  readonly property bool hovering: containsMouse && available
   readonly property bool loaded: motion.status === Loader.Ready
   hoverEnabled: true
   enabled: videoUrl.toString() !== "" || imageUrl.toString() !== ""
@@ -24,10 +28,10 @@ MouseArea {
     id: motion
     anchors.fill: parent
     property bool ready: false
-    active: ready && root.hovering
+    active: ready && root.hovering && (!root.remote || root.videoUrl.toString() !== "")
     sourceComponent: PreviewMedia {
       videoUrl: root.videoUrl
-      imageUrl: root.imageUrl
+      imageUrl: root.remote ? "" : root.imageUrl
       crop: true
     }
   }

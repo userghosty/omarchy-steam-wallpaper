@@ -106,6 +106,14 @@ esac
             self.assertEqual(process.returncode, 0, error)
         self.assertEqual(set(json.loads(self.run_plugin("collections").stdout)[0]["ids"]), keys)
 
+    def test_preview_mode_is_independent_of_video_conversion(self):
+        self.assertEqual(self.run_plugin("preview-mode").stdout.strip(), "always")
+        for mode in ("hover", "off", "always"):
+            self.assertEqual(self.run_plugin("preview-mode", mode).returncode, 0)
+            self.assertEqual(self.run_plugin("preview-mode").stdout.strip(), mode)
+        self.assertNotEqual(self.run_plugin("preview-mode", "unknown").returncode, 0)
+        self.assertFalse((self.root / "state/omarchy/kaba4ok.live-wallpaper/render-settings.json").exists())
+
     def test_cycle_empty_favorites(self):
         for action in ("next-favorite", "previous-favorite"):
             self.assertEqual(self.run_plugin(action).returncode, 13)

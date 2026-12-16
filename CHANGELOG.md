@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Animate visible Workshop GIFs before download. Choose automatic, hover-only or static thumbnails in Settings.
+
 ## 1.8.0
 
 - Optionally limit the video cache and remove oldest unused converted copies after saving a limit or applying a wallpaper.

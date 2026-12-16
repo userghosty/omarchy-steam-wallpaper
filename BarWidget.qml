@@ -15,6 +15,7 @@ Ui.BarWidget {
   readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("plugin.py")).replace(/^file:\/\//, ""))
   property var sceneOptions: ({fullscreen:"pause", battery:"continue", post:"default", shadows:"default", volumetrics:"default", msaa:"default"})
   property string renderFps: "30"
+  property string previewMode: "always"
   property string renderQuality: "full"
   property bool catalogOpen: false
   property string missingDependencies: ""
@@ -237,7 +238,12 @@ Ui.BarWidget {
     groupsBusy: groupsProc.running
     groupsFailed: root.groupsFailed
     onGroupsRequested: args => root.updateGroups(args)
-    settingsBusy: optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
+    previewMode: root.previewMode
+    onPreviewModeRequested: function(mode) {
+      previewProc.command = ["python", root.script, "preview-mode", mode]
+      previewProc.running = true
+    }
+    settingsBusy: previewProc.running || optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
     sceneOptions: root.sceneOptions
     renderFps: root.renderFps
     renderQuality: root.renderQuality
@@ -420,6 +426,18 @@ Ui.BarWidget {
       }
     }
     onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
+  }
+
+  Process {
+    id: previewProc
+    running: true
+    command: ["python", root.script, "preview-mode"]
+    stdout: StdioCollector { id: previewOut }
+    onExited: function(code) {
+      const mode = previewOut.text.trim()
+      if (code === 0 && ["always", "hover", "off"].includes(mode)) root.previewMode = mode
+      else root.applyMessage = "configError"
+    }
   }
 
   Process {

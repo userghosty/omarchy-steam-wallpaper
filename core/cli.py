@@ -54,6 +54,24 @@ def main():
         options = save(path, json.loads(sys.argv[2])) if len(sys.argv) > 2 else load(path)
         print(json.dumps(options))
         return ExitCode.SUCCESS
+    if action == "thumbnail" and len(sys.argv) == 3:
+        from core.steam.thumbnail import fetch
+        print(fetch(sys.argv[2]))
+        return ExitCode.SUCCESS
+    if action == "preview-mode":
+        from core.wallpaper.state import read_state, save_state
+        path = state / "preview-mode.json"
+        if len(sys.argv) > 3:
+            raise ValueError("Invalid preview mode arguments")
+        settings = read_state(path) if len(sys.argv) == 2 else {"mode": sys.argv[2]}
+        mode = settings.get("mode", "always") if isinstance(settings, dict) else None
+        if mode not in ("always", "hover", "off"):
+            raise ValueError("Invalid preview mode")
+        if len(sys.argv) == 3:
+            state.mkdir(parents=True, exist_ok=True)
+            save_state(path, {"mode": mode})
+        print(mode)
+        return ExitCode.SUCCESS
     if action == "render-settings":
         from core.wallpaper.state import read_state, save_state
         path = state / "render-settings.json"

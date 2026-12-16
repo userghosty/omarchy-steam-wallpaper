@@ -80,6 +80,8 @@ FloatingWindow {
   property bool settingsBusy: false
   property var sceneOptions: ({})
   property string renderFps: "30"
+  property string previewMode: "always"
+  signal previewModeRequested(string mode)
   property string renderQuality: "full"
   property bool online: true
   property string typeFilter: "all"
@@ -234,7 +236,8 @@ FloatingWindow {
       : root.cacheMessage ? strings.t(root.cacheMessage) : ""
     canClear: root.cacheFiles > 0 && !root.applying && !root.downloading && !root.cacheBusy
     onClearRequested: root.clearCacheRequested()
-    onSaved: function(fps, quality, options, limit) {
+    onSaved: function(fps, quality, options, limit, mode) {
+      if (mode !== root.previewMode) root.previewModeRequested(mode)
       if (limit !== root.cacheLimit) root.cacheLimitRequested(limit)
       if (fps !== root.renderFps || quality !== root.renderQuality)
         root.renderSettingsRequested(fps, quality)
@@ -306,7 +309,7 @@ FloatingWindow {
           text: strings.t("settings")
           bordered: true
           enabled: !root.settingsBusy && !root.cacheBusy && !root.applying
-          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.cacheLimit)
+          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.cacheLimit, root.previewMode)
         }
 
         CatalogTab {
@@ -531,7 +534,7 @@ FloatingWindow {
             id: card
             required property var modelData
             readonly property string itemId: modelData.workshopId
-            readonly property bool local: !modelData.remote || modelData.downloaded
+            readonly property bool local: !modelData.remote || !!modelData.downloaded
             readonly property bool playing: itemId === root.activeId
             readonly property bool busy: root.downloading && itemId === root.downloadId
             readonly property bool converting: root.applying && root.applyStage === "converting" && itemId === root.applyId
@@ -555,24 +558,28 @@ FloatingWindow {
                 Image {
                   id: preview
                   anchors.fill: parent
-                  property bool fallbackTried: false
-                  readonly property string originalSource: !card.modelData.thumb ? "" : card.modelData.remote
-                    ? card.modelData.thumb : Commons.Util.fileUrl(card.modelData.thumb)
-                  source: fallbackTried ? originalSource.replace("https://images.steamusercontent.com/", "https://steamuserimages-a.akamaihd.net/") : originalSource
-                  onOriginalSourceChanged: fallbackTried = false
-                  onStatusChanged: {
-                    if (status === Image.Error && !fallbackTried && originalSource.startsWith("https://images.steamusercontent.com/"))
-                      fallbackTried = true
-                  }
+                  source: !card.modelData.remote && card.modelData.thumb ? Commons.Util.fileUrl(card.modelData.thumb) : ""
                   sourceSize.width: 480
                   sourceSize.height: 360
                   fillMode: Image.PreserveAspectCrop
                   asynchronous: true
                 }
 
+                Loader {
+                  id: onlinePreview
+                  readonly property RemoteThumbnail thumbnail: item as RemoteThumbnail
+                  anchors.fill: parent
+                  active: !!card.modelData.remote
+                  sourceComponent: RemoteThumbnail {
+                    address: card.modelData.thumb
+                    animate: motion.animateImage
+                    inView: !motion.paused
+                  }
+                }
+
                 Label {
                   anchors.centerIn: parent
-                  visible: preview.status !== Image.Ready && !motion.loaded
+                  visible: preview.status !== Image.Ready && !motion.loaded && !onlinePreview.thumbnail?.ready
                   text: "󰋩"
                   color: Commons.Color.muted
                   font.pixelSize: root.typeScale.title
@@ -581,12 +588,14 @@ FloatingWindow {
                 PreviewOverlay {
                   id: motion
                   anchors.fill: parent
+                  mode: root.previewMode
+                  remote: !!card.modelData.remote
                   paused: !root.visible || collectionsPanel.visible || viewer.visible || settings.visible || gallery.moving
+                    || card.y + card.height <= gallery.contentY || card.y >= gallery.contentY + gallery.height
                   videoUrl: card.modelData.kind === "video" && card.modelData.file && !card.modelData.missing
                     ? Commons.Util.fileUrl(card.modelData.file) : ""
-                  imageUrl: preview.source
-                  onClicked: root.openPreview(videoUrl.toString(), card.modelData.remote
-                    ? imageUrl.toString().replace("imw=480", "imw=1920") : imageUrl.toString())
+                  imageUrl: onlinePreview.thumbnail ? onlinePreview.thumbnail.fullSource : preview.source
+                  onClicked: root.openPreview(videoUrl.toString(), imageUrl.toString())
                 }
               }
 
