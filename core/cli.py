@@ -92,7 +92,7 @@ def main():
         return steam_download.download(str(config), sys.argv[2] if len(sys.argv) > 2 else "")
     if action == "steam-signin":
         return steam_signin.signin(str(config))
-    if action in {"status", "apply", "toggle", "random-favorite"}:
+    if action in {"status", "apply", "toggle"} or action in backend.FAVORITE_ACTIONS:
         return backend.Wallpaper(load_settings(config)).run(action, sys.argv[2] if len(sys.argv) > 2 else "")
     return ExitCode.UNSUPPORTED
 

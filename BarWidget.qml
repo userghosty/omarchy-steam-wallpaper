@@ -185,6 +185,11 @@ Ui.BarWidget {
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
+  Timer {
+    id: wheelCooldown
+    interval: 250
+  }
+
   Ui.WidgetButton {
     id: icon
     anchors.fill: parent
@@ -194,6 +199,12 @@ Ui.BarWidget {
     dimmed: !active
     pressFeedbackButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
     tooltipText: strings.t(root.applyMessage || "tooltip")
+    onWheelMoved: function(delta) {
+      if (!delta) return
+      const ready = !wheelCooldown.running
+      wheelCooldown.restart()
+      if (ready) root.run(delta > 0 ? "next-favorite" : "previous-favorite", "")
+    }
     onPressed: function(button) {
       if (button === Qt.LeftButton) root.run("toggle", "")
       if (button === Qt.MiddleButton) root.run("random-favorite", "")

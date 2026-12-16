@@ -19,6 +19,7 @@ from core.wallpaper.video import prepare_video
 
 
 HISTORY_LIMIT = 50
+FAVORITE_ACTIONS = {"random-favorite", "next-favorite", "previous-favorite"}
 
 
 def history_ids(state):
@@ -140,13 +141,20 @@ class Wallpaper(SceneRenderer):
             raise
         return ExitCode.SUCCESS
 
-    def random_favorite(self):
+    def switch_favorite(self, action):
         favorites = read_favorites(self.state / "favorites.json")
         if not favorites:
             return ExitCode.NO_FAVORITES
         active = self.active()
         apps = library.steam_apps(self.settings)
-        random.shuffle(favorites)
+        if action == "random-favorite":
+            random.shuffle(favorites)
+        else:
+            if action == "previous-favorite":
+                favorites.reverse()
+            if active in favorites:
+                start = favorites.index(active) + 1
+                favorites = favorites[start:] + favorites[:start]
         for item_id in favorites:
             if item_id == active:
                 continue
@@ -197,6 +205,6 @@ class Wallpaper(SceneRenderer):
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 return ExitCode.FAILURE
-            if action == "random-favorite":
-                return self.random_favorite()
+            if action in FAVORITE_ACTIONS:
+                return self.switch_favorite(action)
             return self.apply(item_id) if action == "apply" else self.toggle()

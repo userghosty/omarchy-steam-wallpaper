@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Scroll up or down over the bar icon to cycle through downloaded favorites.
+
 - Browse the 50 most recently applied wallpapers in the History tab.
 
 - Middle-click the bar icon to play a random downloaded favorite without repeating the active wallpaper.

@@ -48,6 +48,10 @@ esac
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {"active": "", "history": []})
 
+    def test_cycle_empty_favorites(self):
+        for action in ("next-favorite", "previous-favorite"):
+            self.assertEqual(self.run_plugin(action).returncode, 13)
+
     def test_random_favorite_without_downloads(self):
         self.assertEqual(self.run_plugin("random-favorite").returncode, 13)
         self.assertEqual(self.run_plugin("favorites", "add", "999").returncode, 0)

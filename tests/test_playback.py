@@ -50,6 +50,23 @@ class PlaybackTests(unittest.TestCase):
         self.assertEqual(self.wallpaper.run("toggle"), 0)
         self.assertEqual(self.current, str(self.original))
 
+    def test_cycle_favorites_wraps_and_skips_missing_items(self):
+        self.wallpaper.state.mkdir()
+        (self.wallpaper.state / "favorites.json").write_text('["9", "2", "7", "4"]')
+        def lookup(apps, key):
+            return [] if key == "2" else [{"kind": "video"}]
+
+        with patch.object(backend.library, "steam_apps", return_value=[]), \
+             patch.object(backend.library, "items", side_effect=lookup):
+            for direction, expected in [("next", "9"), ("next", "7"), ("next", "4"),
+                                        ("next", "9"), ("previous", "4"), ("previous", "7"),
+                                        ("previous", "9")]:
+                self.assertEqual(self.wallpaper.run(direction + "-favorite"), 0)
+                self.assertEqual(self.wallpaper.active(), expected)
+            self.wallpaper.run("toggle")
+            self.assertEqual(self.wallpaper.run("previous-favorite"), 0)
+            self.assertEqual(self.wallpaper.active(), "4")
+
     def test_random_favorite_skips_active_missing_and_unsupported(self):
         self.wallpaper.state.mkdir()
         favorites = self.wallpaper.state / "favorites.json"
