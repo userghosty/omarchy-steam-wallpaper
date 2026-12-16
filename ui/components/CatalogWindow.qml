@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs as Dialogs
 import Quickshell
 import qs.Commons as Commons
 import qs.Ui
@@ -30,6 +31,8 @@ FloatingWindow {
   property var wallpapers: []
   property var favorites: []
   property bool favoritesOnly: false
+  property bool personalOnly: false
+  property bool videoBusy: false
   property bool historyOnly: false
   property var historyIds: []
   property bool favoritesBusy: false
@@ -67,6 +70,8 @@ FloatingWindow {
   signal clearCacheRequested()
   signal tabRequested(bool online)
   signal favoritesTabRequested()
+  signal personalTabRequested()
+  signal videoRequested(string action, string value)
   signal historyTabRequested()
   signal favoriteRequested(string id)
   signal filtersRequested(string kind, string rating)
@@ -85,12 +90,14 @@ FloatingWindow {
   property string catalogInput: ""
   property string libraryInput: ""
   readonly property string query: (online ? catalogInput : libraryInput).trim()
-  readonly property string linkId: workshopId(query)
+  readonly property string linkId: personalOnly ? "" : workshopId(query)
   readonly property var matchingItem: wallpapers.find(item => item.workshopId === linkId)
   readonly property var activeItem: wallpapers.find(item => item.workshopId === activeId)
+  readonly property var downloaded: wallpapers.filter(item => !item.personal)
   readonly property var libraryRows: historyOnly
     ? historyIds.map(id => wallpapers.find(item => item.workshopId === id)).filter(item => !!item)
-    : wallpapers
+    : personalOnly ? wallpapers.filter(item => item.personal)
+    : favoritesOnly ? wallpapers : downloaded
   readonly property var rows: online ? catalogRows : libraryRows.filter(item =>
     (!favoritesOnly || favorites.includes(item.workshopId)) &&
     (typeFilter === "all" || item.kind === typeFilter) &&
@@ -127,6 +134,18 @@ FloatingWindow {
   onOnlineChanged: resetScroll()
   onFavoritesOnlyChanged: resetScroll()
   onHistoryOnlyChanged: resetScroll()
+  onPersonalOnlyChanged: resetScroll()
+
+  Dialogs.FileDialog {
+    id: videoPicker
+    title: strings.t("importVideo")
+    nameFilters: ["Video (*.mp4 *.webm *.mkv *.MP4 *.WEBM *.MKV)"]
+    onAccepted: {
+      root.libraryInput = ""
+      root.filtersRequested("all", root.ratingFilter)
+      root.videoRequested("import-video", selectedFile.toString())
+    }
+  }
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../../i18n") }
 
@@ -247,8 +266,8 @@ FloatingWindow {
         }
 
         CatalogTab {
-          text: strings.t("downloadedCount").arg(Commons.I18n.formatNumber(root.wallpapers.length))
-          current: !root.online && !root.favoritesOnly && !root.historyOnly
+          text: strings.t("downloadedCount").arg(Commons.I18n.formatNumber(root.downloaded.length))
+          current: !root.online && !root.favoritesOnly && !root.historyOnly && !root.personalOnly
           onClicked: root.tabRequested(false)
         }
 
@@ -262,6 +281,12 @@ FloatingWindow {
           text: strings.t("history")
           current: !root.online && root.historyOnly
           onClicked: root.historyTabRequested()
+        }
+
+        CatalogTab {
+          text: strings.t("personal")
+          current: root.personalOnly
+          onClicked: root.personalTabRequested()
         }
 
         Controls.TextField {
@@ -333,6 +358,13 @@ FloatingWindow {
           }
         }
         Item { Layout.fillWidth: true }
+        Button {
+          visible: root.personalOnly
+          text: strings.t(root.videoBusy ? "videoBusy" : "importVideo")
+          enabled: !root.videoBusy && !root.applying
+          bordered: true
+          onClicked: videoPicker.open()
+        }
         Label { visible: root.online; text: strings.t("filterRating") }
         Repeater {
           model: ["all", "everyone", "questionable", "mature"]
@@ -542,6 +574,7 @@ FloatingWindow {
                 Label {
                   Layout.fillWidth: true
                   text: card.modelData.title
+                  textFormat: Text.PlainText
                   elide: Text.ElideRight
                   font.bold: true
                 }
@@ -564,10 +597,10 @@ FloatingWindow {
                     ? "~" + root.downloadProgress + "%"
                     : strings.t(card.busy ? root.downloadMessage
                       : root.isUnsupported(card.modelData) ? "unsupportedShort"
-                      : card.playing ? "playing" : card.local ? "apply" : "download")
+                      : card.modelData.missing ? "videoMissing" : card.playing ? "playing" : card.local ? "apply" : "download")
                   focusable: true
                   bordered: true
-                  enabled: !card.playing && !root.isUnsupported(card.modelData) && !root.applying
+                  enabled: !card.playing && !card.modelData.missing && !root.isUnsupported(card.modelData) && !root.applying
                     && (card.local || !root.downloading)
                   onClicked: root.itemRequested(card.itemId, card.local)
                 }
@@ -581,10 +614,14 @@ FloatingWindow {
                 }
 
                 Button {
-                  iconText: "󰏌"
-                  tooltipText: strings.t("openSteam")
+                  iconText: card.modelData.personal ? "×" : "󰏌"
+                  tooltipText: strings.t(card.modelData.personal ? "removeVideo" : "openSteam")
                   focusable: true
-                  onClicked: root.openSteamRequested(card.itemId)
+                  enabled: !card.modelData.personal || (!card.playing && !root.videoBusy && !root.applying)
+                  onClicked: {
+                    if (card.modelData.personal) root.videoRequested("remove-video", card.itemId)
+                    else root.openSteamRequested(card.itemId)
+                  }
                 }
               }
             }
@@ -598,7 +635,8 @@ FloatingWindow {
           horizontalAlignment: Text.AlignHCenter
           wrapMode: Text.Wrap
           color: root.statusWarning ? Commons.Color.warning : Commons.Color.muted
-          text: root.historyOnly && !root.libraryRows.length && !root.libraryBusy && !root.libraryFailed
+          text: root.personalOnly && !root.libraryRows.length && !root.libraryBusy && !root.statusWarning
+            ? strings.t("personalEmpty") : root.historyOnly && !root.libraryRows.length && !root.libraryBusy && !root.libraryFailed
             ? strings.t("historyEmpty") : root.favoritesOnly && !root.query && !root.rows.length && !root.libraryBusy
             ? strings.t("favoritesEmpty") : root.statusMessage ? root.statusText() : strings.t("noResults")
         }

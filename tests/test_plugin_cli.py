@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,6 +48,21 @@ esac
         result = self.run_plugin("status", "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {"active": "", "history": []})
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
+    def test_personal_video_without_steam(self):
+        self.config.write_text("{}")
+        source = self.root / "my video.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=blue:s=128x96:d=1",
+                        str(source)], check=True)
+        result = self.run_plugin("import-video", source.as_uri())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        key = result.stdout.strip()
+        self.assertEqual(json.loads(self.run_plugin("list").stdout)[0]["workshopId"], key)
+        self.assertEqual(json.loads(self.run_plugin("favorites", "add", key).stdout), [key])
+        self.assertEqual(self.run_plugin("remove-video", key).returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("list").stdout), [])
+        self.assertTrue(source.is_file())
 
     def test_cycle_empty_favorites(self):
         for action in ("next-favorite", "previous-favorite"):

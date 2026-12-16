@@ -10,7 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from core.wallpaper import playback as backend
+from core.wallpaper import local, playback as backend
+from core.wallpaper.state import WALLPAPER_ID
 from core.wallpaper.renderer import UnsupportedRendererOptions
 from core.wallpaper.video import CacheBusy, ConversionCancelled
 from core.steam import library
@@ -33,7 +34,7 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX)
             favorites = read_favorites(path)
             if len(sys.argv) > 2:
-                if len(sys.argv) != 4 or sys.argv[2] not in {"add", "remove"} or not library.ITEM_ID.fullmatch(sys.argv[3]):
+                if len(sys.argv) != 4 or sys.argv[2] not in {"add", "remove"} or not WALLPAPER_ID.fullmatch(sys.argv[3]):
                     raise ValueError("Invalid favorite action")
                 item_id = sys.argv[3]
                 if sys.argv[2] == "add" and item_id not in favorites:
@@ -75,7 +76,14 @@ def main():
                 print(program)
         return ExitCode.SUCCESS
     if action == "list":
-        library.main([str(config), "list"])
+        rows = library.items(library.steam_apps(load_settings(config)))
+        print(json.dumps(rows + local.items(state)))
+        return ExitCode.SUCCESS
+    if action in {"import-video", "remove-video"} and len(sys.argv) == 3:
+        if action == "import-video":
+            print(local.import_video(state, sys.argv[2]))
+        else:
+            local.remove_video(state, sys.argv[2])
         return ExitCode.SUCCESS
     if action == "catalog":
         catalog.main(sys.argv[2:9])

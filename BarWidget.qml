@@ -38,6 +38,7 @@ Ui.BarWidget {
   property var wallpapers: []
   property var favorites: []
   property bool favoritesOnly: false
+  property bool personalOnly: false
   property bool historyOnly: false
   property var historyIds: []
   property bool online: true
@@ -230,6 +231,8 @@ Ui.BarWidget {
     catalogSort: root.catalogSort
     favorites: root.favorites
     favoritesOnly: root.favoritesOnly
+    personalOnly: root.personalOnly
+    videoBusy: videoProc.running
     historyOnly: root.historyOnly
     historyIds: root.historyIds
     favoritesBusy: favoritesProc.running
@@ -283,17 +286,32 @@ Ui.BarWidget {
     onCloseRequested: root.close()
     onCancelRequested: root.cancelApply()
     onClearCacheRequested: root.clearCache()
+    onPersonalTabRequested: {
+      root.personalOnly = true
+      root.historyOnly = false
+      root.favoritesOnly = false
+      root.showCatalog(false)
+    }
+    onVideoRequested: function(action, value) {
+      if (videoProc.running) return
+      root.applyMessage = ""
+      videoProc.command = ["python", root.script, action, value]
+      videoProc.running = true
+    }
     onTabRequested: function(online) {
+      root.personalOnly = false
       root.historyOnly = false
       root.favoritesOnly = false
       root.showCatalog(online)
     }
     onHistoryTabRequested: {
+      root.personalOnly = false
       root.favoritesOnly = false
       root.historyOnly = true
       root.showCatalog(false)
     }
     onFavoritesTabRequested: {
+      root.personalOnly = false
       root.historyOnly = false
       root.favoritesOnly = true
       root.showCatalog(false)
@@ -431,6 +449,21 @@ Ui.BarWidget {
     command: ["/bin/sh", "-c", 'if command -v python >/dev/null 2>&1; then exec python "$1" dependencies; else printf "%s\\n" python; fi', "steam-wallpaper", root.script]
     stdout: StdioCollector {
       onStreamFinished: root.missingDependencies = text.trim().split(/\s+/).filter(Boolean).join(", ")
+    }
+  }
+
+  Process {
+    id: videoProc
+    onExited: function(code) {
+      if (code !== 0) {
+        root.applyMessage = command[2] === "import-video" ? "importFailed" : "removeFailed"
+        return
+      }
+      if (command[2] === "remove-video") {
+        root.favorites = root.favorites.filter(item => item !== command[3])
+        root.historyIds = root.historyIds.filter(item => item !== command[3])
+      }
+      root.refreshLibrary()
     }
   }
 

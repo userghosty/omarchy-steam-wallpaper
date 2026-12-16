@@ -57,6 +57,8 @@ This version uses its own playback and SteamCMD account state; it does not autom
 
 5. **Scroll up or down** over the bar icon to cycle forward or backward through favorites in the order you starred them. The list wraps at both ends.
 
+**My wallpapers → Add video** imports MP4, WebM and MKV files without Steam. FFmpeg generates a preview. The library stores a reference to the original, so keep the file in place. Use **×** on a local card to remove the reference and preview. Switch away from an active video first. The original file stays on disk. Favorites, history, quality and FPS work with personal videos too.
+
 **History** shows the last 50 distinct wallpapers applied through the widget, newest first. Only items still in your local library appear.
 
 The catalog supports sorting by newest or popularity over the last day, week, month, or year, along with genre and resolution filters. Use the type and age-rating controls above the catalog to narrow Steam results. The Downloaded tab supports filtering by type. Age ratings use Steam's tags and are unavailable for local items. Steam may restrict results according to its own content policies. Each rating selects that exact Steam tag, and tag accuracy depends on Workshop metadata.

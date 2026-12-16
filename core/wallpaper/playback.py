@@ -14,7 +14,8 @@ from pathlib import Path
 from core.steam import library
 from core.paths import current_background, state_dir
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer
-from core.wallpaper.state import read_favorites, read_state, save_state
+from core.wallpaper import local
+from core.wallpaper.state import WALLPAPER_ID, read_favorites, read_state, save_state
 from core.wallpaper.video import prepare_video
 
 
@@ -26,7 +27,7 @@ def history_ids(state):
     ids = state.get("history", [state.get("id")])
     if not isinstance(ids, list):
         return []
-    return [key for key in ids if isinstance(key, str) and library.ITEM_ID.fullmatch(key)][:HISTORY_LIMIT]
+    return [key for key in ids if isinstance(key, str) and WALLPAPER_ID.fullmatch(key)][:HISTORY_LIMIT]
 
 
 class Wallpaper(SceneRenderer):
@@ -86,7 +87,10 @@ class Wallpaper(SceneRenderer):
         raise RuntimeError("No static background available")
 
     def item(self, item_id):
-        found = library.items(library.steam_apps(self.settings), item_id)
+        if local.LOCAL_ID.fullmatch(item_id):
+            found = local.items(self.state, item_id)
+        else:
+            found = library.items(library.steam_apps(self.settings), item_id)
         if not found:
             raise RuntimeError("Wallpaper not found")
         return found[0]
@@ -99,7 +103,7 @@ class Wallpaper(SceneRenderer):
             self.start_scene(item["dir"], renderer, assets, config)
 
     def apply(self, item_id):
-        if not library.ITEM_ID.fullmatch(item_id):
+        if not WALLPAPER_ID.fullmatch(item_id):
             return ExitCode.FAILURE
         item = self.item(item_id)
         kind = item["kind"]
@@ -158,7 +162,8 @@ class Wallpaper(SceneRenderer):
         for item_id in favorites:
             if item_id == active:
                 continue
-            items = library.items(apps, item_id)
+            items = (local.items(self.state, item_id) if local.LOCAL_ID.fullmatch(item_id)
+                     else library.items(apps, item_id))
             if items and items[0]["kind"] in {"scene", "video"}:
                 return self.apply(item_id)
         return ExitCode.SUCCESS if active in favorites else ExitCode.NO_FAVORITES

@@ -2,9 +2,10 @@
 
 import json
 import os
+import re
 import tempfile
 
-from core.steam import library
+WALLPAPER_ID = re.compile(r"(?:[0-9]{1,20}|local-[a-f0-9]{64})")
 
 
 def read_favorites(path):
@@ -13,7 +14,7 @@ def read_favorites(path):
     except FileNotFoundError:
         favorites = []
     if not isinstance(favorites, list) or not all(
-        isinstance(item, str) and library.ITEM_ID.fullmatch(item) for item in favorites
+        isinstance(item, str) and WALLPAPER_ID.fullmatch(item) for item in favorites
     ):
         raise ValueError("Invalid favorites")
     return favorites
