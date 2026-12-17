@@ -114,6 +114,13 @@ esac
             self.assertEqual(process.returncode, 0, error)
         self.assertEqual(set(json.loads(self.run_plugin("collections").stdout)[0]["ids"]), keys)
 
+    def test_language_preference_survives_restart_and_rejects_unknown_values(self):
+        self.assertEqual(self.run_plugin("language").stdout.strip(), "system")
+        for code in ("ru", "en", "system"):
+            self.assertEqual(self.run_plugin("language", code).returncode, 0)
+            self.assertNotEqual(self.run_plugin("language", "invalid").returncode, 0)
+            self.assertEqual(self.run_plugin("language").stdout.strip(), code)
+
     def test_preview_mode_is_independent_of_video_conversion(self):
         self.assertEqual(self.run_plugin("preview-mode").stdout.strip(), "always")
         for mode in ("hover", "off", "always"):

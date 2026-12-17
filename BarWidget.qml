@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.Commons
 import qs.Ui as Ui
 import "ui/components" as Components
 
@@ -200,7 +199,7 @@ Ui.BarWidget {
     close()
   }
 
-  Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  Components.PluginStrings { id: widgetStrings }
 
   Timer {
     id: wheelCooldown
@@ -215,7 +214,7 @@ Ui.BarWidget {
     active: root.activeId !== ""
     dimmed: !active
     pressFeedbackButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-    tooltipText: strings.t(root.applyMessage || "tooltip")
+    tooltipText: widgetStrings.t(root.applyMessage || "tooltip")
     onWheelMoved: function(delta) {
       if (!delta) return
       const ready = !wheelCooldown.running
@@ -234,6 +233,11 @@ Ui.BarWidget {
 
   Components.CatalogWindow {
     id: catalog
+    translations: widgetStrings
+    onLanguageRequested: function(language) {
+      languageProc.command = ["python", root.script, "language", language]
+      languageProc.running = true
+    }
     groups: root.groups
     groupsBusy: groupsProc.running
     groupsFailed: root.groupsFailed
@@ -243,7 +247,7 @@ Ui.BarWidget {
       previewProc.command = ["python", root.script, "preview-mode", mode]
       previewProc.running = true
     }
-    settingsBusy: previewProc.running || optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
+    settingsBusy: languageProc.running || previewProc.running || optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
     sceneOptions: root.sceneOptions
     renderFps: root.renderFps
     renderQuality: root.renderQuality
@@ -430,6 +434,18 @@ Ui.BarWidget {
       }
     }
     onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
+  }
+
+  Process {
+    id: languageProc
+    running: true
+    command: ["python", root.script, "language"]
+    stdout: StdioCollector { id: languageOut }
+    onExited: function(code) {
+      const language = languageOut.text.trim()
+      if (code === 0 && ["system", "en", "ru"].includes(language)) widgetStrings.preference = language
+      else root.applyMessage = "configError"
+    }
   }
 
   Process {
@@ -634,7 +650,7 @@ Ui.BarWidget {
       downloadQueue.finish(code)
       if (code === 0 || code === 2) root.refreshLibrary()
       if (!root.catalogOpen)
-        Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", strings.t(root.downloadMessage)])
+        Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", widgetStrings.t(root.downloadMessage)])
     }
   }
 
@@ -689,7 +705,7 @@ Ui.BarWidget {
       statusProc.running = true
       root.refreshCache()
       if (root.applyMessage && !root.catalogOpen)
-        Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", strings.t(root.applyMessage)])
+        Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", widgetStrings.t(root.applyMessage)])
     }
   }
 

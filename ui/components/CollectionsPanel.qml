@@ -33,7 +33,7 @@ Rectangle {
     requested(itemId ? ["create", name, itemId] : ["create", name])
   }
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../../i18n") }
+  required property PluginStrings strings
   MouseArea { anchors.fill: parent; onClicked: root.visible = false }
 
   Rectangle {
@@ -52,7 +52,7 @@ Rectangle {
       RowLayout {
         Text {
           Layout.fillWidth: true
-          text: strings.t(root.itemId ? "manageMembership" : "collections")
+          text: root.strings.t(root.itemId ? "manageMembership" : "collections")
           color: Commons.Color.foreground
           font.bold: true
           font.pixelSize: root.typeScale.title
@@ -64,7 +64,7 @@ Rectangle {
           id: nameField
           Layout.fillWidth: true
           maximumLength: 48
-          placeholderText: strings.t("collectionName")
+          placeholderText: root.strings.t("collectionName")
           placeholderTextColor: Commons.Color.muted
           color: Commons.Color.foreground
           background: Rectangle {
@@ -75,7 +75,7 @@ Rectangle {
           onAccepted: root.create()
         }
         Button {
-          text: strings.t(root.itemId ? "createAndAdd" : "createCollection")
+          text: root.strings.t(root.itemId ? "createAndAdd" : "createCollection")
           bordered: true
           enabled: !root.busy && nameField.text.trim() !== ""
           onClicked: root.create()
@@ -84,7 +84,7 @@ Rectangle {
       Text {
         Layout.fillWidth: true
         visible: root.failed || (!root.groups.length && !root.busy)
-        text: strings.t(root.failed ? "collectionsError" : "collectionsEmpty")
+        text: root.strings.t(root.failed ? "collectionsError" : "collectionsEmpty")
         color: root.failed ? Commons.Color.warning : Commons.Color.muted
         wrapMode: Text.Wrap
       }
@@ -111,7 +111,7 @@ Rectangle {
             font.pixelSize: root.typeScale.body
           }
           Button {
-            text: strings.t(root.itemId ? (row.included ? "collectionRemove" : "collectionAdd")
+            text: root.strings.t(root.itemId ? (row.included ? "collectionRemove" : "collectionAdd")
               : row.deleting ? "cancel" : "openCollection")
             enabled: !root.busy
             bordered: true
@@ -127,7 +127,7 @@ Rectangle {
           Button {
             visible: !root.itemId
             enabled: !root.busy
-            text: strings.t(row.deleting ? "confirmCollectionDelete" : "deleteCollection")
+            text: root.strings.t(row.deleting ? "confirmCollectionDelete" : "deleteCollection")
             foreground: row.deleting ? Commons.Color.warning : Commons.Color.foreground
             onClicked: {
               if (row.deleting) root.requested(["delete", row.modelData.name])

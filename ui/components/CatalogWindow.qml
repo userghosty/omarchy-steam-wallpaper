@@ -67,7 +67,7 @@ FloatingWindow {
       anchors.margins: Commons.Style.space(16)
       text: "×"
       bordered: true
-      tooltipText: strings.t("close")
+      tooltipText: root.translations.t("close")
       onClicked: viewer.hide()
     }
   }
@@ -196,8 +196,8 @@ FloatingWindow {
 
   function statusText() {
     return root.statusMessage === "cacheCleared"
-      ? strings.t("cacheCleared").arg(root.cacheFreed)
-      : root.statusMessage ? strings.t(root.statusMessage) : ""
+      ? root.translations.t("cacheCleared").arg(root.cacheFreed)
+      : root.statusMessage ? root.translations.t(root.statusMessage) : ""
   }
 
   function resetScroll() {
@@ -217,7 +217,7 @@ FloatingWindow {
 
   Dialogs.FileDialog {
     id: videoPicker
-    title: strings.t("importVideo")
+    title: root.translations.t("importVideo")
     nameFilters: ["Video (*.mp4 *.webm *.mkv *.MP4 *.WEBM *.MKV)"]
     onAccepted: {
       root.libraryInput = ""
@@ -228,17 +228,19 @@ FloatingWindow {
 
   SettingsWindow {
     id: settings
+    strings: root.translations
     transientParent: root.contentItem.Window.window
     busy: root.cacheBusy || root.applying
     overLimit: root.cacheOverLimit
     cacheSize: root.cacheSize
     cacheFiles: root.cacheFiles
     cacheActive: root.cacheActive
-    cacheStatus: root.cacheMessage === "cacheCleared" ? strings.t("cacheCleared").arg(root.cacheFreed)
-      : root.cacheMessage ? strings.t(root.cacheMessage) : ""
+    cacheStatus: root.cacheMessage === "cacheCleared" ? root.translations.t("cacheCleared").arg(root.cacheFreed)
+      : root.cacheMessage ? root.translations.t(root.cacheMessage) : ""
     canClear: root.cacheFiles > 0 && !root.applying && !root.downloading && !root.cacheBusy
     onClearRequested: root.clearCacheRequested()
-    onSaved: function(fps, quality, options, limit, mode) {
+    onSaved: function(fps, quality, options, limit, mode, language) {
+      if (language !== root.translations.preference) root.languageRequested(language)
       if (mode !== root.previewMode) root.previewModeRequested(mode)
       if (limit !== root.cacheLimit) root.cacheLimitRequested(limit)
       if (fps !== root.renderFps || quality !== root.renderQuality)
@@ -248,7 +250,8 @@ FloatingWindow {
     }
   }
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../../i18n") }
+  required property PluginStrings translations
+  signal languageRequested(string language)
 
   Rectangle {
     anchors.fill: parent
@@ -256,6 +259,7 @@ FloatingWindow {
 
     CollectionsPanel {
       id: collectionsPanel
+      strings: root.translations
       anchors.fill: parent
       z: 110
       groups: root.groups
@@ -308,7 +312,7 @@ FloatingWindow {
         }
 
         Button {
-          text: strings.t("settings")
+          text: root.translations.t("settings")
           bordered: true
           enabled: !root.settingsBusy && !root.cacheBusy && !root.applying
           onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.cacheLimit, root.previewMode)
@@ -316,13 +320,13 @@ FloatingWindow {
 
         CatalogTab {
           current: !!root.group
-          text: strings.t("collections")
+          text: root.translations.t("collections")
           onClicked: collectionsPanel.show("")
         }
 
         Button {
           text: "×"
-          tooltipText: strings.t("close")
+          tooltipText: root.translations.t("close")
           focusable: true
           onClicked: root.closeRequested()
         }
@@ -333,31 +337,31 @@ FloatingWindow {
         spacing: Commons.Style.space(6)
 
         CatalogTab {
-          text: strings.t("catalog")
+          text: root.translations.t("catalog")
           current: root.online
           onClicked: { root.selection = ""; root.tabRequested(true) }
         }
 
         CatalogTab {
-          text: strings.t("downloadedCount").arg(Commons.I18n.formatNumber(root.downloaded.length))
+          text: root.translations.t("downloadedCount").arg(Commons.I18n.formatNumber(root.downloaded.length))
           current: !root.online && !root.favoritesOnly && !root.historyOnly && !root.personalOnly && !root.group
           onClicked: { root.selection = ""; root.tabRequested(false) }
         }
 
         CatalogTab {
-          text: strings.t("favorites")
+          text: root.translations.t("favorites")
           current: !root.online && root.favoritesOnly
           onClicked: { root.selection = ""; root.favoritesTabRequested() }
         }
 
         CatalogTab {
-          text: strings.t("history")
+          text: root.translations.t("history")
           current: !root.online && root.historyOnly
           onClicked: { root.selection = ""; root.historyTabRequested() }
         }
 
         CatalogTab {
-          text: strings.t("personal")
+          text: root.translations.t("personal")
           current: root.personalOnly
           onClicked: { root.selection = ""; root.personalTabRequested() }
         }
@@ -366,7 +370,7 @@ FloatingWindow {
           id: search
           Layout.fillWidth: true
           text: root.online ? root.catalogInput : root.libraryInput
-          placeholderText: strings.t(root.online ? "catalogSearch" : "librarySearch")
+          placeholderText: root.translations.t(root.online ? "catalogSearch" : "librarySearch")
           placeholderTextColor: Commons.Color.muted
           color: root.palette.text
           selectionColor: Commons.Color.accent
@@ -394,7 +398,7 @@ FloatingWindow {
 
         Button {
           id: searchButton
-          text: strings.t(!root.linkId ? "find" : root.isUnsupported(root.matchingItem)
+          text: root.translations.t(!root.linkId ? "find" : root.isUnsupported(root.matchingItem)
             ? "unsupportedShort" : root.matchingItem ? "apply" : root.downloadLabel(root.linkId))
           bordered: true
           focusable: true
@@ -407,7 +411,7 @@ FloatingWindow {
 
         Button {
           iconText: "󰑐"
-          tooltipText: strings.t("refresh")
+          tooltipText: root.translations.t("refresh")
           bordered: true
           focusable: true
           enabled: !root.libraryBusy && (!root.online || !root.catalogBusy)
@@ -419,12 +423,12 @@ FloatingWindow {
         Layout.fillWidth: true
         spacing: Commons.Style.space(5)
 
-        Label { text: strings.t("filterType") }
+        Label { text: root.translations.t("filterType") }
         Repeater {
           model: ["all", "scene", "video"]
           delegate: CatalogTab {
             required property string modelData
-            text: strings.t("filterType_" + modelData)
+            text: root.translations.t("filterType_" + modelData)
             current: root.typeFilter === modelData
             enabled: !root.online || !root.catalogBusy
             onClicked: root.filtersRequested(modelData, root.ratingFilter)
@@ -433,18 +437,18 @@ FloatingWindow {
         Item { Layout.fillWidth: true }
         Button {
           visible: root.personalOnly
-          text: strings.t(root.videoBusy ? "videoBusy" : "importVideo")
+          text: root.translations.t(root.videoBusy ? "videoBusy" : "importVideo")
           enabled: !root.videoBusy && !root.applying
           bordered: true
           onClicked: videoPicker.open()
         }
-        Label { visible: root.online; text: strings.t("filterRating") }
+        Label { visible: root.online; text: root.translations.t("filterRating") }
         Repeater {
           model: ["all", "everyone", "questionable", "mature"]
           delegate: CatalogTab {
             required property string modelData
             visible: root.online
-            text: strings.t("filterRating_" + modelData)
+            text: root.translations.t("filterRating_" + modelData)
             current: root.ratingFilter === modelData
             enabled: !root.catalogBusy
             onClicked: root.filtersRequested(root.typeFilter, modelData)
@@ -457,35 +461,35 @@ FloatingWindow {
         Layout.fillWidth: true
         spacing: Commons.Style.space(8)
 
-        Label { text: strings.t("filterGenre") }
+        Label { text: root.translations.t("filterGenre") }
         Dropdown {
           Layout.preferredWidth: Commons.Style.space(180)
           showLabel: false
           enabled: !root.catalogBusy
           value: root.genreFilter
           options: ["all", "Anime", "Nature", "Cyberpunk", "Game", "Landscape", "Fantasy", "Abstract", "Animal", "Music", "Sci-Fi", "Relaxing", "Pixel art"].map(value =>
-            ({ value: value, label: strings.t("genre_" + value) }))
+            ({ value: value, label: root.translations.t("genre_" + value) }))
           onChanged: function(value) { root.extraFiltersRequested(value, root.resolutionFilter) }
         }
 
-        Label { text: strings.t("filterResolution") }
+        Label { text: root.translations.t("filterResolution") }
         Dropdown {
           Layout.preferredWidth: Commons.Style.space(180)
           showLabel: false
           enabled: !root.catalogBusy
           value: root.resolutionFilter
           options: ["all", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160", "2560 x 1080", "3440 x 1440", "1080 x 1920", "Dynamic resolution"].map(value =>
-            ({ value: value, label: value === "all" ? strings.t("filterType_all")
-              : value === "Dynamic resolution" ? strings.t("dynamicResolution") : value }))
+            ({ value: value, label: value === "all" ? root.translations.t("filterType_all")
+              : value === "Dynamic resolution" ? root.translations.t("dynamicResolution") : value }))
           onChanged: function(value) { root.extraFiltersRequested(root.genreFilter, value) }
         }
-        Label { text: strings.t("sortLabel") }
+        Label { text: root.translations.t("sortLabel") }
         Dropdown {
           Layout.preferredWidth: Commons.Style.space(175)
           showLabel: false
           enabled: !root.catalogBusy
           value: root.catalogSort
-          options: ["day", "week", "month", "year", "recent"].map(v => ({ value: v, label: strings.t("sort_" + v) }))
+          options: ["day", "week", "month", "year", "recent"].map(v => ({ value: v, label: root.translations.t("sort_" + v) }))
           onChanged: function(v) { root.sortRequested(v) }
         }
         Item { Layout.fillWidth: true }
@@ -497,18 +501,18 @@ FloatingWindow {
         Label {
           Layout.fillWidth: true
           wrapMode: Text.Wrap
-          text: root.optimizationMessage ? strings.t(root.optimizationMessage) : ""
+          text: root.optimizationMessage ? root.translations.t(root.optimizationMessage) : ""
         }
         Button {
           visible: root.optimizedId !== "" && root.optimizationMessage === "optimizedReady"
-          text: strings.t("apply")
+          text: root.translations.t("apply")
           enabled: !root.applying && !root.videoBusy
           onClicked: root.itemRequested(root.optimizedId, true)
         }
         Button {
           visible: root.optimizationMessage !== "optimizing"
           text: "×"
-          tooltipText: strings.t("close")
+          tooltipText: root.translations.t("close")
           onClicked: root.optimizationMessage = ""
         }
       }
@@ -629,7 +633,7 @@ FloatingWindow {
                   anchors.margins: Commons.Style.space(6)
                   spacing: Commons.Style.space(4)
                   Button {
-                    text: strings.t("optimize")
+                    text: root.translations.t("optimize")
                     bordered: true
                     enabled: !root.videoBusy && !root.applying
                     onClicked: root.videoRequested("optimize", card.itemId)
@@ -637,7 +641,7 @@ FloatingWindow {
                   Button {
                     text: "ⓘ"
                     bordered: true
-                    tooltipText: strings.t("optimizeHelp")
+                    tooltipText: root.translations.t("optimizeHelp")
                     enabled: !root.videoBusy
                     onClicked: root.optimizationMessage = "optimizeHelp"
                   }
@@ -660,7 +664,7 @@ FloatingWindow {
                 Button {
                   visible: card.local
                   text: "+"
-                  tooltipText: strings.t("manageMembership")
+                  tooltipText: root.translations.t("manageMembership")
                   enabled: !root.videoBusy
                   onClicked: collectionsPanel.show(card.itemId)
                 }
@@ -668,7 +672,7 @@ FloatingWindow {
                 Button {
                   visible: card.local
                   text: root.favorites.includes(card.itemId) ? "★" : "☆"
-                  tooltipText: strings.t(root.favorites.includes(card.itemId) ? "removeFavorite" : "addFavorite")
+                  tooltipText: root.translations.t(root.favorites.includes(card.itemId) ? "removeFavorite" : "addFavorite")
                   foreground: root.favorites.includes(card.itemId) ? Commons.Color.accent : root.palette.text
                   focusable: true
                   enabled: !root.favoritesBusy
@@ -678,10 +682,10 @@ FloatingWindow {
                 Button {
                   text: card.converting && root.applyProgress !== ""
                     ? "~" + root.applyProgress + "%"
-                    : card.converting ? strings.t("converting")
+                    : card.converting ? root.translations.t("converting")
                     : card.busy && root.downloadMessage === "downloading" && root.downloadProgress !== ""
                     ? "~" + root.downloadProgress + "%"
-                    : strings.t(card.busy ? root.downloadMessage
+                    : root.translations.t(card.busy ? root.downloadMessage
                       : root.isUnsupported(card.modelData) ? "unsupportedShort"
                       : card.modelData.missing ? "videoMissing" : card.playing ? "reapply" : card.local ? "apply" : root.downloadLabel(card.itemId))
                   focusable: true
@@ -694,14 +698,14 @@ FloatingWindow {
                 Button {
                   visible: card.converting
                   text: "×"
-                  tooltipText: strings.t("cancelConversion")
+                  tooltipText: root.translations.t("cancelConversion")
                   focusable: true
                   onClicked: root.cancelRequested()
                 }
 
                 Button {
                   iconText: card.modelData.personal ? "×" : "󰏌"
-                  tooltipText: strings.t(card.modelData.personal ? "removeVideo" : "openSteam")
+                  tooltipText: root.translations.t(card.modelData.personal ? "removeVideo" : "openSteam")
                   focusable: true
                   enabled: !card.modelData.personal || (!card.playing && !root.videoBusy && !root.applying)
                   onClicked: {
@@ -722,10 +726,10 @@ FloatingWindow {
           wrapMode: Text.Wrap
           color: root.statusWarning ? Commons.Color.warning : Commons.Color.muted
           text: root.group && !root.libraryRows.length && !root.libraryBusy && !root.statusWarning
-            ? strings.t("collectionHint") : root.personalOnly && !root.libraryRows.length && !root.libraryBusy && !root.statusWarning
-            ? strings.t("personalEmpty") : root.historyOnly && !root.libraryRows.length && !root.libraryBusy && !root.libraryFailed
-            ? strings.t("historyEmpty") : root.favoritesOnly && !root.query && !root.rows.length && !root.libraryBusy
-            ? strings.t("favoritesEmpty") : root.statusMessage ? root.statusText() : strings.t("noResults")
+            ? root.translations.t("collectionHint") : root.personalOnly && !root.libraryRows.length && !root.libraryBusy && !root.statusWarning
+            ? root.translations.t("personalEmpty") : root.historyOnly && !root.libraryRows.length && !root.libraryBusy && !root.libraryFailed
+            ? root.translations.t("historyEmpty") : root.favoritesOnly && !root.query && !root.rows.length && !root.libraryBusy
+            ? root.translations.t("favoritesEmpty") : root.statusMessage ? root.statusText() : root.translations.t("noResults")
         }
       }
 
@@ -735,7 +739,7 @@ FloatingWindow {
         Label {
           Layout.maximumWidth: Commons.Style.space(290)
           Layout.fillWidth: true
-          text: root.jobs.length ? strings.t(root.queuePaused ? "queuePaused" : "queueCurrent").arg(root.jobs[0].title) : ""
+          text: root.jobs.length ? root.translations.t(root.queuePaused ? "queuePaused" : "queueCurrent").arg(root.jobs[0].title) : ""
           elide: Text.ElideRight
           font.bold: true
         }
@@ -746,11 +750,11 @@ FloatingWindow {
           Layout.preferredWidth: Commons.Style.space(240)
           model: root.jobs.slice(1)
           textRole: "title"
-          displayText: strings.t("waitingCount").arg(Math.max(0, root.jobs.length - 1)) + " · " + currentText
+          displayText: root.translations.t("waitingCount").arg(Math.max(0, root.jobs.length - 1)) + " · " + currentText
         }
         Button {
           visible: root.jobs.length > 1
-          text: strings.t("removeWaiting")
+          text: root.translations.t("removeWaiting")
           enabled: waiting.currentIndex >= 0
           onClicked: {
             const job = root.jobs[waiting.currentIndex + 1]
@@ -759,28 +763,28 @@ FloatingWindow {
         }
         Button {
           visible: root.jobs.length > 1
-          text: strings.t("clearWaiting")
+          text: root.translations.t("clearWaiting")
           onClicked: root.clearWaitingRequested()
         }
         Button {
           visible: root.queuePaused
-          text: strings.t("retryDownload")
+          text: root.translations.t("retryDownload")
           bordered: true
           onClicked: root.retryRequested()
         }
         Button {
           visible: root.queuePaused
-          text: strings.t("skipDownload")
+          text: root.translations.t("skipDownload")
           onClicked: root.removeJobRequested(root.downloadId)
         }
       }
 
       DownloadStatus {
         Layout.fillWidth: true
-        message: root.downloadMessage ? strings.t(root.downloadMessage) + (root.downloadMessage === "downloading" && root.downloadProgress !== "" ? " " + strings.t("progressEstimate").arg(root.downloadProgress) : "") : ""
+        message: root.downloadMessage ? root.translations.t(root.downloadMessage) + (root.downloadMessage === "downloading" && root.downloadProgress !== "" ? " " + root.translations.t("progressEstimate").arg(root.downloadProgress) : "") : ""
         failed: root.downloadFailed
         actionVisible: root.downloadNeedsSignin || root.downloadMessage === "downloadError" || root.downloadMessage === "steamcmdMissing"
-        actionLabel: strings.t(root.downloadNeedsSignin ? "steamSignin" : "openSteam")
+        actionLabel: root.translations.t(root.downloadNeedsSignin ? "steamSignin" : "openSteam")
         onActionTriggered: {
           if (root.downloadNeedsSignin) root.signinRequested()
           else root.openSteamRequested(root.downloadId)
@@ -790,7 +794,7 @@ FloatingWindow {
       Label {
         Layout.fillWidth: true
         visible: root.missingDependencies !== ""
-        text: strings.t("missingDependencies") + " " + root.missingDependencies
+        text: root.translations.t("missingDependencies") + " " + root.missingDependencies
         color: Commons.Color.warning
         wrapMode: Text.Wrap
       }
@@ -798,7 +802,7 @@ FloatingWindow {
       Label {
         Layout.fillWidth: true
         visible: root.online && root.catalogPartial && !root.catalogBusy
-        text: strings.t("catalogPartial")
+        text: root.translations.t("catalogPartial")
         color: Commons.Color.warning
         wrapMode: Text.Wrap
       }
@@ -810,15 +814,15 @@ FloatingWindow {
         Label {
           Layout.fillWidth: true
           text: root.statusMessage && root.rows.length ? root.statusText()
-            : root.activeItem ? strings.t("activeWallpaper").arg(root.activeItem.title)
-            : strings.t("inactiveWallpaper")
+            : root.activeItem ? root.translations.t("activeWallpaper").arg(root.activeItem.title)
+            : root.translations.t("inactiveWallpaper")
           color: root.statusWarning && root.rows.length ? Commons.Color.warning : Commons.Color.muted
           elide: Text.ElideRight
         }
 
         Button {
           visible: root.online
-          text: strings.t("previous")
+          text: root.translations.t("previous")
           focusable: true
           enabled: root.page > 1 && !root.catalogBusy
           onClicked: root.pageRequested(root.page - 1)
@@ -832,7 +836,7 @@ FloatingWindow {
 
         Button {
           visible: root.online
-          text: strings.t("next")
+          text: root.translations.t("next")
           focusable: true
           enabled: root.page < 100 && root.catalogRows.length > 0 && !root.catalogBusy
           onClicked: root.pageRequested(root.page + 1)

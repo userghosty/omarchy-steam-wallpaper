@@ -8,7 +8,7 @@ import qs.Ui
 
 Window {
   id: root
-  title: strings.t("settings") + " · Steam Workshop Wallpaper"
+  title: root.strings.t("settings") + " · Steam Workshop Wallpaper"
   modality: Qt.WindowModal
   color: Commons.Color.background
   width: Math.min(Commons.Style.space(650), Screen.width - 40)
@@ -20,6 +20,7 @@ Window {
 
   readonly property var typeScale: Commons.Style.font
   readonly property var themePalette: Commons.Color.popups
+  property string languageChoice: "system"
   property string previewMode: "always"
   property string fps: "30"
   property string quality: "full"
@@ -32,10 +33,11 @@ Window {
   property bool cacheActive: false
   property bool canClear: false
   property string cacheStatus: ""
-  signal saved(string fps, string quality, var options, int limit, string mode)
+  signal saved(string fps, string quality, var options, int limit, string mode, string language)
   signal clearRequested()
 
   function open(savedFps, savedQuality, options, savedLimit, mode) {
+    languageChoice = strings.preference
     previewMode = mode
     limit = savedLimit
     fps = savedFps
@@ -46,11 +48,11 @@ Window {
   }
 
   function save() {
-    saved(fps, quality, draft, limit, previewMode)
+    saved(fps, quality, draft, limit, previewMode, languageChoice)
     hide()
   }
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../../i18n") }
+  required property PluginStrings strings
   Shortcut { sequence: "Escape"; onActivated: root.hide() }
 
   ColumnLayout {
@@ -58,7 +60,7 @@ Window {
     anchors.margins: Commons.Style.space(20)
     spacing: Commons.Style.space(12)
 
-    Heading { text: strings.t("settings") }
+    Heading { text: root.strings.t("settings") }
     Controls.ScrollView {
       id: scroll
       Layout.fillWidth: true
@@ -69,12 +71,23 @@ Window {
         width: scroll.availableWidth - Commons.Style.space(12)
         spacing: Commons.Style.space(9)
         RowLayout {
-          Label { text: strings.t("previewMode"); Layout.fillWidth: true }
+          Label { text: root.strings.t("language"); Layout.fillWidth: true }
+          Dropdown {
+            Layout.preferredWidth: Commons.Style.space(230)
+            showLabel: false
+            value: root.languageChoice
+            options: [{ value: "system", label: root.strings.t("systemLanguage") },
+                      { value: "ru", label: "Русский" }, { value: "en", label: "English" }]
+            onChanged: v => root.languageChoice = v
+          }
+        }
+        RowLayout {
+          Label { text: root.strings.t("previewMode"); Layout.fillWidth: true }
           Dropdown {
             Layout.preferredWidth: Commons.Style.space(230)
             showLabel: false
             value: root.previewMode
-            options: ["always", "hover", "off"].map(v => ({ value: v, label: strings.t("preview_" + v) }))
+            options: ["always", "hover", "off"].map(v => ({ value: v, label: root.strings.t("preview_" + v) }))
             onChanged: v => root.previewMode = v
           }
         }
@@ -88,17 +101,17 @@ Window {
             onChanged: v => root.fps = v
           }
           Item { Layout.fillWidth: true }
-          Label { text: strings.t("quality") }
+          Label { text: root.strings.t("quality") }
           Dropdown {
             Layout.preferredWidth: Commons.Style.space(180)
             showLabel: false
             value: root.quality
-            options: ["full", "half", "quarter"].map(v => ({ value: v, label: strings.t("quality_" + v) }))
+            options: ["full", "half", "quarter"].map(v => ({ value: v, label: root.strings.t("quality_" + v) }))
             onChanged: v => root.quality = v
           }
         }
-        Hint { text: strings.t("settingsApplyHint") }
-        Heading { text: strings.t("advancedSettings") }
+        Hint { text: root.strings.t("settingsApplyHint") }
+        Heading { text: root.strings.t("advancedSettings") }
         Repeater {
           model: [
             {key:"fullscreen", values:["pause", "continue"]},
@@ -112,12 +125,12 @@ Window {
             id: optionRow
             required property var modelData
             Layout.fillWidth: true
-            Label { text: strings.t("setting_" + optionRow.modelData.key); Layout.fillWidth: true }
+            Label { text: root.strings.t("setting_" + optionRow.modelData.key); Layout.fillWidth: true }
             Dropdown {
               Layout.preferredWidth: Commons.Style.space(230)
               showLabel: false
               value: root.draft[optionRow.modelData.key] || "default"
-              options: optionRow.modelData.values.map(v => ({value:v, label:strings.t("option_" + v)}))
+              options: optionRow.modelData.values.map(v => ({value:v, label:root.strings.t("option_" + v)}))
               onChanged: function(v) {
                 const next = Object.assign({}, root.draft)
                 next[optionRow.modelData.key] = v
@@ -126,50 +139,50 @@ Window {
             }
           }
         }
-        Hint { text: strings.t("optionsApplyHint") }
-        Heading { text: strings.t("videoCache") }
+        Hint { text: root.strings.t("optionsApplyHint") }
+        Heading { text: root.strings.t("videoCache") }
         RowLayout {
-          Label { text: strings.t("cacheLimit"); Layout.fillWidth: true }
+          Label { text: root.strings.t("cacheLimit"); Layout.fillWidth: true }
           Dropdown {
             Layout.preferredWidth: Commons.Style.space(230)
             showLabel: false
             value: String(root.limit)
             options: [0, 512, 1024, 2048, 5120, 10240].map(n => ({
               value: String(n),
-              label: n === 0 ? strings.t("unlimited") : n < 1024 ? n + " MiB" : (n / 1024) + " GiB"
+              label: n === 0 ? root.strings.t("unlimited") : n < 1024 ? n + " MiB" : (n / 1024) + " GiB"
             }))
             onChanged: v => root.limit = Number(v)
           }
         }
         Hint {
           visible: root.limit > 0
-          text: strings.t("cacheLimitHint")
+          text: root.strings.t("cacheLimitHint")
         }
         Hint {
           visible: root.overLimit && root.limit > 0
           color: Commons.Color.warning
-          text: strings.t("cacheOverLimit")
+          text: root.strings.t("cacheOverLimit")
         }
         RowLayout {
           Label {
             Layout.fillWidth: true
-            text: root.cacheSize + " · " + strings.t("cacheFiles").arg(root.cacheFiles)
+            text: root.cacheSize + " · " + root.strings.t("cacheFiles").arg(root.cacheFiles)
           }
           Button {
-            text: strings.t("clearCache")
+            text: root.strings.t("clearCache")
             enabled: root.canClear
             bordered: true
             onClicked: root.clearRequested()
           }
         }
-        Hint { text: root.cacheStatus || strings.t(root.cacheActive ? "cacheActiveHint" : "cacheIdleHint") }
+        Hint { text: root.cacheStatus || root.strings.t(root.cacheActive ? "cacheActiveHint" : "cacheIdleHint") }
       }
     }
 
     RowLayout {
       Layout.alignment: Qt.AlignRight
-      Button { text: strings.t("cancel"); bordered: true; onClicked: root.hide() }
-      Button { enabled: !root.busy; text: strings.t("save"); bordered: true; foreground: Commons.Color.accent; onClicked: root.save() }
+      Button { text: root.strings.t("cancel"); bordered: true; onClicked: root.hide() }
+      Button { enabled: !root.busy; text: root.strings.t("save"); bordered: true; foreground: Commons.Color.accent; onClicked: root.save() }
     }
   }
 

@@ -58,15 +58,16 @@ def main():
         from core.steam.thumbnail import fetch
         print(fetch(sys.argv[2]))
         return ExitCode.SUCCESS
-    if action == "preview-mode":
+    if action in {"preview-mode", "language"}:
         from core.wallpaper.state import read_state, save_state
-        path = state / "preview-mode.json"
+        path = state / (action + ".json")
+        choices = ("system", "en", "ru") if action == "language" else ("always", "hover", "off")
         if len(sys.argv) > 3:
-            raise ValueError("Invalid preview mode arguments")
+            raise ValueError("Too many preference arguments")
         settings = read_state(path) if len(sys.argv) == 2 else {"mode": sys.argv[2]}
-        mode = settings.get("mode", "always") if isinstance(settings, dict) else None
-        if mode not in ("always", "hover", "off"):
-            raise ValueError("Invalid preview mode")
+        mode = settings.get("mode", choices[0]) if isinstance(settings, dict) else None
+        if mode not in choices:
+            raise ValueError("Invalid preference")
         if len(sys.argv) == 3:
             state.mkdir(parents=True, exist_ok=True)
             save_state(path, {"mode": mode})

@@ -136,6 +136,8 @@
   "optimizedReady": "Video ready in My wallpapers.",
   "noEmbeddedVideo": "No single supported video found in this scene.",
   "optimizationFailed": "Could not create the video. Check FFmpeg and free disk space.",
+  "language": "Language",
+  "systemLanguage": "System",
   "personal": "My wallpapers",
   "importVideo": "Add video",
   "videoBusy": "Working…",
