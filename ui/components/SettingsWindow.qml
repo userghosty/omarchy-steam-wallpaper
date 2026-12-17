@@ -114,7 +114,7 @@ Window {
         Heading { text: root.strings.t("advancedSettings") }
         Repeater {
           model: [
-            {key:"fullscreen", values:["pause", "continue"]},
+            {key:"fullscreen", values:["continue", "pause", "game"]},
             {key:"battery", values:["continue", "pause"]},
             {key:"post", values:["default", "disabled", "enabled", "ultra"]},
             {key:"shadows", values:["default", "disabled", "low", "medium", "high", "ultra"]},
@@ -130,7 +130,7 @@ Window {
               Layout.preferredWidth: Commons.Style.space(230)
               showLabel: false
               value: root.draft[optionRow.modelData.key] || "default"
-              options: optionRow.modelData.values.map(v => ({value:v, label:root.strings.t("option_" + v)}))
+              options: optionRow.modelData.values.map(v => ({value:v, label:root.strings.t((optionRow.modelData.key === "fullscreen" && v !== "game" ? "fullscreen_" : "option_") + v)}))
               onChanged: function(v) {
                 const next = Object.assign({}, root.draft)
                 next[optionRow.modelData.key] = v
@@ -139,6 +139,7 @@ Window {
             }
           }
         }
+        Hint { text: root.strings.t("fullscreenHint") }
         Hint { text: root.strings.t("optionsApplyHint") }
         Heading { text: root.strings.t("videoCache") }
         RowLayout {

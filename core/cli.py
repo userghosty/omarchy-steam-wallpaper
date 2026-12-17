@@ -85,6 +85,10 @@ def main():
         settings = read_state(path)
         print(json.dumps({"fps": settings.get("fps", 30), "quality": settings.get("quality", "full")}))
         return ExitCode.SUCCESS
+    if action == "fullscreen-sync":
+        from core.wallpaper.fullscreen import fullscreen_visible, sync
+        sync(backend.Wallpaper(load_settings(config)), fullscreen_visible())
+        return ExitCode.SUCCESS
     if action == "resources":
         from core.wallpaper.resources import sample
         print(json.dumps(sample()))

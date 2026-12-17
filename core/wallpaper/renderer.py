@@ -131,6 +131,9 @@ class SceneRenderer:
                     # service to stay active for several consecutive polls, since
                     # it can still exit immediately after writing the frame.
                     if stable_polls >= self.startup_stable_polls:
+                        if config["options"]["fullscreen"] == "game":
+                            destination = state_dir() / "scene-frame.png"
+                            destination.write_bytes(Path(frame).read_bytes())
                         if battery_pause:
                             control_file.write_text("fps-battery=0\n", encoding="utf-8")
                             subprocess.run(["systemctl", "--user", "kill", "--kill-whom=main", "--signal=USR1", self.unit], check=True)

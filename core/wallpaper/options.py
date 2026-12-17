@@ -4,7 +4,7 @@ from core.wallpaper.state import read_state, save_state
 
 DEFAULTS = {"fullscreen": "pause", "battery": "continue", "post": "default",
             "shadows": "default", "volumetrics": "default", "msaa": "default"}
-CHOICES = {"fullscreen": {"pause", "continue"}, "battery": {"pause", "continue"},
+CHOICES = {"fullscreen": {"pause", "continue", "game"}, "battery": {"pause", "continue"},
            "post": {"default", "disabled", "enabled", "ultra"},
            "shadows": {"default", "disabled", "low", "medium", "high", "ultra"},
            "volumetrics": {"default", "disabled", "low", "medium", "high", "ultra"},

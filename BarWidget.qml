@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import qs.Ui as Ui
 import "ui/components" as Components
 
@@ -427,6 +428,7 @@ Ui.BarWidget {
 
   Process {
     id: optionsSaveProc
+    onRunningChanged: if (!running) fullscreenDelay.restart()
     stdout: StdioCollector {
       onStreamFinished: {
         try { root.sceneOptions = JSON.parse(text) }
@@ -655,6 +657,34 @@ Ui.BarWidget {
   }
 
   Process {
+    id: fullscreenProc
+    command: ["python", root.script, "fullscreen-sync"]
+    onExited: function(code) {
+      if (code === 8) fullscreenDelay.restart()
+      else if (code !== 0) root.applyMessage = "fullscreenError"
+      else if (root.applyMessage === "fullscreenError") root.applyMessage = ""
+    }
+  }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event && ["fullscreen", "workspace", "workspacev2", "movewindowv2", "monitorremoved", "monitoradded"].includes(event.name))
+        fullscreenDelay.restart()
+    }
+  }
+
+  Timer {
+    id: fullscreenDelay
+    interval: 650
+    running: true
+    onTriggered: {
+      if (fullscreenProc.running || applyProc.running) restart()
+      else fullscreenProc.running = true
+    }
+  }
+
+  Process {
     id: resourceProc
     command: ["python", root.script, "resources"]
     stdout: StdioCollector { id: resourceOutput }
@@ -718,6 +748,7 @@ Ui.BarWidget {
       root.applyStage = ""
       root.applyProgress = ""
       root.applyId = ""
+      fullscreenDelay.restart()
       root.applyMessage = code === 0 ? "" : code === 2 ? "unsupported"
         : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError"
         : code === 10 ? "rendererOptionsUnsupported" : code === 11 ? "cancelled"
@@ -735,7 +766,10 @@ Ui.BarWidget {
     command: ["inotifywait", "-qm", "-e", "moved_to,create", "--format", "%f", root.backgroundDir]
     stdout: SplitParser {
       onRead: function(filename) {
-        if (filename === "background" && !applyProc.running) statusProc.running = true
+        if (filename === "background" && !applyProc.running) {
+          statusProc.running = true
+          if (!fullscreenProc.running) fullscreenDelay.restart()
+        }
       }
     }
   }
