@@ -679,7 +679,9 @@ FloatingWindow {
 
                 Rectangle {
                   visible: card.playing
-                  anchors.top: parent.top
+                  readonly property bool moveDown: sceneActions.visible
+                    && sceneActions.x < width + Commons.Style.space(16)
+                  y: moveDown ? parent.height - height - Commons.Style.space(8) : Commons.Style.space(8)
                   anchors.left: parent.left
                   anchors.margins: Commons.Style.space(8)
                   z: 2
@@ -710,6 +712,7 @@ FloatingWindow {
                 }
 
                 RowLayout {
+                  id: sceneActions
                   visible: !root.online && card.local && card.modelData.kind === "scene"
                   anchors.top: parent.top
                   anchors.right: parent.right
