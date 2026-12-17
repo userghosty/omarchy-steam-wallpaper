@@ -85,6 +85,10 @@ def main():
         settings = read_state(path)
         print(json.dumps({"fps": settings.get("fps", 30), "quality": settings.get("quality", "full")}))
         return ExitCode.SUCCESS
+    if action == "resources":
+        from core.wallpaper.resources import sample
+        print(json.dumps(sample()))
+        return ExitCode.SUCCESS
     if action == "video-cache":
         from core.wallpaper.video import cache_info, clean_cache, set_cache_limit
         command = sys.argv[2] if len(sys.argv) > 2 else "info"

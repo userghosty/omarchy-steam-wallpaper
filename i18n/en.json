@@ -138,6 +138,8 @@
   "optimizationFailed": "Could not create the video. Check FFmpeg and free disk space.",
   "language": "Language",
   "systemLanguage": "System",
+  "rendererOverlap": "Multiple renderers on one screen",
+  "decoderUsage": "Decoder %1%",
   "personal": "My wallpapers",
   "importVideo": "Add video",
   "videoBusy": "Working…",

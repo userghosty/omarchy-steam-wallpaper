@@ -655,6 +655,26 @@ Ui.BarWidget {
   }
 
   Process {
+    id: resourceProc
+    command: ["python", root.script, "resources"]
+    stdout: StdioCollector { id: resourceOutput }
+    onExited: function(code) {
+      try {
+        catalog.resources = code === 0 && root.catalogOpen ? JSON.parse(resourceOutput.text) : {}
+      } catch (_) { catalog.resources = {} }
+    }
+  }
+
+  Timer {
+    running: root.catalogOpen
+    interval: 5000
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: if (!resourceProc.running) resourceProc.running = true
+    onRunningChanged: if (!running) catalog.resources = {}
+  }
+
+  Process {
     id: statusProc
     running: true
     command: ["python", root.script, "status", "--json"]

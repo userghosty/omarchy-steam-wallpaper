@@ -138,6 +138,8 @@
   "optimizationFailed": "Не удалось создать видео. Проверьте FFmpeg и свободное место на диске.",
   "language": "Язык",
   "systemLanguage": "Системный",
+  "rendererOverlap": "Несколько рендереров на одном экране",
+  "decoderUsage": "Декодер %1%",
   "personal": "Мои обои",
   "importVideo": "Добавить видео",
   "videoBusy": "Обработка…",

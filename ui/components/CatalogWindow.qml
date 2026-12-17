@@ -136,6 +136,7 @@ FloatingWindow {
   property bool catalogBusy: false
   property bool catalogPartial: false
   property string missingDependencies: ""
+  property var resources: ({})
   property string statusMessage: ""
   property bool statusWarning: false
 
@@ -818,6 +819,26 @@ FloatingWindow {
             : root.translations.t("inactiveWallpaper")
           color: root.statusWarning && root.rows.length ? Commons.Color.warning : Commons.Color.muted
           elide: Text.ElideRight
+        }
+
+        Label {
+          visible: !!root.resources.overlap
+          text: root.translations.t("rendererOverlap")
+          color: Commons.Color.warning
+        }
+
+        Label {
+          visible: !!root.resources.count
+          color: Commons.Color.foreground
+          text: {
+            const r = root.resources
+            const parts = []
+            if (r.fb !== undefined) parts.push("VRAM " + Commons.I18n.formatNumber(r.fb) + " MiB")
+            if (r.sm !== undefined) parts.push("GPU " + r.sm + "%")
+            if (r.dec !== undefined) parts.push(root.translations.t("decoderUsage").arg(r.dec))
+            if (r.ram !== undefined) parts.push("RAM " + Commons.I18n.formatNumber(r.ram) + " MiB")
+            return parts.join("  ·  ")
+          }
         }
 
         Button {
