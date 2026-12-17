@@ -8,7 +8,7 @@ import qs.Ui
 
 Rectangle {
   id: root
-  color: "#bb000000"
+  color: Commons.Util.alpha(Commons.Color.background, 0.78)
   visible: false
   property var groups: []
   readonly property var typeScale: Commons.Style.font

@@ -42,7 +42,7 @@ FloatingWindow {
   Window {
     id: viewer
     title: root.title
-    color: "black"
+    color: Commons.Color.background
     flags: Qt.Window | Qt.FramelessWindowHint
     visible: false
 
@@ -302,13 +302,14 @@ FloatingWindow {
         Label {
           text: "󰋩"
           color: Commons.Color.accent
+          font.pixelSize: root.typeScale.heading
         }
 
         Label {
           Layout.fillWidth: true
           text: root.group ? root.title + "  /  " + root.selection : root.title
           elide: Text.ElideRight
-          font.pixelSize: root.typeScale.title
+          font.pixelSize: root.typeScale.heading
           font.bold: true
         }
 
@@ -420,101 +421,134 @@ FloatingWindow {
         }
       }
 
-      RowLayout {
+      Rectangle {
         Layout.fillWidth: true
-        spacing: Commons.Style.space(5)
+        implicitHeight: filters.implicitHeight + Commons.Style.space(20)
+        radius: Commons.Style.cornerRadius
+        color: Commons.Util.alpha(Commons.Color.foreground, 0.035)
+        border.width: 1
+        border.color: Commons.Util.alpha(Commons.Color.foreground, 0.10)
 
-        Label { text: root.translations.t("filterType") }
-        Repeater {
-          model: ["all", "scene", "video"]
-          delegate: CatalogTab {
-            required property string modelData
-            text: root.translations.t("filterType_" + modelData)
-            current: root.typeFilter === modelData
-            enabled: !root.online || !root.catalogBusy
-            onClicked: root.filtersRequested(modelData, root.ratingFilter)
+        ColumnLayout {
+          id: filters
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.margins: Commons.Style.space(10)
+          spacing: Commons.Style.space(8)
+
+          RowLayout {
+            Layout.fillWidth: true
+            spacing: Commons.Style.space(5)
+
+            Label { text: root.translations.t("filterType"); color: Commons.Color.muted }
+            Repeater {
+              model: ["all", "scene", "video"]
+              delegate: CatalogTab {
+                required property string modelData
+                text: root.translations.t("filterType_" + modelData)
+                current: root.typeFilter === modelData
+                enabled: !root.online || !root.catalogBusy
+                onClicked: root.filtersRequested(modelData, root.ratingFilter)
+              }
+            }
+            Item { Layout.fillWidth: true }
+            Button {
+              visible: root.personalOnly
+              text: root.translations.t(root.videoBusy ? "videoBusy" : "importVideo")
+              enabled: !root.videoBusy && !root.applying
+              bordered: true
+              onClicked: videoPicker.open()
+            }
+            Label { visible: root.online; text: root.translations.t("filterRating"); color: Commons.Color.muted }
+            Repeater {
+              model: ["all", "everyone", "questionable", "mature"]
+              delegate: CatalogTab {
+                required property string modelData
+                visible: root.online
+                text: root.translations.t("filterRating_" + modelData)
+                current: root.ratingFilter === modelData
+                enabled: !root.catalogBusy
+                onClicked: root.filtersRequested(root.typeFilter, modelData)
+              }
+            }
           }
-        }
-        Item { Layout.fillWidth: true }
-        Button {
-          visible: root.personalOnly
-          text: root.translations.t(root.videoBusy ? "videoBusy" : "importVideo")
-          enabled: !root.videoBusy && !root.applying
-          bordered: true
-          onClicked: videoPicker.open()
-        }
-        Label { visible: root.online; text: root.translations.t("filterRating") }
-        Repeater {
-          model: ["all", "everyone", "questionable", "mature"]
-          delegate: CatalogTab {
-            required property string modelData
+
+          RowLayout {
             visible: root.online
-            text: root.translations.t("filterRating_" + modelData)
-            current: root.ratingFilter === modelData
-            enabled: !root.catalogBusy
-            onClicked: root.filtersRequested(root.typeFilter, modelData)
+            Layout.fillWidth: true
+            spacing: Commons.Style.space(8)
+
+            Label { text: root.translations.t("filterGenre"); color: Commons.Color.muted }
+            Dropdown {
+              Layout.preferredWidth: Commons.Style.space(180)
+              showLabel: false
+              enabled: !root.catalogBusy
+              value: root.genreFilter
+              options: ["all", "Anime", "Nature", "Cyberpunk", "Game", "Landscape", "Fantasy", "Abstract", "Animal", "Music", "Sci-Fi", "Relaxing", "Pixel art"].map(value =>
+                ({ value: value, label: root.translations.t("genre_" + value) }))
+              onChanged: function(value) { root.extraFiltersRequested(value, root.resolutionFilter) }
+            }
+
+            Label { text: root.translations.t("filterResolution"); color: Commons.Color.muted }
+            Dropdown {
+              Layout.preferredWidth: Commons.Style.space(180)
+              showLabel: false
+              enabled: !root.catalogBusy
+              value: root.resolutionFilter
+              options: ["all", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160", "2560 x 1080", "3440 x 1440", "1080 x 1920", "Dynamic resolution"].map(value =>
+                ({ value: value, label: value === "all" ? root.translations.t("filterType_all")
+                  : value === "Dynamic resolution" ? root.translations.t("dynamicResolution") : value }))
+              onChanged: function(value) { root.extraFiltersRequested(root.genreFilter, value) }
+            }
+            Label { text: root.translations.t("sortLabel"); color: Commons.Color.muted }
+            Dropdown {
+              Layout.preferredWidth: Commons.Style.space(175)
+              showLabel: false
+              enabled: !root.catalogBusy
+              value: root.catalogSort
+              options: ["day", "week", "month", "year", "recent"].map(v => ({ value: v, label: root.translations.t("sort_" + v) }))
+              onChanged: function(v) { root.sortRequested(v) }
+            }
+            Item { Layout.fillWidth: true }
           }
         }
       }
 
-      RowLayout {
-        visible: root.online
-        Layout.fillWidth: true
-        spacing: Commons.Style.space(8)
-
-        Label { text: root.translations.t("filterGenre") }
-        Dropdown {
-          Layout.preferredWidth: Commons.Style.space(180)
-          showLabel: false
-          enabled: !root.catalogBusy
-          value: root.genreFilter
-          options: ["all", "Anime", "Nature", "Cyberpunk", "Game", "Landscape", "Fantasy", "Abstract", "Animal", "Music", "Sci-Fi", "Relaxing", "Pixel art"].map(value =>
-            ({ value: value, label: root.translations.t("genre_" + value) }))
-          onChanged: function(value) { root.extraFiltersRequested(value, root.resolutionFilter) }
-        }
-
-        Label { text: root.translations.t("filterResolution") }
-        Dropdown {
-          Layout.preferredWidth: Commons.Style.space(180)
-          showLabel: false
-          enabled: !root.catalogBusy
-          value: root.resolutionFilter
-          options: ["all", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160", "2560 x 1080", "3440 x 1440", "1080 x 1920", "Dynamic resolution"].map(value =>
-            ({ value: value, label: value === "all" ? root.translations.t("filterType_all")
-              : value === "Dynamic resolution" ? root.translations.t("dynamicResolution") : value }))
-          onChanged: function(value) { root.extraFiltersRequested(root.genreFilter, value) }
-        }
-        Label { text: root.translations.t("sortLabel") }
-        Dropdown {
-          Layout.preferredWidth: Commons.Style.space(175)
-          showLabel: false
-          enabled: !root.catalogBusy
-          value: root.catalogSort
-          options: ["day", "week", "month", "year", "recent"].map(v => ({ value: v, label: root.translations.t("sort_" + v) }))
-          onChanged: function(v) { root.sortRequested(v) }
-        }
-        Item { Layout.fillWidth: true }
-      }
-
-      RowLayout {
+      Rectangle {
         Layout.fillWidth: true
         visible: root.optimizationMessage !== ""
-        Label {
-          Layout.fillWidth: true
-          wrapMode: Text.Wrap
-          text: root.optimizationMessage ? root.translations.t(root.optimizationMessage) : ""
-        }
-        Button {
-          visible: root.optimizedId !== "" && root.optimizationMessage === "optimizedReady"
-          text: root.translations.t("apply")
-          enabled: !root.applying && !root.videoBusy
-          onClicked: root.itemRequested(root.optimizedId, true)
-        }
-        Button {
-          visible: root.optimizationMessage !== "optimizing"
-          text: "×"
-          tooltipText: root.translations.t("close")
-          onClicked: root.optimizationMessage = ""
+        implicitHeight: optimizationRow.implicitHeight + Commons.Style.space(16)
+        radius: Commons.Style.cornerRadius
+        color: Commons.Util.alpha(Commons.Color.foreground, 0.045)
+        border.width: 1
+        border.color: Commons.Util.alpha(Commons.Color.accent, 0.35)
+
+        RowLayout {
+          id: optimizationRow
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.margins: Commons.Style.space(8)
+          spacing: Commons.Style.space(8)
+          Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: root.optimizationMessage ? root.translations.t(root.optimizationMessage) : ""
+          }
+          Button {
+            visible: root.optimizedId !== "" && root.optimizationMessage === "optimizedReady"
+            text: root.translations.t("apply")
+            bordered: true
+            enabled: !root.applying && !root.videoBusy
+            onClicked: root.itemRequested(root.optimizedId, true)
+          }
+          Button {
+            visible: root.optimizationMessage !== "optimizing"
+            text: "×"
+            tooltipText: root.translations.t("close")
+            onClicked: root.optimizationMessage = ""
+          }
         }
       }
 
@@ -530,7 +564,7 @@ FloatingWindow {
           readonly property real gap: Commons.Style.space(12)
           readonly property int columns: Math.max(1, Math.min(4, Math.floor(width / Commons.Style.space(290))))
           cellWidth: Math.floor(width / columns)
-          cellHeight: Math.round((cellWidth - gap) * 9 / 16) + Commons.Style.space(48) + gap
+          cellHeight: Math.round((cellWidth - gap) * 9 / 16) + Commons.Style.space(80) + gap
           model: root.rows
           Controls.ScrollBar.vertical: Controls.ScrollBar {}
 
@@ -567,13 +601,29 @@ FloatingWindow {
             readonly property bool playing: itemId === root.activeId
             readonly property bool busy: root.downloading && itemId === root.downloadId
             readonly property bool converting: root.applying && root.applyStage === "converting" && itemId === root.applyId
+            readonly property bool hovered: cardHover.hovered
 
             width: gallery.cellWidth - gallery.gap
             height: gallery.cellHeight - gallery.gap
-            color: Qt.tint(root.color, Qt.alpha(Commons.Color.foreground, 0.06))
-            border.color: playing ? Commons.Color.accent : Qt.alpha(Commons.Color.foreground, 0.16)
+            z: hovered || playing ? 1 : 0
+            scale: hovered ? 1.012 : 1.0
+            color: Qt.tint(root.color, Commons.Util.alpha(Commons.Color.foreground,
+              playing ? 0.10 : hovered ? 0.085 : 0.06))
+            border.width: playing ? 2 : 1
+            border.color: playing ? Commons.Color.accent
+              : hovered ? Commons.Util.alpha(Commons.Color.foreground, 0.38)
+              : Commons.Util.alpha(Commons.Color.foreground, 0.16)
             radius: Commons.Style.cornerRadius
             clip: true
+            Behavior on color { ColorAnimation { duration: Commons.Style.duration(140) } }
+            Behavior on border.color { ColorAnimation { duration: Commons.Style.duration(140) } }
+            Behavior on scale {
+              NumberAnimation {
+                duration: Commons.Style.duration(160)
+                easing.type: Easing.OutCubic
+              }
+            }
+            HoverHandler { id: cardHover }
 
             ColumnLayout {
               anchors.fill: parent
@@ -627,21 +677,52 @@ FloatingWindow {
                   onClicked: root.openPreview(videoUrl.toString(), imageUrl.toString())
                 }
 
+                Rectangle {
+                  visible: card.playing
+                  anchors.top: parent.top
+                  anchors.left: parent.left
+                  anchors.margins: Commons.Style.space(8)
+                  z: 2
+                  implicitWidth: activeBadge.implicitWidth + Commons.Style.space(16)
+                  implicitHeight: activeBadge.implicitHeight + Commons.Style.space(8)
+                  radius: height / 2
+                  color: Commons.Util.alpha(Commons.Color.background, 0.84)
+                  border.width: 1
+                  border.color: Commons.Util.alpha(Commons.Color.accent, 0.70)
+
+                  RowLayout {
+                    id: activeBadge
+                    anchors.centerIn: parent
+                    spacing: Commons.Style.space(5)
+                    Rectangle {
+                      Layout.preferredWidth: Commons.Style.space(7)
+                      Layout.preferredHeight: Commons.Style.space(7)
+                      radius: width / 2
+                      color: Commons.Color.accent
+                    }
+                    Label {
+                      text: root.translations.t("playing")
+                      color: Commons.Color.accent
+                      font.bold: true
+                      font.pixelSize: root.typeScale.bodySmall
+                    }
+                  }
+                }
+
                 RowLayout {
                   visible: !root.online && card.local && card.modelData.kind === "scene"
                   anchors.top: parent.top
                   anchors.right: parent.right
-                  anchors.margins: Commons.Style.space(6)
-                  spacing: Commons.Style.space(4)
-                  Button {
+                  anchors.margins: Commons.Style.space(8)
+                  spacing: Commons.Style.space(6)
+                  z: 2
+                  OverlayButton {
                     text: root.translations.t("optimize")
-                    bordered: true
                     enabled: !root.videoBusy && !root.applying
                     onClicked: root.videoRequested("optimize", card.itemId)
                   }
-                  Button {
+                  OverlayButton {
                     text: "ⓘ"
-                    bordered: true
                     tooltipText: root.translations.t("optimizeHelp")
                     enabled: !root.videoBusy
                     onClicked: root.optimizationMessage = "optimizeHelp"
@@ -649,9 +730,9 @@ FloatingWindow {
                 }
               }
 
-              RowLayout {
+              ColumnLayout {
                 Layout.fillWidth: true
-                Layout.margins: Commons.Style.space(6)
+                Layout.margins: Commons.Style.space(8)
                 spacing: Commons.Style.space(6)
 
                 Label {
@@ -659,59 +740,68 @@ FloatingWindow {
                   text: card.modelData.title
                   textFormat: Text.PlainText
                   elide: Text.ElideRight
+                  maximumLineCount: 1
                   font.bold: true
+                  color: card.playing ? Commons.Color.accent : root.palette.text
                 }
 
-                Button {
-                  visible: card.local
-                  text: "+"
-                  tooltipText: root.translations.t("manageMembership")
-                  enabled: !root.videoBusy
-                  onClicked: collectionsPanel.show(card.itemId)
-                }
+                RowLayout {
+                  Layout.fillWidth: true
+                  spacing: Commons.Style.space(5)
 
-                Button {
-                  visible: card.local
-                  text: root.favorites.includes(card.itemId) ? "★" : "☆"
-                  tooltipText: root.translations.t(root.favorites.includes(card.itemId) ? "removeFavorite" : "addFavorite")
-                  foreground: root.favorites.includes(card.itemId) ? Commons.Color.accent : root.palette.text
-                  focusable: true
-                  enabled: !root.favoritesBusy
-                  onClicked: root.favoriteRequested(card.itemId)
-                }
+                  Button {
+                    Layout.fillWidth: true
+                    text: card.converting && root.applyProgress !== ""
+                      ? "~" + root.applyProgress + "%"
+                      : card.converting ? root.translations.t("converting")
+                      : card.busy && root.downloadMessage === "downloading" && root.downloadProgress !== ""
+                      ? "~" + root.downloadProgress + "%"
+                      : root.translations.t(card.busy ? root.downloadMessage
+                        : root.isUnsupported(card.modelData) ? "unsupportedShort"
+                        : card.modelData.missing ? "videoMissing" : card.playing ? "reapply" : card.local ? "apply" : root.downloadLabel(card.itemId))
+                    focusable: true
+                    bordered: true
+                    foreground: card.playing ? Commons.Color.accent : root.palette.text
+                    enabled: !root.settingsBusy && !card.modelData.missing && !root.isUnsupported(card.modelData) && !root.applying
+                      && (card.local || !root.queuedIds.includes(card.itemId))
+                    onClicked: root.itemRequested(card.itemId, card.local)
+                  }
 
-                Button {
-                  text: card.converting && root.applyProgress !== ""
-                    ? "~" + root.applyProgress + "%"
-                    : card.converting ? root.translations.t("converting")
-                    : card.busy && root.downloadMessage === "downloading" && root.downloadProgress !== ""
-                    ? "~" + root.downloadProgress + "%"
-                    : root.translations.t(card.busy ? root.downloadMessage
-                      : root.isUnsupported(card.modelData) ? "unsupportedShort"
-                      : card.modelData.missing ? "videoMissing" : card.playing ? "reapply" : card.local ? "apply" : root.downloadLabel(card.itemId))
-                  focusable: true
-                  bordered: true
-                  enabled: !root.settingsBusy && !card.modelData.missing && !root.isUnsupported(card.modelData) && !root.applying
-                    && (card.local || !root.queuedIds.includes(card.itemId))
-                  onClicked: root.itemRequested(card.itemId, card.local)
-                }
+                  Button {
+                    visible: card.local
+                    text: "+"
+                    tooltipText: root.translations.t("manageMembership")
+                    enabled: !root.videoBusy
+                    onClicked: collectionsPanel.show(card.itemId)
+                  }
 
-                Button {
-                  visible: card.converting
-                  text: "×"
-                  tooltipText: root.translations.t("cancelConversion")
-                  focusable: true
-                  onClicked: root.cancelRequested()
-                }
+                  Button {
+                    visible: card.local
+                    text: root.favorites.includes(card.itemId) ? "★" : "☆"
+                    tooltipText: root.translations.t(root.favorites.includes(card.itemId) ? "removeFavorite" : "addFavorite")
+                    foreground: root.favorites.includes(card.itemId) ? Commons.Color.accent : root.palette.text
+                    focusable: true
+                    enabled: !root.favoritesBusy
+                    onClicked: root.favoriteRequested(card.itemId)
+                  }
 
-                Button {
-                  iconText: card.modelData.personal ? "×" : "󰏌"
-                  tooltipText: root.translations.t(card.modelData.personal ? "removeVideo" : "openSteam")
-                  focusable: true
-                  enabled: !card.modelData.personal || (!card.playing && !root.videoBusy && !root.applying)
-                  onClicked: {
-                    if (card.modelData.personal) root.videoRequested("remove-video", card.itemId)
-                    else root.openSteamRequested(card.itemId)
+                  Button {
+                    visible: card.converting
+                    text: "×"
+                    tooltipText: root.translations.t("cancelConversion")
+                    focusable: true
+                    onClicked: root.cancelRequested()
+                  }
+
+                  Button {
+                    iconText: card.modelData.personal ? "×" : "󰏌"
+                    tooltipText: root.translations.t(card.modelData.personal ? "removeVideo" : "openSteam")
+                    focusable: true
+                    enabled: !card.modelData.personal || (!card.playing && !root.videoBusy && !root.applying)
+                    onClicked: {
+                      if (card.modelData.personal) root.videoRequested("remove-video", card.itemId)
+                      else root.openSteamRequested(card.itemId)
+                    }
                   }
                 }
               }
@@ -810,40 +900,76 @@ FloatingWindow {
 
       RowLayout {
         Layout.fillWidth: true
+        visible: !!root.resources.count || !!root.resources.overlap
         spacing: Commons.Style.space(6)
+
+        Item { Layout.fillWidth: true }
+
+        Rectangle {
+          visible: !!root.resources.overlap
+          implicitWidth: overlapChip.implicitWidth + Commons.Style.space(16)
+          implicitHeight: overlapChip.implicitHeight + Commons.Style.space(6)
+          radius: height / 2
+          color: Commons.Util.alpha(Commons.Color.warning, 0.12)
+          border.width: 1
+          border.color: Commons.Util.alpha(Commons.Color.warning, 0.45)
+          RowLayout {
+            id: overlapChip
+            anchors.centerIn: parent
+            spacing: Commons.Style.space(5)
+            Label {
+              text: "⚠"
+              color: Commons.Color.warning
+              font.pixelSize: root.typeScale.bodySmall
+            }
+            Label {
+              text: root.translations.t("rendererOverlap")
+              color: Commons.Color.warning
+              font.pixelSize: root.typeScale.bodySmall
+            }
+          }
+        }
+
+        ResourceChip {
+          visible: root.resources.fb !== undefined
+          label: "VRAM"
+          value: Commons.I18n.formatNumber(root.resources.fb) + " MiB"
+        }
+        ResourceChip {
+          visible: root.resources.sm !== undefined
+          label: "GPU"
+          value: root.resources.sm + "%"
+        }
+        ResourceChip {
+          visible: root.resources.dec !== undefined
+          label: root.translations.t("decoderLabel")
+          value: root.resources.dec + "%"
+        }
+        ResourceChip {
+          visible: root.resources.ram !== undefined
+          label: "RAM"
+          value: Commons.I18n.formatNumber(root.resources.ram) + " MiB"
+        }
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Commons.Style.space(8)
 
         Label {
           Layout.fillWidth: true
           text: root.statusMessage && root.rows.length ? root.statusText()
             : root.activeItem ? root.translations.t("activeWallpaper").arg(root.activeItem.title)
             : root.translations.t("inactiveWallpaper")
-          color: root.statusWarning && root.rows.length ? Commons.Color.warning : Commons.Color.muted
+          color: root.statusWarning && root.rows.length ? Commons.Color.warning
+            : root.activeItem && !root.statusMessage ? Commons.Color.accent : Commons.Color.muted
           elide: Text.ElideRight
-        }
-
-        Label {
-          visible: !!root.resources.overlap
-          text: root.translations.t("rendererOverlap")
-          color: Commons.Color.warning
-        }
-
-        Label {
-          visible: !!root.resources.count
-          color: Commons.Color.foreground
-          text: {
-            const r = root.resources
-            const parts = []
-            if (r.fb !== undefined) parts.push("VRAM " + Commons.I18n.formatNumber(r.fb) + " MiB")
-            if (r.sm !== undefined) parts.push("GPU " + r.sm + "%")
-            if (r.dec !== undefined) parts.push(root.translations.t("decoderUsage").arg(r.dec))
-            if (r.ram !== undefined) parts.push("RAM " + Commons.I18n.formatNumber(r.ram) + " MiB")
-            return parts.join("  ·  ")
-          }
         }
 
         Button {
           visible: root.online
           text: root.translations.t("previous")
+          bordered: true
           focusable: true
           enabled: root.page > 1 && !root.catalogBusy
           onClicked: root.pageRequested(root.page - 1)
@@ -858,6 +984,7 @@ FloatingWindow {
         Button {
           visible: root.online
           text: root.translations.t("next")
+          bordered: true
           focusable: true
           enabled: root.page < 100 && root.catalogRows.length > 0 && !root.catalogBusy
           onClicked: root.pageRequested(root.page + 1)
@@ -867,10 +994,88 @@ FloatingWindow {
   }
 
   component CatalogTab: Button {
+    id: tab
     property bool current: false
     focusable: true
+    selected: current
+    bordered: current
     foreground: current ? Commons.Color.accent : root.palette.text
-    background: current ? Qt.tint(root.color, Qt.alpha(Commons.Color.accent, 0.18)) : "transparent"
+    color: tab.current
+      ? (tab.hot || tab.activeFocus
+        ? Commons.Style.pressedFillFor(Commons.Color.accent, Commons.Color.accent, Commons.Color.urgent)
+        : Commons.Style.selectedFillFor(Commons.Color.accent, Commons.Color.accent, Commons.Color.urgent))
+      : (tab.hot || tab.activeFocus
+        ? Commons.Style.hoverFillFor(root.palette.text, Commons.Color.accent, Commons.Color.urgent)
+        : "transparent")
+    Rectangle {
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: Commons.Style.space(2)
+      width: Math.max(0, Math.min(parent.width - Commons.Style.space(16), Commons.Style.space(36)))
+      height: Math.max(1, Commons.Style.space(2))
+      radius: height / 2
+      color: Commons.Color.accent
+      visible: tab.current
+    }
+  }
+
+  component OverlayButton: Rectangle {
+    id: overlay
+    property string text: ""
+    property string tooltipText: ""
+    readonly property bool hot: overlayHover.hovered && overlay.enabled
+    signal clicked()
+    implicitWidth: button.implicitWidth
+    implicitHeight: button.implicitHeight
+    radius: height / 2
+    color: Commons.Util.alpha(Commons.Color.background, overlay.hot ? 0.94 : 0.80)
+    border.width: 1
+    border.color: overlay.hot ? Commons.Color.accent : Commons.Util.alpha(Commons.Color.foreground, 0.35)
+    opacity: overlay.enabled ? 1 : 0.55
+    Behavior on color { ColorAnimation { duration: Commons.Style.duration(120) } }
+    Behavior on border.color { ColorAnimation { duration: Commons.Style.duration(120) } }
+    HoverHandler { id: overlayHover }
+
+    Button {
+      id: button
+      anchors.fill: parent
+      text: overlay.text
+      tooltipText: overlay.tooltipText
+      enabled: overlay.enabled
+      bordered: false
+      background: "transparent"
+      foreground: Commons.Color.foreground
+      onClicked: overlay.clicked()
+    }
+  }
+
+  component ResourceChip: Rectangle {
+    id: chip
+    property string label: ""
+    property string value: ""
+    implicitWidth: chipRow.implicitWidth + Commons.Style.space(16)
+    implicitHeight: chipRow.implicitHeight + Commons.Style.space(6)
+    radius: height / 2
+    color: Commons.Util.alpha(Commons.Color.foreground, 0.05)
+    border.width: 1
+    border.color: Commons.Util.alpha(Commons.Color.foreground, 0.12)
+
+    RowLayout {
+      id: chipRow
+      anchors.centerIn: parent
+      spacing: Commons.Style.space(4)
+      Label {
+        text: chip.label
+        color: Commons.Color.muted
+        font.pixelSize: root.typeScale.bodySmall
+      }
+      Label {
+        text: chip.value
+        color: root.palette.text
+        font.bold: true
+        font.pixelSize: root.typeScale.bodySmall
+      }
+    }
   }
 
   component Label: Text {

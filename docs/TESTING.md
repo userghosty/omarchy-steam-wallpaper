@@ -140,6 +140,25 @@ skip and removal of waiting items. For a live check, queue two different items,
 close and reopen the catalog and confirm that the second starts after the first.
 A shell restart clears the in-memory queue.
 
+### Interface polish (unreleased)
+
+The catalog and settings windows were rendered in an isolated Quickshell
+instance with the shell's `qs` import path and checked at `1366x768` and
+`1920x1080`. The fixture covered online and offline tabs, active wallpaper
+badge and border, long card titles, light and dark previews, the Optimize and
+info overlay buttons, resource chips with an overlap warning, and the grouped
+settings sections. The isolated config only displays the windows and does not
+touch the desktop wallpaper.
+
+For a manual check, apply a wallpaper and confirm its card is highlighted with
+the badge, hover a card for the border and scale feedback, and verify that
+Optimize and info remain readable over both light and dark thumbnails. Switch
+between Catalog, Downloaded, Favorites, History and My wallpapers and check the
+active tab. In Settings, read the hints for FPS, quality, fullscreen/gaming
+mode and the cache; save, reopen, and verify the values persist. Clear the
+cache from Settings and confirm unused copies disappear while the active video
+keeps playing.
+
 ### Settings window
 
 Open Settings from My wallpapers, change FPS and a scene option, then cancel.

@@ -4,6 +4,7 @@
 
 - Restrict FFprobe and FFmpeg to local video inputs on playback and import. Use generated clips for personal previews and video-only cache files for playback.
 - Animate visible Workshop GIFs before download. Choose automatic, hover-only or static thumbnails in Settings.
+- Refine the catalog and settings windows: readable overlay buttons on any preview, a separate title row and larger footer buttons on cards, hover feedback, an active wallpaper badge and accent border, clearer active tabs and grouped filters, resource usage chips, and settings sections with explanations for FPS, quality, gaming mode and the video cache.
 
 ## 1.8.0
 
