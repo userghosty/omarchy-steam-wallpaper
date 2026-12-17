@@ -338,6 +338,10 @@ Ui.BarWidget {
     onVideoRequested: function(action, value) {
       if (videoProc.running) return
       root.applyMessage = ""
+      if (action === "optimize") {
+        catalog.optimizedId = ""
+        catalog.optimizationMessage = "optimizing"
+      }
       videoProc.command = ["python", root.script, action, value]
       videoProc.running = true
     }
@@ -530,7 +534,14 @@ Ui.BarWidget {
 
   Process {
     id: videoProc
+    stdout: StdioCollector { id: videoResult }
     onExited: function(code) {
+      if (command[2] === "optimize") {
+        catalog.optimizedId = code === 0 ? videoResult.text.trim() : ""
+        catalog.optimizationMessage = code === 0 ? "optimizedReady" : code === 2 ? "noEmbeddedVideo" : "optimizationFailed"
+        if (code === 0) root.refreshLibrary()
+        return
+      }
       if (code !== 0) {
         root.applyMessage = command[2] === "import-video" ? "importFailed" : "removeFailed"
         return

@@ -93,6 +93,8 @@ FloatingWindow {
   property var favorites: []
   property bool favoritesOnly: false
   property bool personalOnly: false
+  property string optimizationMessage: ""
+  property string optimizedId: ""
   property bool videoBusy: false
   property bool historyOnly: false
   property var historyIds: []
@@ -489,6 +491,28 @@ FloatingWindow {
         Item { Layout.fillWidth: true }
       }
 
+      RowLayout {
+        Layout.fillWidth: true
+        visible: root.optimizationMessage !== ""
+        Label {
+          Layout.fillWidth: true
+          wrapMode: Text.Wrap
+          text: root.optimizationMessage ? strings.t(root.optimizationMessage) : ""
+        }
+        Button {
+          visible: root.optimizedId !== "" && root.optimizationMessage === "optimizedReady"
+          text: strings.t("apply")
+          enabled: !root.applying && !root.videoBusy
+          onClicked: root.itemRequested(root.optimizedId, true)
+        }
+        Button {
+          visible: root.optimizationMessage !== "optimizing"
+          text: "×"
+          tooltipText: strings.t("close")
+          onClicked: root.optimizationMessage = ""
+        }
+      }
+
       Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -596,6 +620,27 @@ FloatingWindow {
                     ? Commons.Util.fileUrl(card.modelData.file) : ""
                   imageUrl: onlinePreview.thumbnail ? onlinePreview.thumbnail.fullSource : preview.source
                   onClicked: root.openPreview(videoUrl.toString(), imageUrl.toString())
+                }
+
+                RowLayout {
+                  visible: !root.online && card.local && card.modelData.kind === "scene"
+                  anchors.top: parent.top
+                  anchors.right: parent.right
+                  anchors.margins: Commons.Style.space(6)
+                  spacing: Commons.Style.space(4)
+                  Button {
+                    text: strings.t("optimize")
+                    bordered: true
+                    enabled: !root.videoBusy && !root.applying
+                    onClicked: root.videoRequested("optimize", card.itemId)
+                  }
+                  Button {
+                    text: "ⓘ"
+                    bordered: true
+                    tooltipText: strings.t("optimizeHelp")
+                    enabled: !root.videoBusy
+                    onClicked: root.optimizationMessage = "optimizeHelp"
+                  }
                 }
               }
 

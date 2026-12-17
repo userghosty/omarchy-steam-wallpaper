@@ -100,6 +100,19 @@ def main():
             if not shutil.which(program):
                 print(program)
         return ExitCode.SUCCESS
+    if action == "optimize" and len(sys.argv) == 3:
+        from core.wallpaper.optimize import NoVideo, optimize
+        key = sys.argv[2]
+        if not library.ITEM_ID.fullmatch(key):
+            raise ValueError("Invalid Workshop ID")
+        rows = library.items(library.steam_apps(load_settings(config)), key)
+        if not rows or rows[0]["kind"] != "scene":
+            return ExitCode.UNSUPPORTED
+        try:
+            print(optimize(state, rows[0]))
+        except NoVideo:
+            return ExitCode.UNSUPPORTED
+        return ExitCode.SUCCESS
     if action == "list":
         rows = library.items(library.steam_apps(load_settings(config)))
         for item in local.items(state):
