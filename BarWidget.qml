@@ -752,7 +752,9 @@ Ui.BarWidget {
       root.applyMessage = code === 0 ? "" : code === 2 ? "unsupported"
         : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError"
         : code === 10 ? "rendererOptionsUnsupported" : code === 11 ? "cancelled"
-        : code === 12 ? "videoTimeout" : code === 13 ? "favoritesEmpty" : "error"
+        : code === 12 ? "videoTimeout" : code === 13 ? "favoritesEmpty"
+        : code === 14 ? "playbackFailed" : code === 15 ? "omarchyUnavailable"
+        : code === 16 ? "wallpaperMissing" : "error"
       statusProc.running = true
       root.refreshCache()
       if (root.applyMessage && !root.catalogOpen)

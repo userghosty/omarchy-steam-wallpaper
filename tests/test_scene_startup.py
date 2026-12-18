@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from core.wallpaper import playback as backend
+from fake_desktop import FakeDesktop
 
 
 class FakeCommands:
@@ -60,8 +61,11 @@ class SceneStartupTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.wallpaper = backend.Wallpaper({})
+        self.wallpaper = backend.Wallpaper({}, desktop=FakeDesktop())
         self.wallpaper.startup_interval = 0
+        for name in ("poll_interval", "video_timeout", "transition_timeout",
+                     "layer_timeout", "reconcile_timeout", "background_timeout"):
+            setattr(self.wallpaper, name, 0)
         environment = patch.dict(os.environ, {
             "XDG_RUNTIME_DIR": str(self.root),
             "WAYLAND_DISPLAY": "wayland-test",

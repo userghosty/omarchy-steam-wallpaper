@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Confirm the requested still, video or scene is actually playing on every monitor before reporting success or saving state; roll back to the previous wallpaper after a failed switch and recover after a shell restart or temporary Omarchy/OWE outage.
+- Reconcile manual external background changes without overwriting them, keep native Omarchy theme intro/loop playback working, and show translated errors for playback, missing Omarchy and missing wallpaper sources.
+- Use a plain backdrop copy for scene wallpapers so native theme intros do not conflict with the scene renderer, and recognize the portable renderer's `desktop` layer namespace.
 - Restrict FFprobe and FFmpeg to local video inputs on playback and import. Use generated clips for personal previews and video-only cache files for playback.
 - Animate visible Workshop GIFs before download. Choose automatic, hover-only or static thumbnails in Settings.
 - Refine the catalog and settings windows: readable overlay buttons on any preview, a separate title row and larger footer buttons on cards, hover feedback, an active wallpaper badge and accent border, clearer active tabs and grouped filters, resource usage chips, and settings sections with explanations for FPS, quality, gaming mode and the video cache.

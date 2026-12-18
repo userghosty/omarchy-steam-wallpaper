@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from core.wallpaper import local, playback as backend
+from core.wallpaper.desktop import DesktopUnavailable, PlaybackFailed, WallpaperMissing
 from core.wallpaper.state import WALLPAPER_ID
 from core.wallpaper.renderer import UnsupportedRendererOptions
 from core.wallpaper.video import CacheBusy, ConversionCancelled
@@ -171,6 +172,15 @@ def run():
     except ConfigError as error:
         print(f"Configuration error: {error}", file=sys.stderr)
         sys.exit(ExitCode.INVALID_CONFIG)
+    except WallpaperMissing as error:
+        print(f"Wallpaper missing: {error}", file=sys.stderr)
+        sys.exit(ExitCode.WALLPAPER_MISSING)
+    except PlaybackFailed as error:
+        print(f"Playback failed: {error}", file=sys.stderr)
+        sys.exit(ExitCode.PLAYBACK_FAILED)
+    except DesktopUnavailable as error:
+        print(f"Omarchy unavailable: {error}", file=sys.stderr)
+        sys.exit(ExitCode.OMARCHY_UNAVAILABLE)
     except (OSError, UnicodeError, ValueError, RuntimeError, KeyError, EOFError, subprocess.SubprocessError) as error:
         print(f"Plugin error: {error}", file=sys.stderr)
         sys.exit(ExitCode.FAILURE)

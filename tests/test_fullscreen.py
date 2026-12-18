@@ -16,6 +16,8 @@ class FullscreenTests(unittest.TestCase):
         self.current = "original.mp4"
         self.player.current.side_effect = lambda: self.current
         self.player.set_background.side_effect = lambda path: setattr(self, "current", str(path))
+        self.player.activate_static.side_effect = lambda path: setattr(self, "current", str(path))
+        self.player.activate_video.side_effect = lambda path: setattr(self, "current", str(path))
         self.player.restore_target.side_effect = lambda path: path
         self.state = {"target": self.current, "kind": "video", "id": "123"}
         self.player.read_playback.return_value = self.state

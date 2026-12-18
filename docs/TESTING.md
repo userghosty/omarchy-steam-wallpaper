@@ -25,6 +25,52 @@ Use the Qt 6 tools on Omarchy to check QML without rewriting source files. The t
 )
 ```
 
+### Verified playback and recovery (unreleased)
+
+`tests/test_playback_regressions.py` adds 54 isolated regression tests using
+temporary directories and the in-memory `tests/fake_desktop.py` adapter. They
+cover successful video apply and readiness polling; static/video conflicts;
+renderer and pause fields; multi-monitor conflicts; static layer cleanliness;
+native Omarchy theme intro/loop verification; rollback for static, video and
+scene failures; missing sources and prepared copies; Omarchy IPC, shell and OWE
+unavailability; shell-restart reconciliation; temporary unavailability; scene
+restart; manual background changes (including animated theme stills keeping
+the shell suspended and a plain still releasing suspension once); lock
+contention and no repeated reconciliation; reapply; the static/video/scene
+transition matrix; fullscreen game, pause, continue and manual-change handling;
+CLI exit-code mapping; translations and widget error mappings; and imported or
+optimized local videos. The full suite runs 174 tests:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+On 2026-12-18 the same checkout was checked live against Omarchy with a single
+eDP-1 monitor and a baseline Steam video (3700102515):
+
+- Toggling to the theme still `1-totoro.webp` waited for and accepted its native
+  OWE intro and loop clips, then applying the video again restored verified
+  playback.
+- Applying scene `3151551777` succeeded with `linux-wallpaperengine`'s portable
+  `desktop` layer, the scene service active and a plain `scene-backdrop.webp`
+  behind it. Reapplying the scene succeeded; toggling off restored the theme
+  still (with its intro/loop) and toggling back reactivated the scene.
+- A separate native `omarchy theme bg set` to `2-waves.webp` was left untouched
+  by `plugin.py status`, kept its intro playing and kept the shell suspended.
+  Switching manually to the plain `omarchy.webp` was also left untouched and
+  released suspension without repeated calls.
+- Clearing shell suspension and later running `omarchy restart shell` left the
+  video layer behind the shell layer; `plugin.py status` reconciled suspension
+  and reported 3700102515 again. The original background link and
+  `playback.json` were restored byte-for-byte afterwards.
+
+Still unverified live after these changes: an actual multi-monitor conflict,
+power-saving/battery and fullscreen game/pause transitions (covered by the
+automated suite), temporary OWE/Omarchy outages during an active switch, and an
+optimized scene copy or imported local video cycle (covered by tests and
+earlier manual checks). The installed plugin was not replaced; live checks ran
+the checkout directly and the installed plugin remains unchanged.
+
 Before a release, also check the interface in Omarchy, a clean installation, SteamCMD sign-in and downloading, and applying and restoring both videos and scenes. For favorites, star a downloaded wallpaper, reopen the catalog, and restart the shell to confirm the star and the Favorites tab still reflect the saved list. These manual checks require a suitable Omarchy environment and Steam account; they are not covered by the automated suite.
 
 On Omarchy 4.6.1, the public catalog returned real Workshop items and the

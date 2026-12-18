@@ -62,7 +62,7 @@ def resume(player, marker, saved, state):
         if state["kind"] == "video":
             target = str(player.restore_target(state["target"]))
             if player.current() == saved["poster"]:
-                player.set_background(target)
+                player.activate_video(target)
                 if target != state["target"]:
                     save_state(player.playback, dict(state, target=target))
         else:
@@ -102,11 +102,15 @@ def sync(player, fullscreen):
                 return
             save_state(marker, dict(mode=mode, playback=state, poster=str(poster)))
             try:
-                player.set_background(poster)
+                if state["kind"] == "scene":
+                    player.stop_scene()
+                player.activate_static(poster)
             except Exception:
-                if player.current() != str(poster):
+                try:
+                    player.restore_previous(state["target"], state["id"], state["kind"],
+                                            player.previous_scene_config(state))
                     marker.unlink(missing_ok=True)
+                except Exception:
+                    pass
                 raise
-            if state["kind"] == "scene":
-                player.stop_scene()
             release_parked_renderer(poster)

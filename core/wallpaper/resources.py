@@ -10,7 +10,7 @@ def renderer_layers(monitors):
     overlap = False
     for monitor in monitors.values():
         local = {layer["pid"] for layers in monitor["levels"].values() for layer in layers
-                 if layer.get("namespace") in ("owe-background", "linux-wallpaperengine")
+                 if layer.get("namespace") in ("owe-background", "linux-wallpaperengine", "desktop")
                  and isinstance(layer.get("pid"), int) and layer["pid"] > 0}
         overlap |= len(local) > 1
         pids.update(local)

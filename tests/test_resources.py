@@ -12,6 +12,8 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(renderer_layers(screens), ({42, 43}, False))
         screens["B"]["levels"]["1"].append(video)
         self.assertEqual(renderer_layers(screens), ({42, 43}, True))
+        screens["B"]["levels"]["1"][0]["namespace"] = "desktop"
+        self.assertEqual(renderer_layers(screens), ({42, 43}, True))
 
     def test_gpu_columns_and_missing_measurements(self):
         data = """# gpu pid type sm dec fb command

@@ -4,6 +4,10 @@
 
 Version 1.8.0 includes hover and full-screen previews, local collections, a sequential download queue, a settings window and an optional video cache limit. The queue lives in the widget and resets when the shell restarts. The plugin runs as an Omarchy bar widget and opens a separate Workshop catalog window on right-click. Left-click toggles the selected wallpaper and the previous background.
 
+Playback now verifies the desktop before reporting success or saving state and rolls back failed switches. It confirms the background link, layers on every active monitor, OWE readiness and render status for videos, native Omarchy theme intro/loop clips for animated theme stills, and the scene service plus renderer layer (`linux-wallpaperengine` or the portable release's `desktop` namespace). `status` performs one lock-protected reconciliation: matching wallpapers recover after a shell restart or temporary outage, while manual external changes are preserved. Scene activation uses a plain copy of a theme still with intro/loop clips in the plugin state directory so native theme intros do not collide with the scene renderer. Playback, missing-Omarchy and missing-source errors map to exit codes 14–16 with English and Russian widget messages.
+
+On 2026-12-18 the checkout was verified live with a baseline video: theme still intro/loop toggle, video apply, scene apply/reapply/toggle, manual animated and plain background changes, forced shell unsuspend and `omarchy restart shell` recovery. The baseline link and `playback.json` were restored afterwards. The installed plugin was not replaced. See [TESTING.md](TESTING.md) for the automated and live coverage and remaining live checks.
+
 The catalog supports search, downloaded wallpapers, type and age-rating filters, and online genre and resolution filters. Steam supplies the tags and can restrict the results it returns. Local downloads can be filtered by type.
 
 Downloaded wallpapers can be marked with a star and collected in the Favorites tab. The list is stored in the plugin state directory. Commit `3eaf072` added this feature; it is listed under `1.6.0` in the changelog.

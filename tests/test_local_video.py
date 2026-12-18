@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from core.wallpaper import local, video
 from core.wallpaper.playback import Wallpaper
+from fake_desktop import FakeDesktop
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
@@ -43,13 +44,25 @@ class LocalVideoTests(unittest.TestCase):
         source = self.video("mp4")
         key = local.import_video(self.state, str(source))
         (self.state / "favorites.json").write_text(json.dumps([key]))
-        player = Wallpaper({})
+        fake = FakeDesktop()
+        player = Wallpaper({}, desktop=fake)
         player.state = self.state
         player.playback = self.state / "playback.json"
         player.background = self.root / "original.jpg"
         player.background.touch()
-        player.set_background = lambda path: setattr(player, "background", Path(path))
-        player.stop_scene = lambda: None
+        fake.set_media(str(player.background.resolve()))
+        for name in ("poll_interval", "video_timeout", "transition_timeout",
+                     "layer_timeout", "reconcile_timeout", "background_timeout"):
+            setattr(player, name, 0)
+
+        def set_background(path):
+            resolved = str(Path(path).resolve())
+            player.background = Path(resolved)
+            fake.set_media(resolved)
+
+        player.set_background = set_background
+        player.scene_active = lambda: fake.scene_service
+        player.stop_scene = lambda: fake.stop_scene()
         with patch("core.wallpaper.playback.prepare_video", return_value=str(source)) as prepare:
             self.assertEqual(player.run("next-favorite"), 0)
             prepare.assert_called_once_with(str(source), self.state, personal=True)
@@ -70,12 +83,16 @@ class LocalVideoTests(unittest.TestCase):
         source = self.video("mp4")
         key = local.import_video(self.state, str(source))
         (self.state / "favorites.json").write_text(json.dumps([key]))
-        player = Wallpaper({})
+        fake = FakeDesktop()
+        player = Wallpaper({}, desktop=fake)
         player.state = self.state
         player.playback = self.state / "playback.json"
         original = self.root / "original.jpg"
         original.touch()
         player.current = lambda: str(original)
+        for name in ("poll_interval", "video_timeout", "transition_timeout",
+                     "layer_timeout", "reconcile_timeout", "background_timeout"):
+            setattr(player, name, 0)
         source.write_bytes(b"not a video")
         with patch.object(player, "set_background") as switch, patch.object(player, "stop_scene") as stop:
             for action in ("apply", "next-favorite", "random-favorite"):
