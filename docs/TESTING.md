@@ -213,3 +213,32 @@ verify the values after reopening the catalog. Check that the selected tab
 and search text survive closing Settings. Use Reapply on an active card to
 test the new values. Clearing unused cache files is an immediate action
 independent of Save and Cancel.
+
+### Laptop fullscreen measurements, 2026-12-18
+
+One eDP-1 output, 15 FPS/full settings, fullscreen foot window. Each sample
+lasted 15 seconds. CPU is per core, GFX and DEC are AMD DRM engine time
+deltas over wall time, deduplicated by client ID for background-layer PIDs.
+RSS and DRM VRAM are end snapshots in MiB. A parked OWE layer was also
+present during the first scene runs. Dashes mean no renderer layer to sample.
+
+| Media and mode | PIDs | CPU % | GFX % | DEC % | RSS | VRAM |
+|---|---:|---:|---:|---:|---:|---:|
+| Optimized 3585875739 visible | 1 | 3.93 | 4.73 | 4.96 | 192.5 | 39.5 |
+| Video pause | 1 | 0 | 0 | 0 | 192.2 | 39.5 |
+| Video continue | 1 | 1.60 | 0 | 1.67 | 186.1 | 47.0 |
+| Video game | 0 | — | — | — | — | — |
+| Video restored | 1 | 6.26 | 4.11 | 4.76 | 182.0 | 94.2 |
+| Scene 3151551777 visible | 2 | 17.11 | 47.23 | 0 | 490.0 | 157.5 |
+| Scene pause | 2 | 1.27 | 0 | 0 | 501.5 | 165.1 |
+| Scene continue | 2 | 15.51 | 43.68 | 0 | 497.3 | 189.0 |
+| Scene game | 0 | — | — | — | — | — |
+| Scene restored | 1 | 17.25 | 47.49 | 0 | 333.3 | 160.1 |
+
+These compare modes, not a speedup attributable to the patch. Native pause
+already stopped decoding. The installed widget remained unchanged; checkout
+CLI sync was also invoked during mode tests. OWE resumed on switching away
+from the covered workspace. Game restore checks succeeded after about 2 s
+(video) and 5.6 s (scene), including test delays and CLI checks. Multiple
+monitors and IPC failures were simulated. Test the updated QML in a live bar
+after installation.

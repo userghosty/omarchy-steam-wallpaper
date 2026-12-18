@@ -7,6 +7,7 @@ import time
 import subprocess
 from pathlib import Path
 
+from core.wallpaper.desktop import DesktopUnavailable
 from core.wallpaper.options import load
 from core.wallpaper.state import read_state, save_state
 from core.wallpaper.video import LOCAL_INPUT, state_lock
@@ -16,9 +17,25 @@ def fullscreen_visible():
     def query(command):
         return json.loads(subprocess.check_output(["hyprctl", command, "-j"], timeout=3))
 
-    visible = {screen["activeWorkspace"]["id"] for screen in query("monitors")}
-    return any(window.get("fullscreen") == 2 and window["workspace"]["id"] in visible
-               and window.get("mapped") and not window.get("hidden") for window in query("clients"))
+    # The poster and the renderer are global. Never unload them for just
+    # one covered output. A special workspace sits above its regular one.
+    try:
+        visible = set()
+        for screen in query("monitors"):
+            if screen.get("disabled") or screen.get("dpmsStatus") is False:
+                continue
+            if screen.get("mirrorOf") not in (None, "", "none"):
+                continue
+            special = screen.get("specialWorkspace") or {}
+            visible.add(special.get("id") or screen["activeWorkspace"]["id"])
+        if not visible:
+            raise DesktopUnavailable("No visible Hyprland outputs")
+        covered = {window["workspace"]["id"] for window in query("clients")
+                   if window.get("fullscreen") == 2 and window.get("mapped")
+                   and not window.get("hidden")}
+        return visible.issubset(covered)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
+        raise DesktopUnavailable("Cannot determine fullscreen state") from error
 
 
 def video_frame(source, path):

@@ -22,6 +22,8 @@ Window {
   readonly property var themePalette: Commons.Color.popups
   property string languageChoice: "system"
   property string previewMode: "always"
+  property string mouseScroll: "1"
+  property string touchpadScroll: "1"
   property string fps: "30"
   property string quality: "full"
   property var draft: ({})
@@ -33,10 +35,12 @@ Window {
   property bool cacheActive: false
   property bool canClear: false
   property string cacheStatus: ""
-  signal saved(string fps, string quality, var options, int limit, string mode, string language)
+  signal saved(string fps, string quality, var options, int limit, string mode, string language, string mouse, string touchpad)
   signal clearRequested()
 
-  function open(savedFps, savedQuality, options, savedLimit, mode) {
+  function open(savedFps, savedQuality, options, savedLimit, mode, mouse, touchpad) {
+    mouseScroll = mouse
+    touchpadScroll = touchpad
     languageChoice = strings.preference
     previewMode = mode
     limit = savedLimit
@@ -48,7 +52,7 @@ Window {
   }
 
   function save() {
-    saved(fps, quality, draft, limit, previewMode, languageChoice)
+    saved(fps, quality, draft, limit, previewMode, languageChoice, mouseScroll, touchpadScroll)
     hide()
   }
 
@@ -96,6 +100,26 @@ Window {
               value: root.previewMode
               options: ["always", "hover", "off"].map(v => ({ value: v, label: root.strings.t("preview_" + v) }))
               onChanged: v => root.previewMode = v
+            }
+          }
+        }
+
+        Section {
+          title: root.strings.t("scrollSettings")
+          Repeater {
+            model: ["mouse", "touchpad"]
+            delegate: RowLayout {
+              id: scrollRow
+              required property string modelData
+              Layout.fillWidth: true
+              Label { text: root.strings.t(scrollRow.modelData === "mouse" ? "scrollMouse" : "scrollTouchpad"); Layout.fillWidth: true }
+              Dropdown {
+                Layout.preferredWidth: Commons.Style.space(230)
+                showLabel: false
+                value: scrollRow.modelData === "mouse" ? root.mouseScroll : root.touchpadScroll
+                options: ["0.5", "0.75", "1", "1.5", "2", "3"].map(v => ({ value: v, label: Math.round(Number(v) * 100) + "%" }))
+                onChanged: v => { if (scrollRow.modelData === "mouse") root.mouseScroll = v; else root.touchpadScroll = v }
+              }
             }
           }
         }

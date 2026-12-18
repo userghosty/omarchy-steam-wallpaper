@@ -65,3 +65,37 @@ class FullscreenTests(unittest.TestCase):
                     [{"workspace": {"id": workspace}, "fullscreen": mode, "mapped": True}]]
             with patch("subprocess.check_output", side_effect=list(map(json.dumps, data))):
                 self.assertEqual(fullscreen_visible(), expected)
+
+    def test_global_game_mode_requires_all_outputs_covered(self):
+        monitors = [{"activeWorkspace": {"id": i}} for i in [1, 2]]
+        clients = [{"workspace": {"id": i}, "fullscreen": 2, "mapped": True} for i in [1, 2]]
+        for windows, expected in [([], False), (clients[:1], False), (clients, True),
+                                  ([clients[0], dict(clients[1], hidden=True)], False),
+                                  ([clients[0], dict(clients[1], fullscreen=1)], False)]:
+            with patch("subprocess.check_output", side_effect=[json.dumps(monitors), json.dumps(windows)]):
+                self.assertEqual(fullscreen_visible(), expected)
+
+    def test_special_workspace_covers_regular_workspace(self):
+        monitors = [{"activeWorkspace": {"id": 1}, "specialWorkspace": {"id": -99}},
+                    {"activeWorkspace": {"id": 2}, "dpmsStatus": False}]
+        for workspace in [1, -99]:
+            clients = [{"workspace": {"id": workspace}, "fullscreen": 2, "mapped": True}]
+            with patch("subprocess.check_output", side_effect=[json.dumps(monitors), json.dumps(clients)]):
+                self.assertEqual(fullscreen_visible(), workspace == -99)
+
+    def test_ipc_failure_is_not_a_fullscreen_exit(self):
+        from core.wallpaper.desktop import DesktopUnavailable
+        for result in [OSError(), "[]", "invalid"]:
+            with patch("subprocess.check_output", side_effect=[result]), self.assertRaises(DesktopUnavailable):
+                fullscreen_visible()
+
+    def test_failed_resume_can_be_retried(self):
+        sync(self.player, True)
+        self.player.activate_video.side_effect = RuntimeError("offline")
+        with self.assertRaises(RuntimeError):
+            sync(self.player, False)
+        self.assertTrue((self.player.state / "fullscreen.json").exists())
+        self.player.activate_video.side_effect = lambda path: setattr(self, "current", path)
+        sync(self.player, False)
+        self.assertEqual(self.current, self.state["target"])
+        self.assertFalse((self.player.state / "fullscreen.json").exists())

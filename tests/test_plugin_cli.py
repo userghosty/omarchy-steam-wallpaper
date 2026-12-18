@@ -43,6 +43,15 @@ esac
         return subprocess.run([sys.executable, str(PLUGIN), *args], env=self.env,
                               input=input_text, capture_output=True, text=True, timeout=10)
 
+    def test_rename_and_reset_preserve_workshop_metadata(self):
+        original = (self.item / "project.json").read_bytes()
+        self.assertEqual(self.run_plugin("rename", "123", "  Ночная сцена  ").returncode, 0)
+        row, = json.loads(self.run_plugin("list").stdout)
+        self.assertEqual((row["title"], row["originalTitle"]), ("Ночная сцена", "Example"))
+        self.assertEqual(self.run_plugin("rename", "123", "").returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("list").stdout)[0]["title"], "Example")
+        self.assertEqual((self.item / "project.json").read_bytes(), original)
+
     def test_status_json_includes_history_and_preserves_plain_status(self):
         self.assertEqual(self.run_plugin("status").stdout, "")
         result = self.run_plugin("status", "--json")
@@ -60,6 +69,8 @@ esac
         key = result.stdout.strip()
         row, = json.loads(self.run_plugin("list").stdout)
         self.assertEqual(row["workshopId"], key)
+        self.assertEqual(self.run_plugin("rename", key, "Мои обои").returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("list").stdout)[0]["title"], "Мои обои")
         preview = Path(row["file"])
         self.assertTrue(preview.is_file())
         self.assertNotEqual(preview, source)

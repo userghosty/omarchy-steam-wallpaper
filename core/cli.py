@@ -59,6 +59,23 @@ def main():
         from core.steam.thumbnail import fetch
         print(fetch(sys.argv[2]))
         return ExitCode.SUCCESS
+    if action == "scroll-speed":
+        from core.wallpaper.state import read_state, save_state
+        path = state / "scroll-speed.json"
+        if len(sys.argv) not in (2, 4):
+            raise ValueError("Invalid scroll settings")
+        values = read_state(path) if len(sys.argv) == 2 else {"mouse": sys.argv[2], "touchpad": sys.argv[3]}
+        allowed = {"0.5", "0.75", "1", "1.5", "2", "3"}
+        if not isinstance(values, dict):
+            raise ValueError("Invalid scroll settings")
+        values = {key: values.get(key, "1") for key in ("mouse", "touchpad")}
+        if any(value not in allowed for value in values.values()):
+            raise ValueError("Invalid scroll settings")
+        if len(sys.argv) == 4:
+            state.mkdir(parents=True, exist_ok=True)
+            save_state(path, values)
+        print(json.dumps(values))
+        return ExitCode.SUCCESS
     if action in {"preview-mode", "language"}:
         from core.wallpaper.state import read_state, save_state
         path = state / (action + ".json")
@@ -110,7 +127,7 @@ def main():
             if not shutil.which(program):
                 print(program)
         return ExitCode.SUCCESS
-    if action == "optimize" and len(sys.argv) == 3:
+    if (action == "optimize" and len(sys.argv) == 3) or (action == "record-scene" and len(sys.argv) in (3, 7)):
         from core.wallpaper.optimize import NoVideo, optimize
         key = sys.argv[2]
         if not library.ITEM_ID.fullmatch(key):
@@ -118,16 +135,59 @@ def main():
         rows = library.items(library.steam_apps(load_settings(config)), key)
         if not rows or rows[0]["kind"] != "scene":
             return ExitCode.UNSUPPORTED
+        if action == "record-scene":
+            from core.wallpaper.optimize import recording_tools, record_scene, scene_method
+            tools = recording_tools(backend.Wallpaper(load_settings(config)))
+            if not tools or not scene_method(rows[0]):
+                return ExitCode.UNSUPPORTED
+            import signal
+            def cancel_capture(signum, frame):
+                raise SystemExit(ExitCode.CANCELLED)
+            signal.signal(signal.SIGTERM, cancel_capture)
+            print(record_scene(state, rows[0], tools, *sys.argv[3:]))
+            return ExitCode.SUCCESS
         try:
             print(optimize(state, rows[0]))
         except NoVideo:
             return ExitCode.UNSUPPORTED
         return ExitCode.SUCCESS
+    if (action == "trim-video" and len(sys.argv) == 5) or (action == "trim-strip" and len(sys.argv) == 3):
+        from core.wallpaper.trim import edit
+        print(edit(state, sys.argv[2], sys.argv[3:]))
+        return ExitCode.SUCCESS
+    if action == "rename" and len(sys.argv) == 4:
+        from core.wallpaper.state import read_state, save_state
+        key, name = sys.argv[2], sys.argv[3].strip()
+        if not WALLPAPER_ID.fullmatch(key) or len(name) > 120 or any(ord(c) < 32 for c in name):
+            raise ValueError("Invalid wallpaper name or ID")
+        state.mkdir(parents=True, exist_ok=True)
+        with (state / "names.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            path = state / "names.json"
+            names = read_state(path)
+            if name:
+                names[key] = name
+            else:
+                names.pop(key, None)
+            save_state(path, names)
+        return ExitCode.SUCCESS
     if action == "list":
+        from core.wallpaper.trim import recording
         rows = library.items(library.steam_apps(load_settings(config)))
+        from core.wallpaper.optimize import annotate_scenes
+        annotate_scenes(rows, backend.Wallpaper(load_settings(config)))
         for item in local.items(state):
+            if recording(state, item):
+                item["recordingUrl"] = Path(item["file"]).as_uri()
             item["file"] = item.pop("previewFile")
             rows.append(item)
+        from core.wallpaper.state import read_state
+        names = read_state(state / "names.json")
+        for row in rows:
+            name = names.get(row["workshopId"])
+            if name:
+                row["originalTitle"] = row["title"]
+                row["title"] = name
         print(json.dumps(rows))
         return ExitCode.SUCCESS
     if action in {"import-video", "remove-video"} and len(sys.argv) == 3:

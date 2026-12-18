@@ -5,6 +5,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs as Dialogs
 import Quickshell
+import Quickshell.Io
 import qs.Commons as Commons
 import qs.Ui
 
@@ -35,6 +36,9 @@ FloatingWindow {
     if (!visible) {
       viewer.hide()
       settings.hide()
+      optimizer.hide()
+      editor.hide()
+      renameDialog.hide()
       collectionsPanel.visible = false
     }
   }
@@ -81,6 +85,9 @@ FloatingWindow {
   property var sceneOptions: ({})
   property string renderFps: "30"
   property string previewMode: "always"
+  property string mouseScroll: "1"
+  property string touchpadScroll: "1"
+  signal scrollSettingsRequested(string mouse, string touchpad)
   signal previewModeRequested(string mode)
   property string renderQuality: "full"
   property bool online: true
@@ -181,7 +188,7 @@ FloatingWindow {
   readonly property var rows: online ? catalogRows : libraryRows.filter(item =>
     (!favoritesOnly || favorites.includes(item.workshopId)) &&
     (typeFilter === "all" || item.kind === typeFilter) &&
-    (linkId ? item.workshopId === linkId : item.title.toLowerCase().includes(query.toLowerCase())))
+    (linkId ? item.workshopId === linkId : [item.title, item.originalTitle].some(t => t && t.toLowerCase().includes(query.toLowerCase()))))
 
   function workshopId(value) {
     if (/^[0-9]{1,20}$/.test(value)) return value
@@ -227,6 +234,116 @@ FloatingWindow {
     }
   }
 
+  property int captureProgress: 0
+  signal cancelCapture()
+  readonly property var captureArgs: [optimizer.resolution, optimizer.rate, optimizer.duration, optimizer.quality]
+  signal namesChangedByUser()
+  Window {
+    id: renameDialog
+    title: root.translations.t("renameWallpaper")
+    modality: Qt.WindowModal
+    color: Commons.Color.background
+    width: Math.min(Commons.Style.space(480), Screen.width - 40)
+    height: renameBody.implicitHeight + 36
+    property string key: ""
+    property string original: ""
+    property bool renamed: false
+    property bool failed: false
+    function open(item) {
+      key = item.workshopId
+      original = item.originalTitle || item.title
+      renamed = !!item.originalTitle
+      failed = false
+      nameField.text = item.title
+      show()
+      requestActivate()
+      nameField.forceActiveFocus()
+      nameField.selectAll()
+    }
+    function save(value) {
+      if (renameProc.running) return
+      renameProc.command = ["python", root.pluginScript, "rename", key, value === original ? "" : value]
+      renameProc.running = true
+    }
+    Process {
+      id: renameProc
+      onExited: code => {
+        renameDialog.failed = code !== 0
+        if (!code) {
+          renameDialog.hide()
+          root.namesChangedByUser()
+        }
+      }
+    }
+    Shortcut { sequence: "Escape"; onActivated: renameDialog.hide() }
+    ColumnLayout {
+      id: renameBody
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.top: parent.top
+      anchors.margins: 18
+      spacing: 12
+      Label { text: renameDialog.title; font.bold: true }
+      Controls.TextField {
+        id: nameField
+        Layout.fillWidth: true
+        maximumLength: 120
+        selectByMouse: true
+        color: root.palette.text
+        font.family: root.typeScale.family
+        font.pixelSize: root.typeScale.body
+        padding: 9
+        background: Rectangle { color: Commons.Color.background; border.color: Commons.Color.accent }
+        onAccepted: if (text.trim()) renameDialog.save(text.trim())
+      }
+      Label {
+        Layout.fillWidth: true
+        visible: renameDialog.failed || renameDialog.renamed
+        text: renameDialog.failed ? root.translations.t("renameFailed") : renameDialog.original
+        elide: Text.ElideRight
+      }
+      RowLayout {
+        Layout.fillWidth: true
+        Button {
+          visible: renameDialog.renamed
+          text: root.translations.t("resetName")
+          onClicked: renameDialog.save("")
+        }
+        Item { Layout.fillWidth: true }
+        Button { text: root.translations.t("cancel"); onClicked: renameDialog.hide() }
+        Button {
+          text: root.translations.t("save")
+          bordered: true
+          enabled: !renameProc.running && nameField.text.trim().length > 0
+          onClicked: renameDialog.save(nameField.text.trim())
+        }
+      }
+    }
+  }
+
+  required property string pluginScript
+  property string pendingRecording: ""
+  signal trimRequested(string key, int start, int end)
+  onWallpapersChanged: {
+    if (!pendingRecording) return
+    const item = wallpapers.find(row => row.workshopId === pendingRecording && row.recordingUrl)
+    if (item) {
+      pendingRecording = ""
+      if (visible && !videoBusy) editor.open(item)
+    }
+  }
+  TrimWindow {
+    id: editor
+    strings: root.translations
+    script: root.pluginScript
+    onSaveCut: (key, start, end) => root.trimRequested(key, start, end)
+  }
+  OptimizeWindow {
+    id: optimizer
+    strings: root.translations
+    onChosen: (action, key) => root.videoRequested(action, key)
+  }
+
   SettingsWindow {
     id: settings
     strings: root.translations
@@ -240,7 +357,8 @@ FloatingWindow {
       : root.cacheMessage ? root.translations.t(root.cacheMessage) : ""
     canClear: root.cacheFiles > 0 && !root.applying && !root.downloading && !root.cacheBusy
     onClearRequested: root.clearCacheRequested()
-    onSaved: function(fps, quality, options, limit, mode, language) {
+    onSaved: function(fps, quality, options, limit, mode, language, mouse, touchpad) {
+      if (mouse !== root.mouseScroll || touchpad !== root.touchpadScroll) root.scrollSettingsRequested(mouse, touchpad)
       if (language !== root.translations.preference) root.languageRequested(language)
       if (mode !== root.previewMode) root.previewModeRequested(mode)
       if (limit !== root.cacheLimit) root.cacheLimitRequested(limit)
@@ -317,7 +435,7 @@ FloatingWindow {
           text: root.translations.t("settings")
           bordered: true
           enabled: !root.settingsBusy && !root.cacheBusy && !root.applying
-          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.cacheLimit, root.previewMode)
+          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.cacheLimit, root.previewMode, root.mouseScroll, root.touchpadScroll)
         }
 
         CatalogTab {
@@ -537,6 +655,12 @@ FloatingWindow {
             text: root.optimizationMessage ? root.translations.t(root.optimizationMessage) : ""
           }
           Button {
+            visible: root.optimizationMessage === "recordingScene"
+            text: root.captureProgress + "%  ·  " + root.translations.t("cancel")
+            bordered: true
+            onClicked: root.cancelCapture()
+          }
+          Button {
             visible: root.optimizedId !== "" && root.optimizationMessage === "optimizedReady"
             text: root.translations.t("apply")
             bordered: true
@@ -544,7 +668,7 @@ FloatingWindow {
             onClicked: root.itemRequested(root.optimizedId, true)
           }
           Button {
-            visible: root.optimizationMessage !== "optimizing"
+            visible: root.optimizationMessage !== "optimizing" && root.optimizationMessage !== "recordingScene"
             text: "×"
             tooltipText: root.translations.t("close")
             onClicked: root.optimizationMessage = ""
@@ -574,7 +698,7 @@ FloatingWindow {
             onWheel: function(event) {
               if (!event.angleDelta.y) return
               const maxY = Math.max(gallery.originY, gallery.contentHeight - gallery.height + gallery.originY)
-              const step = gallery.cellHeight * 0.8 * event.angleDelta.y / 120
+              const step = gallery.cellHeight * 0.8 * Number(root.mouseScroll) * event.angleDelta.y / 120
               gallery.contentY = Math.max(gallery.originY, Math.min(maxY, gallery.contentY - step))
               event.accepted = true
             }
@@ -588,7 +712,7 @@ FloatingWindow {
               if (!delta) return
               const maxY = Math.max(gallery.originY, gallery.contentHeight - gallery.height + gallery.originY)
               const distance = event.pixelDelta.y ? delta * 2 : gallery.cellHeight * 0.8 * delta / 120
-              gallery.contentY = Math.max(gallery.originY, Math.min(maxY, gallery.contentY - distance))
+              gallery.contentY = Math.max(gallery.originY, Math.min(maxY, gallery.contentY - distance * Number(root.touchpadScroll)))
               event.accepted = true
             }
           }
@@ -713,22 +837,16 @@ FloatingWindow {
 
                 RowLayout {
                   id: sceneActions
-                  visible: !root.online && card.local && card.modelData.kind === "scene"
+                  visible: !root.online && card.local && (card.modelData.kind === "scene" || !!card.modelData.recordingUrl)
                   anchors.top: parent.top
                   anchors.right: parent.right
                   anchors.margins: Commons.Style.space(8)
                   spacing: Commons.Style.space(6)
                   z: 2
                   OverlayButton {
-                    text: root.translations.t("optimize")
+                    text: root.translations.t(card.modelData.recordingUrl ? "trimVideo" : "optimize")
                     enabled: !root.videoBusy && !root.applying
-                    onClicked: root.videoRequested("optimize", card.itemId)
-                  }
-                  OverlayButton {
-                    text: "ⓘ"
-                    tooltipText: root.translations.t("optimizeHelp")
-                    enabled: !root.videoBusy
-                    onClicked: root.optimizationMessage = "optimizeHelp"
+                    onClicked: card.modelData.recordingUrl ? editor.open(card.modelData) : optimizer.open(card.modelData)
                   }
                 }
               }
@@ -738,14 +856,35 @@ FloatingWindow {
                 Layout.margins: Commons.Style.space(8)
                 spacing: Commons.Style.space(6)
 
-                Label {
+                RowLayout {
                   Layout.fillWidth: true
-                  text: card.modelData.title
-                  textFormat: Text.PlainText
-                  elide: Text.ElideRight
-                  maximumLineCount: 1
-                  font.bold: true
-                  color: card.playing ? Commons.Color.accent : root.palette.text
+                  Label {
+                    Layout.fillWidth: true
+                    text: card.modelData.title
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                    font.bold: true
+                    color: card.playing ? Commons.Color.accent : root.palette.text
+                  }
+                  Controls.ToolButton {
+                    visible: card.local
+                    text: "✎"
+                    Accessible.name: root.translations.t("renameWallpaper")
+                    Controls.ToolTip.text: Accessible.name
+                    Controls.ToolTip.visible: hovered
+                    Layout.preferredHeight: root.typeScale.body + 4
+                    Layout.preferredWidth: Commons.Style.space(26)
+                    padding: 0
+                    background: Rectangle { color: "transparent" }
+                    contentItem: Label {
+                      text: "✎"
+                      color: Commons.Color.accent
+                      horizontalAlignment: Text.AlignHCenter
+                      verticalAlignment: Text.AlignVCenter
+                    }
+                    onClicked: renameDialog.open(card.modelData)
+                  }
                 }
 
                 RowLayout {

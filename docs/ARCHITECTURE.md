@@ -10,3 +10,12 @@ Omarchy loads `BarWidget.qml` through `manifest.json`. The widget invokes `plugi
 - `tests/` contains isolated Python tests. External systems are simulated where possible.
 
 The interface to Omarchy and the paths under the user state directory remain unchanged. The renderer, SteamCMD and Omarchy are separate programs; this repository does not bundle them.
+
+Fullscreen policy uses Hyprland events, a 250 ms debounce and a fresh snapshot
+of monitors and clients. Global actions require a mapped, non-hidden fullscreen
+client (mode 2) on every visible independent output. A special workspace takes
+precedence over the regular one. Native pause remains under OWE and the scene
+renderer; their per-output decisions are independent of this global guard.
+A failed snapshot does not clear a saved game poster. The bar coalesces changes
+during sync and retries contention or unavailable playback/IPC at most three
+times per event burst (0.5, 1, 2 seconds).

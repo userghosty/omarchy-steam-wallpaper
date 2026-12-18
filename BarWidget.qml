@@ -16,6 +16,8 @@ Ui.BarWidget {
   property var sceneOptions: ({fullscreen:"pause", battery:"continue", post:"default", shadows:"default", volumetrics:"default", msaa:"default"})
   property string renderFps: "30"
   property string previewMode: "always"
+  property string mouseScroll: "1"
+  property string touchpadScroll: "1"
   property string renderQuality: "full"
   property bool catalogOpen: false
   property string missingDependencies: ""
@@ -65,7 +67,7 @@ Ui.BarWidget {
   property string steamSessionStamp: ""
   readonly property var catalogRows: results.map(item => {
     const local = wallpapers.find(entry => entry.workshopId === item.workshopId)
-    return { workshopId: item.workshopId, title: item.title, thumb: item.thumb,
+    return { workshopId: item.workshopId, title: local ? local.title : item.title, originalTitle: local ? local.originalTitle : "", thumb: item.thumb,
       remote: true, downloaded: !!local, file: local ? local.file : "", kind: local ? local.kind : "" }
   })
 
@@ -235,6 +237,15 @@ Ui.BarWidget {
   Components.CatalogWindow {
     id: catalog
     translations: widgetStrings
+    pluginScript: root.script
+    onNamesChangedByUser: root.refreshLibrary()
+    onTrimRequested: (key, start, end) => {
+      if (videoProc.running) return
+      catalog.optimizedId = ""
+      catalog.optimizationMessage = "trimming"
+      videoProc.command = ["python", root.script, "trim-video", key, String(start), String(end)]
+      videoProc.running = true
+    }
     onLanguageRequested: function(language) {
       languageProc.command = ["python", root.script, "language", language]
       languageProc.running = true
@@ -244,11 +255,17 @@ Ui.BarWidget {
     groupsFailed: root.groupsFailed
     onGroupsRequested: args => root.updateGroups(args)
     previewMode: root.previewMode
+    mouseScroll: root.mouseScroll
+    touchpadScroll: root.touchpadScroll
+    onScrollSettingsRequested: (mouse, touchpad) => {
+      scrollProc.command = ["python", root.script, "scroll-speed", mouse, touchpad]
+      scrollProc.running = true
+    }
     onPreviewModeRequested: function(mode) {
       previewProc.command = ["python", root.script, "preview-mode", mode]
       previewProc.running = true
     }
-    settingsBusy: languageProc.running || previewProc.running || optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
+    settingsBusy: scrollProc.running || languageProc.running || previewProc.running || optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
     sceneOptions: root.sceneOptions
     renderFps: root.renderFps
     renderQuality: root.renderQuality
@@ -340,14 +357,16 @@ Ui.BarWidget {
       root.favoritesOnly = false
       root.showCatalog(false)
     }
+    onCancelCapture: if (videoProc.running && videoProc.command[2] === "record-scene") videoProc.signal(15)
     onVideoRequested: function(action, value) {
       if (videoProc.running) return
       root.applyMessage = ""
-      if (action === "optimize") {
+      if (action === "optimize" || action === "record-scene") {
         catalog.optimizedId = ""
-        catalog.optimizationMessage = "optimizing"
+        catalog.optimizationMessage = action === "record-scene" ? "recordingScene" : "optimizing"
       }
-      videoProc.command = ["python", root.script, action, value]
+      catalog.captureProgress = 0
+      videoProc.command = ["python", root.script, action, value].concat(action === "record-scene" ? catalog.captureArgs : [])
       videoProc.running = true
     }
     onTabRequested: function(online) {
@@ -428,7 +447,7 @@ Ui.BarWidget {
 
   Process {
     id: optionsSaveProc
-    onRunningChanged: if (!running) fullscreenDelay.restart()
+    onRunningChanged: if (!running) root.scheduleFullscreen()
     stdout: StdioCollector {
       onStreamFinished: {
         try { root.sceneOptions = JSON.parse(text) }
@@ -447,6 +466,18 @@ Ui.BarWidget {
       const language = languageOut.text.trim()
       if (code === 0 && ["system", "en", "ru"].includes(language)) widgetStrings.preference = language
       else root.applyMessage = "configError"
+    }
+  }
+
+  Process {
+    id: scrollProc
+    running: true
+    command: ["python", root.script, "scroll-speed"]
+    stdout: StdioCollector { id: scrollOut }
+    onExited: function(code) {
+      if (code !== 0) { root.applyMessage = "configError"; return }
+      try { const data = JSON.parse(scrollOut.text); root.mouseScroll = data.mouse; root.touchpadScroll = data.touchpad }
+      catch (_) { root.applyMessage = "configError" }
     }
   }
 
@@ -552,11 +583,23 @@ Ui.BarWidget {
 
   Process {
     id: videoProc
+    stderr: SplitParser {
+      onRead: function(line) {
+        if (line.startsWith("capture:")) catalog.captureProgress = Number(line.slice(8))
+      }
+    }
     stdout: StdioCollector { id: videoResult }
     onExited: function(code) {
-      if (command[2] === "optimize") {
+      if (command[2] === "trim-video") {
         catalog.optimizedId = code === 0 ? videoResult.text.trim() : ""
-        catalog.optimizationMessage = code === 0 ? "optimizedReady" : code === 2 ? "noEmbeddedVideo" : "optimizationFailed"
+        catalog.optimizationMessage = code === 0 ? "optimizedReady" : "trimFailed"
+        if (!code) root.refreshLibrary()
+        return
+      }
+      if (command[2] === "optimize" || command[2] === "record-scene") {
+        catalog.optimizedId = code === 0 ? videoResult.text.trim() : ""
+        if (!code && command[2] === "record-scene") catalog.pendingRecording = catalog.optimizedId
+        catalog.optimizationMessage = code === 0 ? "optimizedReady" : code === 11 ? "captureCancelled" : command[2] === "record-scene" ? "recordFailed" : code === 2 ? "noEmbeddedVideo" : "optimizationFailed"
         if (code === 0) root.refreshLibrary()
         return
       }
@@ -656,12 +699,28 @@ Ui.BarWidget {
     }
   }
 
+  property bool fullscreenPending: false
+  property int fullscreenRetries: 0
+
+  function scheduleFullscreen() {
+    fullscreenRetries = 0
+    fullscreenDelay.interval = 250
+    fullscreenDelay.restart()
+  }
+
   Process {
     id: fullscreenProc
     command: ["python", root.script, "fullscreen-sync"]
     onExited: function(code) {
-      if (code === 8) fullscreenDelay.restart()
-      else if (code !== 0) root.applyMessage = "fullscreenError"
+      if (root.fullscreenPending) {
+        root.fullscreenPending = false
+        root.scheduleFullscreen()
+        return
+      }
+      if ([8, 14, 15].includes(code) && root.fullscreenRetries < 3) {
+        fullscreenDelay.interval = 500 * (1 << root.fullscreenRetries++)
+        fullscreenDelay.restart()
+      } else if (code !== 0) root.applyMessage = "fullscreenError"
       else if (root.applyMessage === "fullscreenError") root.applyMessage = ""
     }
   }
@@ -669,8 +728,10 @@ Ui.BarWidget {
   Connections {
     target: Hyprland
     function onRawEvent(event) {
-      if (event && ["fullscreen", "workspace", "workspacev2", "movewindowv2", "monitorremoved", "monitoradded"].includes(event.name))
-        fullscreenDelay.restart()
+      if (event && ["fullscreen", "workspace", "workspacev2", "movewindowv2", "closewindow",
+          "moveworkspacev2", "activespecial", "activespecialv2", "monitorremoved",
+          "monitoradded", "monitoraddedv2", "configreloaded"].includes(event.name))
+        root.scheduleFullscreen()
     }
   }
 
@@ -679,7 +740,10 @@ Ui.BarWidget {
     interval: 650
     running: true
     onTriggered: {
-      if (fullscreenProc.running || applyProc.running) restart()
+      // applyProc schedules a fresh snapshot on exit. Coalesce events while
+      // fullscreen-sync is working instead of polling for lock release.
+      if (applyProc.running) return
+      if (fullscreenProc.running) root.fullscreenPending = true
       else fullscreenProc.running = true
     }
   }
@@ -748,7 +812,7 @@ Ui.BarWidget {
       root.applyStage = ""
       root.applyProgress = ""
       root.applyId = ""
-      fullscreenDelay.restart()
+      root.scheduleFullscreen()
       root.applyMessage = code === 0 ? "" : code === 2 ? "unsupported"
         : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError"
         : code === 10 ? "rendererOptionsUnsupported" : code === 11 ? "cancelled"
@@ -770,7 +834,7 @@ Ui.BarWidget {
       onRead: function(filename) {
         if (filename === "background" && !applyProc.running) {
           statusProc.running = true
-          if (!fullscreenProc.running) fullscreenDelay.restart()
+          if (!fullscreenProc.running) root.scheduleFullscreen()
         }
       }
     }

@@ -1,6 +1,9 @@
 """Extract a single uncompressed MP4 texture from a Workshop scene."""
 
 import os
+import shutil
+import sys
+import time
 import subprocess
 import tempfile
 from pathlib import Path
@@ -82,4 +85,107 @@ def optimize(state, item):
         ], check=True, timeout=600, stderr=subprocess.DEVNULL)
         dest = folder / ("Optimized-" + item["workshopId"] + ".mp4")
         output.replace(dest)
+        return local.import_video(state, str(dest))
+
+
+def recording_tools(player):
+    from core.wallpaper.renderer import MissingRenderer
+    try:
+        renderer, assets = player.scene_tools()
+        help_text = subprocess.check_output([renderer, "--help"], stderr=subprocess.STDOUT, timeout=5)
+        if all(flag in help_text for flag in (b"--screenshot-sequence", b"--screenshot-count", b"--window")):
+            return renderer, assets
+    except (MissingRenderer, OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def scene_method(item):
+    package = Path(item["dir"]) / "scene.pkg"
+    try:
+        with package.open("rb") as stream:
+            if stream.read(8) != b"\x08\0\0\0PKGV":
+                return ""
+            stream.seek(0)
+            video_region(stream)
+            return "optimize"
+    except NoVideo:
+        return "record-scene"
+    except OSError:
+        return ""
+
+
+def annotate_scenes(rows, player):
+    scenes = [row for row in rows if row["kind"] == "scene"]
+    if not scenes:
+        return
+    encoder = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+    renderer = bool(encoder and recording_tools(player))
+    for item in scenes:
+        method = scene_method(item)
+        item.update(canExtract=encoder and method == "optimize",
+                    canRecord=renderer and bool(method), hasEncoder=encoder,
+                    hasPackage=bool(method))
+
+
+def capture_frames(folder, command, fps, count, crf):
+    encode = ["ffmpeg", "-nostdin", "-v", "error", "-f", "image2pipe", "-framerate", str(fps),
+              "-c:v", "bmp", "-i", "pipe:0", "-an", "-c:v", "libx264", "-preset", "veryfast",
+              "-pix_fmt", "yuv420p", "-crf", str(crf), "output.mp4"]
+    processes = []
+    try:
+        encoder = subprocess.Popen(encode, cwd=folder, stdin=subprocess.PIPE)
+        processes.append(encoder)
+        renderer = subprocess.Popen(command, cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        processes.append(renderer)
+        last = -1
+        for index in range(count):
+            frame = folder / f"frame{index:04d}.bmp"
+            # The next file signals that the renderer finished writing this one.
+            following = folder / f"frame{index+1:04d}.bmp"
+            deadline = time.monotonic() + 45
+            while renderer.poll() is None and not following.exists():
+                if time.monotonic() > deadline or shutil.disk_usage(folder).free < 128 * 1024**2:
+                    raise RuntimeError("Scene capture stalled or disk full")
+                time.sleep(0.03)
+            with frame.open("rb") as stream:
+                shutil.copyfileobj(stream, encoder.stdin)
+            frame.unlink()
+            percent = (index + 1) * 99 // count
+            if percent != last:
+                print(f"capture:{percent}", file=sys.stderr, flush=True)
+                last = percent
+        encoder.stdin.close()
+        if renderer.wait(timeout=10) or encoder.wait(timeout=60):
+            raise RuntimeError("Scene capture failed")
+    finally:
+        for process in reversed(processes):
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+        if processes:
+            processes[0].stdin.close()
+
+
+def record_scene(state, item, tools, height="720", fps="24", duration="10", quality="medium"):
+    renderer, assets = tools
+    widths = {"720": 1280, "1080": 1920, "1440": 2560}
+    crfs = {"low": 26, "medium": 21, "high": 17}
+    if (height not in widths or fps not in ("24", "30", "60")
+            or duration not in ("10", "15", "30", "60") or quality not in crfs):
+        raise ValueError("Invalid recording settings")
+    count = int(fps) * int(duration)
+    folder = state / "optimized"
+    folder.mkdir(parents=True, exist_ok=True)
+    command = [
+        renderer, "--assets-dir", assets, "--window", f"0x0x{widths[height]}x{height}",
+        "--silent", "--disable-mouse", "--no-fullscreen-pause", "--fps", fps,
+        "--screenshot", "frame%04d.bmp", "--screenshot-sequence",
+        "--screenshot-delay", "1", "--screenshot-count", str(count), item["dir"],
+    ]
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
+        capture_frames(Path(temp), command, fps, count, crfs[quality])
+        name = f"Recorded-{item['workshopId']}-{height}p-{fps}fps-{duration}s-{quality}.mp4"
+        dest = folder / name
+        (Path(temp) / "output.mp4").replace(dest)
         return local.import_video(state, str(dest))
