@@ -48,3 +48,10 @@ class ShellTests(unittest.TestCase):
             self.assertIn(expected, log, log)
         self.assertFalse(cache.exists())
         self.assertEqual(export.stat().st_size, 42)
+
+    def test_preview_and_rename(self):
+        shutil.copy(ROOT / "preview.png", self.home / "preview.png")
+        log = self.shell("windows.qml")
+        for expected in ("preview true", "closed false false", "saved false", "failed true 2"):
+            self.assertIn(expected, log, log)
+        self.assertEqual((self.state / "names.json").read_text().strip(), "{}")

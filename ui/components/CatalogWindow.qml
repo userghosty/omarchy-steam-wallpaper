@@ -5,7 +5,6 @@ import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs as Dialogs
 import Quickshell
-import Quickshell.Io
 import qs.Commons as Commons
 import qs.Ui
 
@@ -22,15 +21,6 @@ FloatingWindow {
   signal groupsRequested(var args)
   onGroupChanged: if (!group) selection = ""
   onSelectionChanged: resetScroll()
-  property string previewVideo: ""
-  property string previewImage: ""
-
-  function openPreview(video, image) {
-    previewVideo = video
-    previewImage = image
-    viewer.showFullScreen()
-    viewer.requestActivate()
-  }
 
   onVisibleChanged: {
     if (!visible) {
@@ -43,38 +33,12 @@ FloatingWindow {
     }
   }
 
-  Window {
+  PreviewWindow {
     id: viewer
     title: root.title
-    color: Commons.Color.background
-    flags: Qt.Window | Qt.FramelessWindowHint
-    visible: false
-
-    Loader {
-      anchors.fill: parent
-      active: viewer.visible
-      sourceComponent: PreviewMedia {
-        videoUrl: root.previewVideo
-        imageUrl: root.previewImage
-      }
-    }
-
-    MouseArea {
-      anchors.fill: parent
-      cursorShape: Qt.PointingHandCursor
-      onClicked: viewer.hide()
-    }
-    Shortcut { sequence: "Escape"; onActivated: viewer.hide() }
-    Button {
-      anchors.top: parent.top
-      anchors.right: parent.right
-      anchors.margins: Commons.Style.space(16)
-      text: "×"
-      bordered: true
-      tooltipText: root.translations.t("close")
-      onClicked: viewer.hide()
-    }
+    strings: root.translations
   }
+
   implicitWidth: Math.min(Commons.Style.space(1100), ownerScreen ? ownerScreen.width - Commons.Style.space(36) : Infinity)
   implicitHeight: Math.min(Commons.Style.space(760), ownerScreen ? ownerScreen.height - Commons.Style.space(72) : Infinity)
   // Hyprland floats fixed-size windows without a user window rule.
@@ -233,87 +197,12 @@ FloatingWindow {
   signal cancelCapture()
   readonly property var captureArgs: [optimizer.resolution, optimizer.rate, optimizer.duration, optimizer.quality]
   signal namesChangedByUser()
-  Window {
+
+  RenameWindow {
     id: renameDialog
-    title: root.translations.t("renameWallpaper")
-    modality: Qt.WindowModal
-    color: Commons.Color.background
-    width: Math.min(Commons.Style.space(480), Screen.width - 40)
-    height: renameBody.implicitHeight + 36
-    property string key: ""
-    property string original: ""
-    property bool renamed: false
-    property bool failed: false
-    function open(item) {
-      key = item.workshopId
-      original = item.originalTitle || item.title
-      renamed = !!item.originalTitle
-      failed = false
-      nameField.text = item.title
-      show()
-      requestActivate()
-      nameField.forceActiveFocus()
-      nameField.selectAll()
-    }
-    function save(value) {
-      if (renameProc.running) return
-      renameProc.command = ["python", root.pluginScript, "rename", key, value === original ? "" : value]
-      renameProc.running = true
-    }
-    Process {
-      id: renameProc
-      onExited: code => {
-        renameDialog.failed = code !== 0
-        if (!code) {
-          renameDialog.hide()
-          root.namesChangedByUser()
-        }
-      }
-    }
-    Shortcut { sequence: "Escape"; onActivated: renameDialog.hide() }
-    ColumnLayout {
-      id: renameBody
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.top: parent.top
-      anchors.margins: 18
-      spacing: 12
-      Label { text: renameDialog.title; font.bold: true }
-      Controls.TextField {
-        id: nameField
-        Layout.fillWidth: true
-        maximumLength: 120
-        selectByMouse: true
-        color: root.palette.text
-        font.family: root.typeScale.family
-        font.pixelSize: root.typeScale.body
-        padding: 9
-        background: Rectangle { color: Commons.Color.background; border.color: Commons.Color.accent }
-        onAccepted: if (text.trim()) renameDialog.save(text.trim())
-      }
-      Label {
-        Layout.fillWidth: true
-        visible: renameDialog.failed || renameDialog.renamed
-        text: renameDialog.failed ? root.translations.t("renameFailed") : renameDialog.original
-        elide: Text.ElideRight
-      }
-      RowLayout {
-        Layout.fillWidth: true
-        Button {
-          visible: renameDialog.renamed
-          text: root.translations.t("resetName")
-          onClicked: renameDialog.save("")
-        }
-        Item { Layout.fillWidth: true }
-        Button { text: root.translations.t("cancel"); onClicked: renameDialog.hide() }
-        Button {
-          text: root.translations.t("save")
-          bordered: true
-          enabled: !renameProc.running && nameField.text.trim().length > 0
-          onClicked: renameDialog.save(nameField.text.trim())
-        }
-      }
-    }
+    strings: root.translations
+    script: root.pluginScript
+    onSaved: root.namesChangedByUser()
   }
 
   required property string pluginScript
@@ -805,7 +694,7 @@ FloatingWindow {
                   videoUrl: card.modelData.kind === "video" && card.modelData.file && !card.modelData.missing
                     ? Commons.Util.fileUrl(card.modelData.file) : ""
                   imageUrl: onlinePreview.thumbnail ? onlinePreview.thumbnail.fullSource : preview.source
-                  onClicked: root.openPreview(videoUrl.toString(), imageUrl.toString())
+                  onClicked: viewer.open(videoUrl.toString(), imageUrl.toString())
                 }
 
                 Rectangle {

@@ -280,4 +280,4 @@ Both real archives were checked and unpacked into temporary directories. The ren
 
 ### Offscreen Omarchy checks
 
-Run `python -m unittest discover -s tests -p test_quickshell.py -v` on Omarchy. The tests launch an isolated Quickshell with temporary home and state directories and the installed Omarchy QML modules. The storage case checks repeated refresh, usage, limit changes, clearing and empty-cache messages. It verifies that a scene export survives a video-cache cleanup. These checks are skipped on machines without Quickshell or the Omarchy modules.
+Run `python -m unittest discover -s tests -p test_quickshell.py -v` on Omarchy. The tests launch an isolated Quickshell with temporary home and state directories and the installed Omarchy QML modules. The storage case checks repeated refresh, usage, limit changes, clearing and empty-cache messages. It verifies that a scene export survives a video-cache cleanup. The window case loads the bundled preview image, checks that closing releases it, and exercises rename, reset and failure with a temporary names file. These checks are skipped on machines without Quickshell or the Omarchy modules.
