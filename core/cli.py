@@ -26,6 +26,22 @@ def main():
     action = sys.argv[1] if len(sys.argv) > 1 else ""
     config = config_file()
     state = state_dir()
+    if action == "install-tool":
+        from core import installer
+        if (len(sys.argv) not in (3, 4) or sys.argv[2] not in installer.PACKAGES
+                or sys.argv[3:] not in ([], ["--confirm"])):
+            raise ValueError("Invalid installer arguments")
+        tool = sys.argv[2]
+        settings = load_settings(config)
+        try:
+            if len(sys.argv) == 3:
+                print(json.dumps(installer.plan(tool, settings)))
+            else:
+                print(json.dumps({"installed": installer.confirmed_install(tool, settings)}))
+        except installer.InstallError as error:
+            print(json.dumps({"error": str(error)}))
+            return ExitCode.FAILURE
+        return ExitCode.SUCCESS
     if action == "setup":
         from core.setup import setup
         print(json.dumps(setup(state, config, sys.argv[2:])))

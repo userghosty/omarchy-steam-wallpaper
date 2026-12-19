@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from core.config import ConfigError, load_settings
 from core.constants import APP_ID
-from core.paths import state_dir
+from core.paths import portable_tool, state_dir
 
 ITEM_ID = re.compile(r"[0-9]{1,20}")
 LIBRARY_PATH = re.compile(r'^\s*"path"\s+"((?:[^"\\]|\\.)*)"\s*$', re.MULTILINE)
@@ -24,7 +24,7 @@ def steam_apps(settings):
         data / "Steam", home / ".steam/steam", home / ".steam/root",
         home / ".var/app/com.valvesoftware.Steam/.local/share/Steam",
         home / "snap/steam/common/.local/share/Steam", home / "Steam",
-        state_dir(),
+        state_dir(), portable_tool("steamcmd").parent,
     ]
     extra = settings.get("steam_roots", [])
     if isinstance(extra, list):

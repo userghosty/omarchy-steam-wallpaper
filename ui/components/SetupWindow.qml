@@ -30,7 +30,7 @@ Window {
   modality: Qt.WindowModal
   color: Commons.Color.background
   width: Math.min(Commons.Style.space(580), Screen.width - 32)
-  height: Math.min(Commons.Style.space(330), Screen.height - 60)
+  height: Math.min(Commons.Style.space(toolInstall.plan ? 460 : toolInstall.visible ? 380 : 330), Screen.height - 60)
 
   function start() {
     if (visible) { requestActivate(); return }
@@ -40,6 +40,8 @@ Window {
   }
 
   function open(first) {
+    if (toolInstall.busy) return
+    toolInstall.reset()
     initial = first
     failed = false
     choice = ""
@@ -81,8 +83,8 @@ Window {
     }
   }
 
-  Shortcut { sequence: "Escape"; enabled: !writer.running; onActivated: root.hide() }
-  onClosing: event => { if (writer.running) event.accepted = false }
+  Shortcut { sequence: "Escape"; enabled: !writer.running && !toolInstall.busy; onActivated: root.hide() }
+  onClosing: event => { if (writer.running || toolInstall.busy) event.accepted = false }
 
   component Copy: Text {
     Layout.fillWidth: true
@@ -146,8 +148,16 @@ Window {
           visible: root.issues.includes("ffmpeg") || root.issues.includes("ffprobe")
           text: root.strings.t("setupFFmpeg")
         }
+        ToolInstaller {
+          id: toolInstall
+          strings: root.strings
+          script: root.script
+          tool: root.issues.includes("SteamCMD") ? "steamcmd"
+            : root.issues.includes("linux-wallpaperengine") ? "renderer" : ""
+          onInstalled: root.checkTools()
+        }
         Button {
-          visible: !!root.choice && (root.issues.length > 0 || !!root.diagnostics.error)
+          visible: !toolInstall.plan && !toolInstall.busy && !!root.choice && (root.issues.length > 0 || !!root.diagnostics.error)
           enabled: !root.checkingTools
           text: root.strings.t("diagCheck")
           bordered: true
@@ -158,11 +168,12 @@ Window {
     Copy { visible: root.failed; color: Commons.Color.warning; text: root.strings.t("setupFailed") }
     RowLayout {
       Layout.fillWidth: true
+      visible: !toolInstall.busy && !toolInstall.plan
       Button {
         text: root.strings.t(root.choice ? "setupBack" : root.initial ? "setupSkip" : "cancel")
         bordered: true
         onClicked: {
-          if (root.choice) { root.choice = ""; root.failed = false }
+          if (root.choice) { toolInstall.reset(); root.choice = ""; root.failed = false }
           else if (root.initial) root.finish("catalog")
           else root.hide()
         }
