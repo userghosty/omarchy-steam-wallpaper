@@ -50,11 +50,28 @@ The widget's scripts use Python 3.9 or later, curl, and inotifywait. Omarchy and
 
 The widget checks for Python, curl, and inotifywait when opened. On Omarchy, install the widget's dependencies with `sudo pacman -S python curl inotify-tools`. Python runs the widget scripts, curl loads the catalog, and inotifywait detects background changes. SteamCMD and the scene renderer are optional and are only needed for their respective features, as described below.
 
+Open **Settings → Diagnostics → Check dependencies** to see missing tools for the catalog, local video, Workshop downloads, scenes and recording. Local video needs FFmpeg and FFprobe. Downloads need SteamCMD. If the assets folder is missing, check your Wallpaper Engine installation and the **Custom paths** section.
+
+From the plugin directory, run `python plugin.py dependencies --json`. An empty list means the checked tools were found. The recording check runs the renderer with `--help`. It does not test Steam login, licensing, playback or GPU compatibility.
+
+### Install tools from the wizard
+
+Choose Workshop or downloaded scenes in **Get started**. When the relevant program is missing, open its setup preview to review the archive URL, size, destination and command. Only **Download and install** starts the transfer. This requires Linux x86_64, curl and Python with `tarfile.data_filter`. No administrator privileges are needed.
+
+- The [Valve SteamCMD bootstrapper](https://developer.valvesoftware.com/wiki/SteamCMD) goes in `~/.local/opt/steam-workshop-steamcmd`. It needs 32-bit libraries. SteamCMD handles first-run updates and sign-in.
+- [linux-wallpaperengine v0.9.12 Generic Portable](https://github.com/WallpaperEngineLover/linux-wallpaperengine-kde/releases/tag/v0.9.12) goes in `~/.local/opt/steam-workshop-renderer`. Install Wallpaper Engine through Steam separately to supply scene assets.
+
+The wizard checks a pinned SHA-256 digest before extraction. A changed archive requires a new digest in the plugin. Existing directories and custom paths are preserved. Removing the plugin leaves these tools and SteamCMD data in place.
+
 ### Upgrading from an older custom installation
 
 This version uses its own playback and SteamCMD account state; it does not automatically import settings or the last selection from older custom versions. After upgrading, choose a wallpaper from **Downloaded** before using the left-click toggle, and sign in to SteamCMD again if prompted. Downloaded Workshop files remain in their Steam library. Hard-coded renderer paths may need to be configured again. Custom mappings from a Workshop item to a separate local video are not supported by this version.
 
 ## Use
+
+When you first open the catalog, **Get started** offers three starting tabs. Local videos open **My wallpapers**, Workshop opens **Catalog**, and installed scenes open **Downloaded**. The wizard checks dependencies without installing packages or signing in to Steam.
+
+**Save and open** remembers the starting tab for the first visit after each shell restart. **Skip** keeps the catalog as the default. Esc closes the wizard without saving. If you already have settings or a library, select **Get started** in the catalog header to change the starting tab.
 
 1. **Right-click** the picture icon in the top bar to open the Steam Workshop catalog in a separate window.
 2. Open **Downloaded** for items in your Steam library, or **Catalog** to browse and search Steam. The search field also accepts a Workshop URL or item ID. Press **Ctrl+F** to focus it or **Esc** to close the window.

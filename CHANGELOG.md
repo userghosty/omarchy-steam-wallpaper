@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Preview and confirm per-user SteamCMD and portable scene renderer installs. Verify archives before extraction and preserve configured paths.
+
+- Choose the starting tab and check required tools in the first-run wizard. Existing users can reopen it from the catalog header.
+
+- Check tool availability by feature from Settings or with `python plugin.py dependencies --json`.
+
 - Retry unconfirmed playback every 30 seconds when the saved wallpaper is still selected. Avoid restarting scenes during a monitor query outage and respect a manual switch during scene lookup.
 - Bound renderer IPC calls, close probe pipes after cancellation and reap video conversions when their progress channel closes. Keep the stall deadline after FFmpeg closes stdout.
 

@@ -265,3 +265,15 @@ The cold-start test uses a new playback controller, a temporary background symli
 For live verification, test shell restart, compositor reconnection, renderer failure, reboot and a manual switch during recovery. Monitor Quickshell, GPU and renderer memory separately. The isolated test does not measure those processes or exercise the live widget timer.
 
 Local run on 2026-12-19 covered 200 unittest cases and 10 Qt Quick Test results. The 10 measured rounds of 30 cases after warm-up kept five descriptors and no direct children at each checkpoint. From round 1 to 10 the test interpreter RSS rose from 35,824 to 35,976 KiB and traced Python allocations from 6,582 to 6,586 KiB. No ResourceWarning was logged. Omarchy validation passed. Shell-aware qmllint retained six existing QObject property warnings in OptimizeWindow and TrimWindow.
+
+
+### First catalog visit
+
+Run `python -m unittest discover -s tests -p test_setup.py` for fresh-state detection, upgrade detection and preference validation. In an isolated offscreen Quickshell window, all three choices and Skip emitted the expected tab on both completion and the next launch. Back returned to the choices. An isolated configuration without SteamCMD reported it missing for downloads. The live bar and a clean OS install still need a separate check.
+
+
+### Portable tool setup
+
+Run `python -m unittest discover -s tests -p test_installer.py`. Tests use temporary homes and substitute downloads. The preview command `python plugin.py install-tool renderer` or `python plugin.py install-tool steamcmd` does not install software. The wizard adds `--confirm` only after the user confirms the displayed plan.
+
+Both real archives were checked and unpacked into temporary directories. The renderer digest came from GitHub release metadata. The SteamCMD digest was calculated from the Valve CDN download and pins that exact bootstrapper. Offscreen checks used a local copy of the SteamCMD archive and a simulated stalled renderer transfer. Cancellation before download and during transfer left no installation. First-run updates, login, GPU playback and a clean machine install remain unverified.
