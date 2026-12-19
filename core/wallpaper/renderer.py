@@ -36,7 +36,7 @@ class SceneRenderer:
         if self.scene_active():
             subprocess.run(["systemctl", "--user", "stop", self.unit], check=True, timeout=15)
 
-    def scene_tools(self):
+    def scene_paths(self):
         renderer = find_tool(self.settings, "renderer", "linux-wallpaperengine")
         assets = self.settings.get("assets") or ""
         if not assets:
@@ -45,7 +45,13 @@ class SceneRenderer:
                 if candidate.is_dir():
                     assets = str(candidate)
                     break
-        if not renderer or not isinstance(assets, str) or not Path(assets).is_absolute() or not Path(assets).is_dir():
+        if not isinstance(assets, str) or not Path(assets).is_absolute() or not Path(assets).is_dir():
+            assets = None
+        return renderer, assets
+
+    def scene_tools(self):
+        renderer, assets = self.scene_paths()
+        if not renderer or not assets:
             raise MissingRenderer()
         return renderer, assets
 

@@ -89,12 +89,16 @@ def optimize(state, item):
         return local.import_generated(state, output, dest)
 
 
+def supports_recording(renderer):
+    help_text = subprocess.check_output([renderer, "--help"], stderr=subprocess.STDOUT, timeout=5)
+    return all(flag in help_text for flag in (b"--screenshot-sequence", b"--screenshot-count", b"--window"))
+
+
 def recording_tools(player):
     from core.wallpaper.renderer import MissingRenderer
     try:
         renderer, assets = player.scene_tools()
-        help_text = subprocess.check_output([renderer, "--help"], stderr=subprocess.STDOUT, timeout=5)
-        if all(flag in help_text for flag in (b"--screenshot-sequence", b"--screenshot-count", b"--window")):
+        if supports_recording(renderer):
             return renderer, assets
     except (MissingRenderer, OSError, subprocess.SubprocessError):
         pass

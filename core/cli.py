@@ -5,7 +5,6 @@ from core.errors import ExitCode
 import os
 import fcntl
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -133,8 +132,11 @@ def main():
         print(json.dumps(info))
         return ExitCode.SUCCESS
     if action == "dependencies":
-        for program in ("python", "curl", "inotifywait"):
-            if not shutil.which(program):
+        from core.diagnostics import check_tools, missing
+        if sys.argv[2:] == ["--json"]:
+            print(json.dumps(check_tools(load_settings(config))))
+        else:
+            for program in missing("python", "curl", "inotifywait"):
                 print(program)
         return ExitCode.SUCCESS
     if (action == "optimize" and len(sys.argv) == 3) or (action == "record-scene" and len(sys.argv) in (3, 7)):

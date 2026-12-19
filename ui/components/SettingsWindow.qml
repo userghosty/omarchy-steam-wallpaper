@@ -27,6 +27,9 @@ Window {
   property string fps: "30"
   property string quality: "full"
   property var draft: ({})
+  property var diagnostics: ({})
+  property bool checkingTools: false
+  signal checkTools()
   property var sceneStorage: ({})
   property bool storageBusy: false
   signal storageRequested(string token)
@@ -106,6 +109,38 @@ Window {
               value: root.previewMode
               options: ["always", "hover", "off"].map(v => ({ value: v, label: root.strings.t("preview_" + v) }))
               onChanged: v => root.previewMode = v
+            }
+          }
+        }
+
+        Section {
+          title: root.strings.t("diagTitle")
+          Hint { text: root.strings.t("diagHint"); color: root.themePalette.text }
+          Button {
+            text: root.strings.t(root.checkingTools ? "diagChecking" : "diagCheck")
+            enabled: !root.checkingTools
+            bordered: true
+            onClicked: root.checkTools()
+          }
+          Hint {
+            visible: !!root.diagnostics.error
+            color: Commons.Color.warning
+            text: root.diagnostics.error ? root.strings.t(root.diagnostics.error) : ""
+          }
+          Repeater {
+            model: root.diagnostics.widget ? ["widget", "video", "downloads", "scenes", "recording"] : []
+            delegate: RowLayout {
+              id: toolRow
+              required property string modelData
+              readonly property var issues: root.diagnostics[modelData] || []
+              Layout.fillWidth: true
+              Label { text: root.strings.t("diag_" + toolRow.modelData) }
+              Hint {
+                horizontalAlignment: Text.AlignRight
+                color: toolRow.issues.length ? Commons.Color.warning : Commons.Color.accent
+                text: toolRow.issues.length ? toolRow.issues.map(name => root.strings.toolName(name)).join(", ")
+                  : root.strings.t("diagFound")
+              }
             }
           }
         }

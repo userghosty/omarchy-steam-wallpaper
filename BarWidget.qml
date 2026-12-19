@@ -20,6 +20,7 @@ Ui.BarWidget {
   property string touchpadScroll: "1"
   property string renderQuality: "full"
   property bool catalogOpen: false
+  property var diagnostics: ({})
   property string missingDependencies: ""
   property string activeId: ""
   property bool recoveryPending: false
@@ -73,7 +74,15 @@ Ui.BarWidget {
       remote: true, downloaded: !!local, file: local ? local.file : "", kind: local ? local.kind : "" }
   })
 
-  function close() { catalogOpen = false }
+  function close() {
+    catalogOpen = false
+  }
+
+  function checkTools() {
+    if (diagnosticProc.running) return
+    diagnostics = ({})
+    diagnosticProc.running = true
+  }
 
   function openCatalog() {
     catalogOpen = true
@@ -335,6 +344,9 @@ Ui.BarWidget {
     libraryFailed: root.listFailed
     catalogBusy: catalogProc.running
     catalogPartial: root.catalogPartial
+    diagnostics: root.diagnostics
+    checkingTools: diagnosticProc.running
+    onCheckTools: root.checkTools()
     missingDependencies: root.missingDependencies
     statusMessage: root.applyMessage || root.cacheMessage || (applyProc.running
       ? (root.applyStage === "converting" ? "converting" : "switching")
@@ -592,6 +604,23 @@ Ui.BarWidget {
       }
       try { root.favorites = JSON.parse(favoritesOut.text) }
       catch (_) { root.applyMessage = "favoritesError" }
+    }
+  }
+
+  Process {
+    id: diagnosticProc
+    command: ["/bin/sh", "-c", 'command -v python >/dev/null 2>&1 || exit 127; exec python "$1" dependencies --json', "steam-wallpaper", root.script]
+    stdout: StdioCollector { id: diagnosticOut }
+    onExited: function(code) {
+      if (code !== 0) {
+        root.diagnostics = { error: code === 9 ? "configError" : code === 127 ? "diagPython" : "diagError" }
+        return
+      }
+      try {
+        root.diagnostics = JSON.parse(diagnosticOut.text)
+      } catch (_) {
+        root.diagnostics = { error: "diagError" }
+      }
     }
   }
 
