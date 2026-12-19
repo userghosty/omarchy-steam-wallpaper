@@ -131,6 +131,10 @@ def main():
         from core.wallpaper.benchmark import measure
         print(json.dumps(measure(backend.Wallpaper(load_settings(config)))))
         return ExitCode.SUCCESS
+    if action == "benchmark-compare" and len(sys.argv) == 4:
+        from core.wallpaper.comparison import run
+        print(json.dumps(run(backend.Wallpaper(load_settings(config)), sys.argv[2], sys.argv[3])))
+        return ExitCode.SUCCESS
     if action == "benchmark-tune":
         from core.wallpaper.benchmark import tune
         if len(sys.argv) not in (4, 5):

@@ -229,8 +229,12 @@ FloatingWindow {
     onChosen: (action, key) => root.videoRequested(action, key)
   }
 
+  readonly property bool benchmarkSwitching: benchmark.switching
+  signal benchmarkFinished()
   BenchmarkWindow {
     id: benchmark
+    onSwitchingChanged: if (!switching) root.benchmarkFinished()
+    onVideoSelected: key => root.itemRequested(key, true)
     canRecord: !!root.activeItem && root.activeItem.kind === "scene" && root.activeId === benchmark.result.item && !root.videoBusy
     onRecordRequested: optimizer.open(root.activeItem)
     strings: root.translations

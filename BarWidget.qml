@@ -233,6 +233,7 @@ Ui.BarWidget {
 
   Components.CatalogWindow {
     id: catalog
+    onBenchmarkFinished: { statusProc.running = true; root.scheduleFullscreen(); videoStorage.refreshCache() }
     translations: widgetStrings
     pluginScript: root.script
     onNamesChangedByUser: root.refreshLibrary()
@@ -714,7 +715,7 @@ Ui.BarWidget {
     onTriggered: {
       // applyProc schedules a fresh snapshot on exit. Coalesce events while
       // fullscreen-sync is working instead of polling for lock release.
-      if (applyProc.running) return
+      if (applyProc.running || catalog.benchmarkSwitching) return
       if (fullscreenProc.running) root.fullscreenPending = true
       else fullscreenProc.running = true
     }
@@ -767,7 +768,7 @@ Ui.BarWidget {
     repeat: true
     running: root.activeId !== "" || root.recoveryPending
     onTriggered: {
-      if (!statusProc.running && !applyProc.running) statusProc.running = true
+      if (!statusProc.running && !applyProc.running && !catalog.benchmarkSwitching) statusProc.running = true
     }
   }
 
@@ -805,7 +806,7 @@ Ui.BarWidget {
     command: ["inotifywait", "-qm", "-e", "moved_to,create", "--format", "%f", root.backgroundDir]
     stdout: SplitParser {
       onRead: function(filename) {
-        if (filename === "background" && !applyProc.running) {
+        if (filename === "background" && !applyProc.running && !catalog.benchmarkSwitching) {
           statusProc.running = true
           if (!fullscreenProc.running) root.scheduleFullscreen()
         }
@@ -820,7 +821,7 @@ Ui.BarWidget {
     onTriggered: {
       if (!backgroundWatcher.running) {
         backgroundWatcher.running = true
-        if (!statusProc.running && !applyProc.running) statusProc.running = true
+        if (!statusProc.running && !applyProc.running && !catalog.benchmarkSwitching) statusProc.running = true
       }
     }
   }

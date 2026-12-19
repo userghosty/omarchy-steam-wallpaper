@@ -29,7 +29,7 @@ def summarize(frames):
             for (device, label, unit), values in series.items()]
 
 
-def run(duration=15):
+def run(duration=15, cancelled=None):
     layers = current_layers()
     if not layers[0]:
         return {"error": "benchInactive"}
@@ -37,6 +37,8 @@ def run(duration=15):
     frames = []
     deadline = time.monotonic() + duration
     while time.monotonic() < deadline:
+        if cancelled and cancelled():
+            return {"error": "benchChanged"}
         start = time.monotonic()
         frames.append(sample(layers))
         time.sleep(max(0, min(deadline, start + 1) - time.monotonic()))
@@ -90,6 +92,9 @@ def measure(player):
     if kind not in ("scene", "video") or kind not in state:
         advice, proposal = recommend(result["rows"], {})
         return dict(result, advice="benchReapply" if proposal else advice)
+    if kind == "scene":
+        from core.wallpaper.comparison import versions
+        result["versions"] = versions(player.state, state["id"])
     config = state[kind]
     advice, proposal = recommend(result["rows"], config)
     result.update(advice=advice, proposal=proposal, current=config,

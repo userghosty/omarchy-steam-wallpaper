@@ -12,6 +12,11 @@ Window {
   required property string script
   property var result: ({})
   property var previous: ({})
+  property string videoId: ""
+  property var videoRows: []
+  readonly property bool hasVideo: videoRows.length > 0
+  readonly property bool switching: comparison.running || tuner.running
+  signal videoSelected(string key)
   property bool canRecord: false
   property string failure: ""
   readonly property bool comparing: !!result.item && result.item === previous.item && !!previous.rows
@@ -22,10 +27,10 @@ Window {
   modality: Qt.WindowModal
   color: Commons.Color.background
   width: Math.min(Commons.Style.space(780), Screen.width - 32)
-  height: Math.min(Commons.Style.space(490), Screen.height - 60)
+  height: Math.min(Commons.Style.space(550), Screen.height - 60)
 
   function open() {
-    if (worker.running || tuner.running) return
+    if (worker.running || switching) return
     previous = ({})
     measure()
   }
@@ -44,6 +49,8 @@ Window {
 
   function measure() {
     failure = ""
+    videoRows = []
+    videoId = ""
     result = ({})
     elapsed = 0
     show()
@@ -64,7 +71,32 @@ Window {
     }
   }
 
-  onVisibleChanged: if (!visible && worker.running) worker.signal(15)
+  function compare() {
+    failure = ""
+    videoRows = []
+    comparison.command = ["python", script, "benchmark-compare", result.stamp, videoId]
+    comparison.running = true
+  }
+
+  Process {
+    id: comparison
+    stdout: StdioCollector { id: videoOutput }
+    onExited: function(code) {
+      if (!root.visible) return
+      try {
+        const data = code === 0 ? JSON.parse(videoOutput.text) : {}
+        if (data.rows) root.videoRows = data.rows
+        else root.failure = data.error || "benchCompareError"
+      } catch (e) {
+        root.failure = "benchCompareError"
+      }
+    }
+  }
+
+  onVisibleChanged: {
+    if (!visible && worker.running) worker.signal(15)
+    if (!visible && comparison.running) comparison.signal(15)
+  }
   Shortcut { sequence: "Escape"; onActivated: root.hide() }
   Timer {
     running: worker.running
@@ -80,6 +112,7 @@ Window {
       if (!root.visible) return
       try {
         root.result = code === 0 ? JSON.parse(output.text) : { error: "benchFailed" }
+        if (root.result.versions?.length) root.videoId = root.result.versions[0].value
       } catch (e) {
         root.result = { error: "benchFailed" }
       }
@@ -94,7 +127,7 @@ Window {
     wrapMode: Text.Wrap
   }
   component Cell: Copy {
-    Layout.preferredWidth: Commons.Style.space(135)
+    Layout.preferredWidth: Commons.Style.space(root.hasVideo ? 115 : 135)
     horizontalAlignment: Text.AlignRight
   }
   ColumnLayout {
@@ -129,16 +162,17 @@ Window {
         RowLayout {
           visible: !!root.result.rows
           Item { Layout.fillWidth: true }
-          Cell { visible: root.comparing; text: root.strings.t("benchBefore"); opacity: 0.85 }
-          Cell { text: root.strings.t(root.comparing ? "benchAfter" : "benchAvg"); opacity: 0.85 }
-          Cell { text: root.strings.t("benchPeak"); opacity: 0.85 }
+          Cell { visible: root.hasVideo || root.comparing; text: root.strings.t(root.hasVideo ? "benchSceneAvg" : "benchBefore"); opacity: 0.85 }
+          Cell { text: root.strings.t(root.hasVideo ? "benchVideoAvg" : root.comparing ? "benchAfter" : "benchAvg"); opacity: 0.85 }
+          Cell { visible: root.hasVideo; text: root.strings.t("benchScenePeak"); opacity: 0.85 }
+          Cell { text: root.strings.t(root.hasVideo ? "benchVideoPeak" : "benchPeak"); opacity: 0.85 }
         }
         Repeater {
-          model: root.result.rows || []
+          model: root.hasVideo ? root.videoRows : root.result.rows || []
           delegate: RowLayout {
             id: row
             required property var modelData
-            readonly property var prior: root.comparing ? root.previous.rows.find(
+            readonly property var prior: root.hasVideo || root.comparing ? (root.hasVideo ? root.result : root.previous).rows.find(
               r => r.device === modelData.device && r.label === modelData.label) : null
             function format(value) {
               return value == null ? "—" : Commons.I18n.formatNumber(value, Number.isInteger(value) ? 0 : 1) + " " + modelData.unit
@@ -148,8 +182,9 @@ Window {
               text: (row.modelData.device ? root.strings.t("deviceUsage") + " · " + row.modelData.device
                 : root.strings.t("benchWallpaper")) + " · " + row.modelData.label
             }
-            Cell { visible: root.comparing; text: row.format(row.prior ? row.prior.avg : null) }
+            Cell { visible: root.hasVideo || root.comparing; text: row.format(row.prior ? row.prior.avg : null) }
             Cell { text: row.format(row.modelData.avg) }
+            Cell { visible: root.hasVideo; text: row.format(row.prior ? row.prior.peak : null) }
             Cell { text: row.format(row.modelData.peak) }
           }
         }
@@ -173,33 +208,59 @@ Window {
         : root.result.proposal ? root.strings.t("benchTry").arg(root.mode(root.result.proposal)).arg(root.mode(root.result.current))
         : root.result.advice ? root.strings.t(root.result.advice) : ""
     }
+    Copy {
+      Layout.fillWidth: true
+      visible: !!root.videoId && !root.failure
+      text: root.strings.t(comparison.running ? "benchComparing" : root.hasVideo ? "benchCompared" : "benchCompareHint")
+    }
+    RowLayout {
+      visible: !!root.videoId
+      enabled: !root.switching
+      Dropdown {
+        Layout.fillWidth: true
+        showLabel: false
+        value: root.videoId
+        options: root.result.versions || []
+        onChanged: value => { root.videoRows = []; root.videoId = value }
+      }
+      Button {
+        text: root.strings.t("benchCompare")
+        bordered: true
+        onClicked: root.compare()
+      }
+      Button {
+        visible: root.hasVideo
+        text: root.strings.t("benchUseVideo")
+        onClicked: { root.hide(); root.videoSelected(root.videoId) }
+      }
+    }
     RowLayout {
       enabled: !tuner.running
       Button {
-        visible: !!root.result.proposal && !root.failure
+        visible: !comparison.running && !!root.result.proposal && !root.failure
         bordered: true
         text: root.strings.t("benchAction")
         onClicked: root.tune(false)
       }
       Button {
-        visible: !!root.result.undo
+        visible: !comparison.running && !!root.result.undo
         text: root.strings.t("benchUndo")
         onClicked: root.tune(true)
       }
       Button {
-        visible: !!root.result.record && root.canRecord
+        visible: !comparison.running && !!root.result.record && root.canRecord
         text: root.strings.t("benchRecord")
         onClicked: { root.hide(); root.recordRequested() }
       }
       Item { Layout.fillWidth: true }
       Button {
-        visible: !worker.running
+        visible: !worker.running && !comparison.running
         bordered: true
         text: root.strings.t("benchAgain")
         onClicked: root.open()
       }
       Button {
-        text: root.strings.t(worker.running ? "cancel" : "close")
+        text: root.strings.t(worker.running || comparison.running ? "cancel" : "close")
         onClicked: root.hide()
       }
     }
