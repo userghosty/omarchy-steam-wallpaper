@@ -14,12 +14,15 @@ Window {
   property int startMs: 0
   property int endMs: 0
   readonly property int total: Math.max(1, player.duration)
-  signal saveCut(string key, int start, int end)
+  property int fadeMs: 0
+  readonly property int lengthMs: endMs - startMs
+  readonly property bool tooShort: lengthMs < 3 * fadeMs
+  signal saveCut(string key, int start, int end, int fade)
   title: strings.t("trimVideo")
   modality: Qt.WindowModal
   color: Commons.Color.background
   width: Math.min(780, Screen.width - 40)
-  height: Math.min(590, Screen.height - 70)
+  height: Math.min(660, Screen.height - 70)
   minimumWidth: 420
   minimumHeight: 340
 
@@ -28,7 +31,7 @@ Window {
   }
   function open(item) {
     key = item.workshopId
-    startMs = endMs = 0
+    startMs = endMs = fadeMs = 0
     strip.source = ""
     player.source = item.recordingUrl
     show()
@@ -149,15 +152,40 @@ Window {
       Layout.alignment: Qt.AlignHCenter
       text: editor.stamp(editor.startMs) + "  —  " + editor.stamp(editor.endMs) + "    (" + editor.stamp(editor.endMs - editor.startMs) + ")"
     }
-    Caption { Layout.fillWidth: true; wrapMode: Text.Wrap; text: editor.strings.t(player.error ? "trimFailed" : "trimHint") }
+    RowLayout {
+      Layout.fillWidth: true
+      Caption { text: editor.strings.t("loopTransition") }
+      Dropdown {
+        Layout.preferredWidth: Commons.Style.space(145)
+        showLabel: false
+        value: String(editor.fadeMs)
+        options: [0, 250, 500, 1000].map(ms => ({
+          value: String(ms), label: ms ? editor.strings.t("loopMs").arg(Commons.I18n.formatNumber(ms)) : editor.strings.t("loopOff")
+        }))
+        onChanged: value => editor.fadeMs = Number(value)
+      }
+      Item { Layout.fillWidth: true }
+      Caption {
+        visible: editor.fadeMs > 0 && !editor.tooShort
+        text: editor.strings.t("loopDuration").arg(editor.stamp(Math.max(0, editor.lengthMs - editor.fadeMs)))
+      }
+    }
+    Caption {
+      Layout.fillWidth: true
+      wrapMode: Text.Wrap
+      text: player.error ? editor.strings.t("trimFailed")
+        : editor.tooShort ? editor.strings.t("loopShort").arg(editor.stamp(3 * editor.fadeMs))
+        : editor.strings.t(editor.fadeMs ? "loopHint" : "trimHint")
+    }
     RowLayout {
       Layout.alignment: Qt.AlignRight
       Button { text: editor.strings.t("close"); onClicked: editor.hide() }
       Button {
         text: editor.strings.t("saveCut")
         bordered: true
-        enabled: !player.error && editor.endMs - editor.startMs >= 250 && (editor.startMs > 0 || editor.endMs < editor.total)
-        onClicked: { editor.saveCut(editor.key, editor.startMs, editor.endMs); editor.hide() }
+        enabled: !player.error && !editor.tooShort && editor.lengthMs >= 250
+          && (editor.fadeMs > 0 || editor.startMs > 0 || editor.endMs < editor.total)
+        onClicked: { editor.saveCut(editor.key, editor.startMs, editor.endMs, editor.fadeMs); editor.hide() }
       }
     }
   }

@@ -23,7 +23,7 @@ def versions(state, scene):
         path = Path(row["file"])
         key = row["workshopId"]
         if (row["missing"] or path.parent != folder or path.is_symlink()
-                or not re.fullmatch(rf"(Recorded|Optimized|Trim)-{scene}(-[a-z0-9-]+)?\.mp4", path.name)
+                or not re.fullmatch(rf"(Recorded|Optimized|Trim|Loop)-{scene}(-[a-z0-9-]+)?\.mp4", path.name)
                 or local.reference_id(path) != key):
             continue
         try:

@@ -237,11 +237,11 @@ Ui.BarWidget {
     translations: widgetStrings
     pluginScript: root.script
     onNamesChangedByUser: root.refreshLibrary()
-    onTrimRequested: (key, start, end) => {
+    onTrimRequested: (key, start, end, fade) => {
       if (videoProc.running) return
       catalog.optimizedId = ""
       catalog.optimizationMessage = "trimming"
-      videoProc.command = ["python", root.script, "trim-video", key, String(start), String(end)]
+      videoProc.command = ["python", root.script, "trim-video", key, String(start), String(end), String(fade)]
       videoProc.running = true
     }
     onLanguageRequested: function(language) {

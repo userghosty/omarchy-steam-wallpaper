@@ -208,7 +208,7 @@ FloatingWindow {
 
   required property string pluginScript
   property string pendingRecording: ""
-  signal trimRequested(string key, int start, int end)
+  signal trimRequested(string key, int start, int end, int fade)
   onWallpapersChanged: {
     if (!pendingRecording) return
     const item = wallpapers.find(row => row.workshopId === pendingRecording && row.recordingUrl)
@@ -221,7 +221,7 @@ FloatingWindow {
     id: editor
     strings: root.translations
     script: root.pluginScript
-    onSaveCut: (key, start, end) => root.trimRequested(key, start, end)
+    onSaveCut: (key, start, end, fade) => root.trimRequested(key, start, end, fade)
   }
   OptimizeWindow {
     id: optimizer

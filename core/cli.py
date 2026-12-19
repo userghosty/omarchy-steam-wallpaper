@@ -197,7 +197,7 @@ def main():
         except NoVideo:
             return ExitCode.UNSUPPORTED
         return ExitCode.SUCCESS
-    if (action == "trim-video" and len(sys.argv) == 5) or (action == "trim-strip" and len(sys.argv) == 3):
+    if (action == "trim-video" and len(sys.argv) in (5, 6)) or (action == "trim-strip" and len(sys.argv) == 3):
         from core.wallpaper.trim import edit
         print(edit(state, sys.argv[2], sys.argv[3:]))
         return ExitCode.SUCCESS

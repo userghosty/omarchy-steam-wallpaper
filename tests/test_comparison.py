@@ -33,13 +33,14 @@ class ComparisonTests(PlaybackCase):
 
     def test_only_matching_unmodified_exports(self):
         _, cut = self.export("Trim-333-0-2000.mp4")
+        _, loop = self.export("Loop-333-0-2000-500.mp4")
         _, embedded = self.export("Optimized-333-2.mp4")
         self.export("Recorded-3334.mp4")
         self.video.write_bytes(b"replaced")
         save_state(self.state / "names.json", {cut: "Short"})
         choices = comparison.versions(self.state, "333")
         self.assertEqual({v["value"]: v["label"] for v in choices},
-                         {cut: "Short", embedded: "Optimized-333-2"})
+                         {cut: "Short", loop: "Loop-333-0-2000-500", embedded: "Optimized-333-2"})
         self.assertIn("error", comparison.run(self.player, self.stamp, self.key))
         self.prepare.assert_not_called()
 

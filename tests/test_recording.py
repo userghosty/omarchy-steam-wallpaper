@@ -52,6 +52,32 @@ for i in range(int(sys.argv[sys.argv.index('--screenshot-count') + 1])):
                 "format=duration", "-of", "csv=p=0", local.items(self.root, key)[0]["file"]])
             self.assertAlmostEqual(float(duration), 1, places=1)
 
+    def test_loop_rejects_short_ranges_and_invalid_options(self):
+        for args in [(0, 1499, 500, 30), (0, 5000, 123, 30), (0, 5000, 250, 0)]:
+            with self.assertRaises(ValueError):
+                trim.loop_filter(*args)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg needed")
+    def test_crossfade_wraps_on_adjacent_frames_and_keeps_original(self):
+        self.folder.mkdir()
+        for fps, fade, start in [(24, 250, 0), (30, 500, 250), (60, 1000, 0)]:
+            with self.subTest(fps=fps):
+                source = self.folder / f"Recorded-{fps}.mp4"
+                subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                                f"color=black:s=64x48:r={fps}:d=3,geq=lum='16+60*T':cb=128:cr=128",
+                                "-c:v", "libx264", str(source)], check=True)
+                original = source.read_bytes()
+                key = local.import_video(self.root, str(source))
+                loop = trim.edit(self.root, key, [start, 3000, fade])
+                self.assertEqual(source.read_bytes(), original)
+                path = local.items(self.root, loop)[0]["file"]
+                pixels = subprocess.check_output(["ffmpeg", "-v", "error", "-i", path, "-vf",
+                    "scale=1:1", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
+                self.assertEqual(len(pixels), 3 * fps - round(start * fps / 1000) - round(fade * fps / 1000))
+                self.assertGreater(max(pixels) - min(pixels), 70)
+                self.assertLessEqual(abs(pixels[-1] - pixels[0]), 6)
+                self.assertLess(max(abs(a - b) for a, b in zip(pixels, pixels[1:])), 55)
+
     def test_failed_import_leaves_no_output(self):
         def fake(folder, *args):
             (folder / "output.mp4").write_bytes(b"partial")
