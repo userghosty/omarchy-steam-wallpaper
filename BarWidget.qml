@@ -61,7 +61,7 @@ Ui.BarWidget {
   readonly property var catalogRows: results.map(item => {
     const local = wallpapers.find(entry => entry.workshopId === item.workshopId)
     return { workshopId: item.workshopId, title: local ? local.title : item.title, originalTitle: local ? local.originalTitle : "", thumb: item.thumb,
-      remote: true, downloaded: !!local, file: local ? local.file : "", kind: local ? local.kind : "" }
+      renderSettings: local?.renderSettings, remote: true, downloaded: !!local, file: local ? local.file : "", kind: local ? local.kind : "" }
   })
 
   function close() {
@@ -236,7 +236,7 @@ Ui.BarWidget {
     onBenchmarkFinished: { statusProc.running = true; root.scheduleFullscreen(); videoStorage.refreshCache() }
     translations: widgetStrings
     pluginScript: root.script
-    onNamesChangedByUser: root.refreshLibrary()
+    onLibraryMetadataChanged: root.refreshLibrary()
     onTrimRequested: (key, start, end, fade) => {
       if (videoProc.running) return
       catalog.optimizedId = ""

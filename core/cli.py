@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from core.wallpaper import local, playback as backend
+from core.wallpaper import local, playback as backend, render_settings
 from core.wallpaper.desktop import DesktopUnavailable, PlaybackFailed, WallpaperMissing
 from core.wallpaper.state import WALLPAPER_ID
 from core.wallpaper.renderer import UnsupportedRendererOptions
@@ -111,15 +111,18 @@ def main():
             save_state(path, {"mode": mode})
         print(mode)
         return ExitCode.SUCCESS
+    if action == "wallpaper-settings" and len(sys.argv) in (4, 5):
+        render_settings.update(state, sys.argv[2], sys.argv[3:])
+        return ExitCode.SUCCESS
     if action == "render-settings":
         from core.wallpaper.state import read_state, save_state
         path = state / "render-settings.json"
         if len(sys.argv) > 2:
-            fps, quality = sys.argv[2:4]
-            if fps not in {"15", "30", "60", "120"} or quality not in {"full", "half", "quarter"}:
-                raise ValueError("Invalid rendering settings")
+            if len(sys.argv) != 4:
+                raise ValueError("Expected FPS and quality")
+            settings = render_settings.parse(*sys.argv[2:4])
             state.mkdir(parents=True, exist_ok=True)
-            save_state(path, {"fps": int(fps), "quality": quality})
+            save_state(path, settings)
         settings = read_state(path)
         print(json.dumps({"fps": settings.get("fps", 30), "quality": settings.get("quality", "full")}))
         return ExitCode.SUCCESS
@@ -229,7 +232,10 @@ def main():
             rows.append(item)
         from core.wallpaper.state import read_state
         names = read_state(state / "names.json")
+        presets = render_settings.overrides(state)
         for row in rows:
+            if row["workshopId"] in presets:
+                row["renderSettings"] = presets[row["workshopId"]]
             name = names.get(row["workshopId"])
             if name:
                 row["originalTitle"] = row["title"]

@@ -16,6 +16,7 @@ Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 - Filter by type, age rating, genre, and resolution, or sort by popularity and date.
 - Download wallpapers with SteamCMD and see estimated progress when available.
 - Apply video and scene wallpapers from your local library.
+- Click the gear beside a downloaded wallpaper title to set its FPS and quality. Reapply the wallpaper to use the new values. Click the FPS label and select **Use global settings** to remove the override.
 - Run a 15-second benchmark from the catalog to see average and peak CPU, RAM, GPU and VRAM usage. Whole-device readings include other applications.
 - Try suggested FPS or quality changes for the current playback, compare averages automatically and restore the original settings. Suggestions use at least five wallpaper-specific readings averaging 20% CPU (one core) or 25% GPU. Reapplying from the catalog uses global settings.
 - In **My wallpapers**, open **Trim** on a scene recording and choose a **Loop crossfade** of 250, 500 or 1000 ms. Save a separate copy to see the blend. The selection must be at least three times the transition length and the copy is shorter by about one transition.

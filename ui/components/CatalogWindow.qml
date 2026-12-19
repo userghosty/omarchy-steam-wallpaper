@@ -30,6 +30,7 @@ FloatingWindow {
       optimizer.hide()
       editor.hide()
       renameDialog.hide()
+      wallpaperSettings.hide()
       collectionsPanel.visible = false
     }
   }
@@ -197,13 +198,20 @@ FloatingWindow {
   property int captureProgress: 0
   signal cancelCapture()
   readonly property var captureArgs: [optimizer.resolution, optimizer.rate, optimizer.duration, optimizer.quality]
-  signal namesChangedByUser()
+  signal libraryMetadataChanged()
+
+  WallpaperSettingsWindow {
+    id: wallpaperSettings
+    strings: root.translations
+    script: root.pluginScript
+    onSaved: root.libraryMetadataChanged()
+  }
 
   RenameWindow {
     id: renameDialog
     strings: root.translations
     script: root.pluginScript
-    onSaved: root.namesChangedByUser()
+    onSaved: root.libraryMetadataChanged()
   }
 
   required property string pluginScript
@@ -703,7 +711,7 @@ FloatingWindow {
                   anchors.fill: parent
                   mode: root.previewMode
                   remote: !!card.modelData.remote
-                  paused: !root.visible || collectionsPanel.visible || viewer.visible || benchmark.visible || settings.visible || gallery.moving
+                  paused: !root.visible || collectionsPanel.visible || viewer.visible || benchmark.visible || wallpaperSettings.visible || settings.visible || gallery.moving
                     || card.y + card.height <= gallery.contentY || card.y >= gallery.contentY + gallery.height
                   videoUrl: card.modelData.kind === "video" && card.modelData.file && !card.modelData.missing
                     ? Commons.Util.fileUrl(card.modelData.file) : ""
@@ -776,6 +784,15 @@ FloatingWindow {
                     maximumLineCount: 1
                     font.bold: true
                     color: card.playing ? Commons.Color.accent : root.palette.text
+                  }
+                  Button {
+                    visible: card.local && ["scene", "video"].includes(card.modelData.kind)
+                    enabled: !root.settingsBusy && !root.applying && !card.modelData.missing
+                    text: card.modelData.renderSettings ? card.modelData.renderSettings.fps + " FPS" : "⚙"
+                    foreground: card.modelData.renderSettings ? Commons.Color.accent : root.palette.text
+                    tooltipText: root.translations.t("wallpaperSettings")
+                    Accessible.name: tooltipText
+                    onClicked: wallpaperSettings.open(card.modelData, root.renderFps, root.renderQuality)
                   }
                   Controls.ToolButton {
                     visible: card.local

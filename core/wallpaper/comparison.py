@@ -7,7 +7,7 @@ import time
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from core.wallpaper import benchmark, exports, local
+from core.wallpaper import benchmark, exports, local, render_settings
 from core.wallpaper.desktop import VIDEO_SUFFIXES
 from core.wallpaper.state import read_state, state_lock
 from core.wallpaper.video import prepare_video
@@ -50,7 +50,8 @@ def compare(player, stamp, key, cancelled):
         player.validate_scene_options(renderer, config)
         # Prepare local input with the same restrictions as normal playback.
         with redirect_stdout(sys.stderr):
-            target = prepare_video(player.item(key)["file"], player.state, personal=True)
+            target = prepare_video(player.item(key)["file"], player.state, personal=True,
+                                   settings=render_settings.get(player.state, key))
         if cancelled() or player.active() != scene or player.current() != original:
             return {"error": "benchChanged"}
         try:

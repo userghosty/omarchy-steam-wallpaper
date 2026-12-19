@@ -14,7 +14,7 @@ from pathlib import Path
 
 from core.steam import library
 from core.paths import current_background, state_dir
-from core.wallpaper import local
+from core.wallpaper import local, render_settings
 from core.wallpaper.cache import enforce_cache_limit
 from core.wallpaper.desktop import (
     Desktop, DesktopUnavailable, OmarchyUnavailable,
@@ -208,9 +208,12 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
             restore = self.static_background(current)
         if override is not None and (previous_id != item_id or previous_kind != kind):
             return ExitCode.FAILURE
+        preset = render_settings.get(self.state, item_id) if override is None else None
         if kind == "scene":
             renderer, assets = self.scene_tools()
             config = self.scene_config(override) if override is not None else self.scene_config()
+            if preset:
+                config = {**config, **preset}
             self.validate_scene_options(renderer, config)
             target = self.scene_background(current)
         else:
@@ -218,7 +221,7 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
             if not isinstance(source, str) or not Path(source).is_file():
                 raise WallpaperMissing(f"Wallpaper source is missing: {source}")
             try:
-                config = video_settings(self.state) if override is None else override
+                config = override if override is not None else preset or video_settings(self.state)
                 target = prepare_video(source, self.state, personal=bool(local.LOCAL_ID.fullmatch(item_id)),
                                        settings=config)
             except FileNotFoundError as error:
