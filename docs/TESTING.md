@@ -277,3 +277,7 @@ Run `python -m unittest discover -s tests -p test_setup.py` for fresh-state dete
 Run `python -m unittest discover -s tests -p test_installer.py`. Tests use temporary homes and substitute downloads. The preview command `python plugin.py install-tool renderer` or `python plugin.py install-tool steamcmd` does not install software. The wizard adds `--confirm` only after the user confirms the displayed plan.
 
 Both real archives were checked and unpacked into temporary directories. The renderer digest came from GitHub release metadata. The SteamCMD digest was calculated from the Valve CDN download and pins that exact bootstrapper. Offscreen checks used a local copy of the SteamCMD archive and a simulated stalled renderer transfer. Cancellation before download and during transfer left no installation. First-run updates, login, GPU playback and a clean machine install remain unverified.
+
+### Offscreen Omarchy checks
+
+Run `python -m unittest discover -s tests -p test_quickshell.py -v` on Omarchy. The tests launch an isolated Quickshell with temporary home and state directories and the installed Omarchy QML modules. The storage case checks repeated refresh, usage, limit changes, clearing and empty-cache messages. It verifies that a scene export survives a video-cache cleanup. These checks are skipped on machines without Quickshell or the Omarchy modules.

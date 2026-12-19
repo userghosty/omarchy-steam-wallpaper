@@ -28,16 +28,6 @@ Ui.BarWidget {
   property string applyId: ""
   property string applyStage: ""
   property string applyProgress: ""
-  property var sceneStorage: ({})
-  property int cacheLimit: 0
-  property double cacheBytes: 0
-  property string cacheSize: "0 B"
-  property int cacheFiles: 0
-  property bool cacheActive: false
-  property string cacheMessage: ""
-  property string cacheFreed: ""
-  property bool cacheClearing: false
-  property bool cacheRefreshPending: false
   property bool listFailed: false
   property bool listRefreshPending: false
   property bool listRefreshInFlight: false
@@ -96,7 +86,7 @@ Ui.BarWidget {
     settingsReadProc.running = true
     dependenciesProc.running = true
     refreshLibrary()
-    refreshCache()
+    videoStorage.refreshCache()
     steamSessionProc.running = true
     statusProc.running = true
     if (online && !results.length) browse(searchTerm, page)
@@ -136,43 +126,6 @@ Ui.BarWidget {
     applyMessage = "cancelled"
   }
 
-  function formatBytes(value) {
-    if (!value || value <= 0) return "0 B"
-    const units = ["B", "KiB", "MiB", "GiB", "TiB"]
-    let amount = Number(value)
-    let unit = 0
-    while (amount >= 1024 && unit < units.length - 1) {
-      amount /= 1024
-      unit++
-    }
-    return amount.toFixed(unit === 0 || amount >= 10 ? 0 : 1) + " " + units[unit]
-  }
-
-  function requestStorage(token) {
-    if (storageProc.running) return
-    root.sceneStorage = ({})
-    storageProc.command = ["python", root.script, "scene-storage"].concat(token ? ["clean", token] : [])
-    storageProc.running = true
-  }
-
-  function refreshCache() {
-    if (cacheProc.running) {
-      cacheRefreshPending = true
-      return
-    }
-    cacheClearing = false
-    cacheProc.command = ["python", root.script, "video-cache"]
-    cacheProc.running = true
-  }
-
-  function clearCache() {
-    if (cacheProc.running || applyProc.running) return
-    cacheClearing = true
-    cacheMessage = ""
-    cacheProc.command = ["python", root.script, "video-cache", "clean"]
-    cacheProc.running = true
-  }
-
   function browse(query, targetPage) {
     if (catalogProc.running) return
     searchTerm = query.trim()
@@ -191,6 +144,11 @@ Ui.BarWidget {
     openedStore = false
     if (online && !results.length) browse(searchTerm, page)
     if (!online) refreshLibrary()
+  }
+
+  Components.VideoStorage {
+    id: videoStorage
+    script: root.script
   }
 
   Components.DownloadQueue {
@@ -331,17 +289,7 @@ Ui.BarWidget {
     applyId: root.applyId
     applyStage: root.applyStage
     applyProgress: root.applyProgress
-    sceneStorage: root.sceneStorage
-    storageBusy: storageProc.running || videoProc.running
-    onStorageRequested: token => root.requestStorage(token)
-    cacheLimit: root.cacheLimit
-    cacheOverLimit: root.cacheLimit > 0 && root.cacheBytes > root.cacheLimit * 1024 * 1024
-    cacheSize: root.cacheSize
-    cacheFiles: root.cacheFiles
-    cacheActive: root.cacheActive
-    cacheMessage: root.cacheMessage
-    cacheFreed: root.cacheFreed
-    cacheBusy: cacheProc.running
+    storage: videoStorage
     downloading: downloadQueue.running
     jobs: downloadQueue.jobs
     queuePaused: downloadQueue.paused
@@ -370,13 +318,13 @@ Ui.BarWidget {
     onCheckTools: root.checkTools()
     onSetupRequested: setup.open(false)
     missingDependencies: root.missingDependencies
-    statusMessage: root.applyMessage || root.cacheMessage || (applyProc.running
+    statusMessage: root.applyMessage || videoStorage.cacheMessage || (applyProc.running
       ? (root.applyStage === "converting" ? "converting" : "switching")
       : root.openedStore ? "subscribe" : root.online
       ? (catalogProc.running ? "catalogLoading" : root.catalogFailed ? "catalogError" : !root.results.length ? "noResults" : "")
       : (listProc.running ? "loading" : root.listFailed ? root.listError : !root.wallpapers.length ? "empty" : ""))
     statusWarning: root.applyMessage !== "" ||
-      (root.cacheMessage !== "" && root.cacheMessage !== "cacheCleared" && root.cacheMessage !== "cacheAlreadyEmpty") ||
+      videoStorage.cacheWarning ||
       (root.online ? root.catalogFailed : root.listFailed)
 
     onVisibleChanged: {
@@ -392,11 +340,6 @@ Ui.BarWidget {
     }
     onCloseRequested: root.close()
     onCancelRequested: root.cancelApply()
-    onClearCacheRequested: root.clearCache()
-    onCacheLimitRequested: function(limit) {
-      cacheProc.command = ["python", root.script, "video-cache", "limit", String(limit)]
-      cacheProc.running = true
-    }
     onPersonalTabRequested: {
       root.personalOnly = true
       root.historyOnly = false
@@ -557,61 +500,6 @@ Ui.BarWidget {
       else {
         root.renderFps = command[3]
         root.renderQuality = command[4]
-      }
-    }
-  }
-
-  Process {
-    id: storageProc
-    stdout: StdioCollector { id: storageOut }
-    onExited: function(code) {
-      if (code !== 0) {
-        root.sceneStorage = { error: code === 8 ? "storageBusy" : "storageError" }
-        return
-      }
-      try {
-        const data = JSON.parse(storageOut.text)
-        root.sceneStorage = {
-          total: root.formatBytes(data.bytes), files: data.files,
-          available: root.formatBytes(data.available), token: data.token,
-          freed: data.freedBytes ? root.formatBytes(data.freedBytes) : ""
-        }
-      } catch (_) {
-        root.sceneStorage = { error: "storageError" }
-      }
-    }
-  }
-
-  Process {
-    id: cacheProc
-    stdout: StdioCollector { id: cacheOut }
-    onExited: function(code) {
-      const clearing = root.cacheClearing
-      root.cacheClearing = false
-      if (code !== 0) {
-        root.cacheMessage = code === 8 ? "cacheBusy" : "cacheError"
-      } else {
-        let data
-        try {
-          data = JSON.parse(cacheOut.text)
-          root.cacheLimit = Number(data.limitMiB) || 0
-          root.cacheBytes = Number(data.bytes) || 0
-          root.cacheFiles = Number(data.files) || 0
-          root.cacheActive = !!data.active
-          root.cacheSize = root.formatBytes(root.cacheBytes)
-          if (clearing) {
-            root.cacheFreed = root.formatBytes(Number(data.freedBytes) || 0)
-            root.cacheMessage = (Number(data.freedFiles) || 0) > 0 ? "cacheCleared" : "cacheAlreadyEmpty"
-          } else {
-            root.cacheMessage = ""
-          }
-        } catch (_) {
-          root.cacheMessage = "cacheError"
-        }
-      }
-      if (root.cacheRefreshPending) {
-        root.cacheRefreshPending = false
-        root.refreshCache()
       }
     }
   }
@@ -905,7 +793,7 @@ Ui.BarWidget {
         : code === 14 ? "playbackFailed" : code === 15 ? "omarchyUnavailable"
         : code === 16 ? "wallpaperMissing" : "error"
       statusProc.running = true
-      root.refreshCache()
+      videoStorage.refreshCache()
       if (root.applyMessage && !root.catalogOpen)
         Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", widgetStrings.t(root.applyMessage)])
     }

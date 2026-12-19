@@ -113,21 +113,11 @@ FloatingWindow {
   property string applyId: ""
   property string applyStage: ""
   property string applyProgress: ""
-  property int cacheLimit: 0
-  property bool cacheOverLimit: false
+  required property VideoStorage storage
   property var diagnostics: ({})
   property bool checkingTools: false
   signal checkTools()
   signal setupRequested()
-  property var sceneStorage: ({})
-  property bool storageBusy: false
-  signal storageRequested(string token)
-  property string cacheSize: "0 B"
-  property int cacheFiles: 0
-  property bool cacheActive: false
-  property string cacheMessage: ""
-  property string cacheFreed: ""
-  property bool cacheBusy: false
   property bool downloading: false
   property var jobs: []
   property bool queuePaused: false
@@ -158,8 +148,6 @@ FloatingWindow {
   signal renderSettingsRequested(string fps, string quality)
   signal closeRequested()
   signal cancelRequested()
-  signal cacheLimitRequested(int limit)
-  signal clearCacheRequested()
   signal tabRequested(bool online)
   signal favoritesTabRequested()
   signal personalTabRequested()
@@ -211,7 +199,7 @@ FloatingWindow {
 
   function statusText() {
     return root.statusMessage === "cacheCleared"
-      ? root.translations.t("cacheCleared").arg(root.cacheFreed)
+      ? root.translations.t("cacheCleared").arg(root.storage.cacheFreed)
       : root.statusMessage ? root.translations.t(root.statusMessage) : ""
   }
 
@@ -355,26 +343,26 @@ FloatingWindow {
     id: settings
     strings: root.translations
     transientParent: root.contentItem.Window.window
-    busy: root.cacheBusy || root.applying
-    overLimit: root.cacheOverLimit
+    busy: root.storage.cacheBusy || root.applying
+    overLimit: root.storage.cacheOverLimit
     diagnostics: root.diagnostics
     checkingTools: root.checkingTools
     onCheckTools: root.checkTools()
-    sceneStorage: root.sceneStorage
-    storageBusy: root.storageBusy
-    onStorageRequested: token => root.storageRequested(token)
-    cacheSize: root.cacheSize
-    cacheFiles: root.cacheFiles
-    cacheActive: root.cacheActive
-    cacheStatus: root.cacheMessage === "cacheCleared" ? root.translations.t("cacheCleared").arg(root.cacheFreed)
-      : root.cacheMessage ? root.translations.t(root.cacheMessage) : ""
-    canClear: root.cacheFiles > 0 && !root.applying && !root.downloading && !root.cacheBusy
-    onClearRequested: root.clearCacheRequested()
+    sceneStorage: root.storage.sceneStorage
+    storageBusy: root.storage.storageBusy || root.videoBusy
+    onStorageRequested: token => root.storage.requestStorage(token)
+    cacheSize: root.storage.cacheSize
+    cacheFiles: root.storage.cacheFiles
+    cacheActive: root.storage.cacheActive
+    cacheStatus: root.storage.cacheMessage === "cacheCleared" ? root.translations.t("cacheCleared").arg(root.storage.cacheFreed)
+      : root.storage.cacheMessage ? root.translations.t(root.storage.cacheMessage) : ""
+    canClear: root.storage.cacheFiles > 0 && !root.applying && !root.downloading && !root.storage.cacheBusy
+    onClearRequested: if (!root.applying) root.storage.clearCache()
     onSaved: function(fps, quality, options, limit, mode, language, mouse, touchpad) {
       if (mouse !== root.mouseScroll || touchpad !== root.touchpadScroll) root.scrollSettingsRequested(mouse, touchpad)
       if (language !== root.translations.preference) root.languageRequested(language)
       if (mode !== root.previewMode) root.previewModeRequested(mode)
-      if (limit !== root.cacheLimit) root.cacheLimitRequested(limit)
+      root.storage.setCacheLimit(limit)
       if (fps !== root.renderFps || quality !== root.renderQuality)
         root.renderSettingsRequested(fps, quality)
       if (JSON.stringify(options) !== JSON.stringify(root.sceneOptions))
@@ -453,8 +441,8 @@ FloatingWindow {
         Button {
           text: root.translations.t("settings")
           bordered: true
-          enabled: !root.settingsBusy && !root.cacheBusy && !root.applying
-          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.cacheLimit, root.previewMode, root.mouseScroll, root.touchpadScroll)
+          enabled: !root.settingsBusy && !root.storage.cacheBusy && !root.applying
+          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.storage.cacheLimit, root.previewMode, root.mouseScroll, root.touchpadScroll)
         }
 
         CatalogTab {
