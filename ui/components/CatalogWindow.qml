@@ -49,6 +49,7 @@ FloatingWindow {
 
   property bool settingsBusy: false
   property var sceneOptions: ({})
+  property bool renderConfigured: false
   property string renderFps: "30"
   property string previewMode: "always"
   property string mouseScroll: "1"
@@ -269,12 +270,12 @@ FloatingWindow {
       : root.storage.cacheMessage ? root.translations.t(root.storage.cacheMessage) : ""
     canClear: root.storage.cacheFiles > 0 && !root.applying && !root.downloading && !root.storage.cacheBusy
     onClearRequested: if (!root.applying) root.storage.clearCache()
-    onSaved: function(fps, quality, options, limit, mode, language, mouse, touchpad) {
+    onSaved: function(fps, quality, options, limit, mode, language, mouse, touchpad, configured) {
       if (mouse !== root.mouseScroll || touchpad !== root.touchpadScroll) root.scrollSettingsRequested(mouse, touchpad)
       if (language !== root.translations.preference) root.languageRequested(language)
       if (mode !== root.previewMode) root.previewModeRequested(mode)
       root.storage.setCacheLimit(limit)
-      if (fps !== root.renderFps || quality !== root.renderQuality)
+      if (fps !== root.renderFps || quality !== root.renderQuality || (configured && !root.renderConfigured))
         root.renderSettingsRequested(fps, quality)
       if (JSON.stringify(options) !== JSON.stringify(root.sceneOptions))
         root.sceneOptionsRequested(options)
@@ -353,7 +354,7 @@ FloatingWindow {
           text: root.translations.t("settings")
           bordered: true
           enabled: !root.settingsBusy && !root.storage.cacheBusy && !root.applying
-          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.storage.cacheLimit, root.previewMode, root.mouseScroll, root.touchpadScroll)
+          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.storage.cacheLimit, root.previewMode, root.mouseScroll, root.touchpadScroll, root.renderConfigured)
         }
 
         CatalogTab {

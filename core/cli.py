@@ -124,7 +124,8 @@ def main():
             state.mkdir(parents=True, exist_ok=True)
             save_state(path, settings)
         settings = read_state(path)
-        print(json.dumps({"fps": settings.get("fps", 30), "quality": settings.get("quality", "full")}))
+        print(json.dumps({"fps": settings.get("fps", 30), "quality": settings.get("quality", "full"),
+                          "configured": path.exists()}))
         return ExitCode.SUCCESS
     if action == "fullscreen-sync":
         from core.wallpaper.fullscreen import fullscreen_visible, sync

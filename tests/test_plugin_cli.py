@@ -161,6 +161,12 @@ esac
             self.assertNotEqual(self.run_plugin("language", "invalid").returncode, 0)
             self.assertEqual(self.run_plugin("language").stdout.strip(), code)
 
+    def test_balanced_explicitly_configures_default_video_limits(self):
+        self.assertFalse(json.loads(self.run_plugin("render-settings").stdout)["configured"])
+        self.assertEqual(self.run_plugin("render-settings", "30", "full").returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("render-settings").stdout),
+                         {"configured": True, "fps": 30, "quality": "full"})
+
     def test_preview_mode_is_independent_of_video_conversion(self):
         self.assertEqual(self.run_plugin("preview-mode").stdout.strip(), "always")
         for mode in ("hover", "off", "always"):

@@ -24,9 +24,10 @@ Window {
   property string previewMode: "always"
   property string mouseScroll: "1"
   property string touchpadScroll: "1"
-  property string fps: "30"
-  property string quality: "full"
-  property var draft: ({})
+  PlaybackProfiles { id: profiles }
+  property alias fps: profiles.fps
+  property alias quality: profiles.quality
+  property alias draft: profiles.options
   property var diagnostics: ({})
   property bool checkingTools: false
   signal checkTools()
@@ -42,10 +43,10 @@ Window {
   property bool canClear: false
   property string confirmToken: ""
   property string cacheStatus: ""
-  signal saved(string fps, string quality, var options, int limit, string mode, string language, string mouse, string touchpad)
+  signal saved(string fps, string quality, var options, int limit, string mode, string language, string mouse, string touchpad, bool configured)
   signal clearRequested()
 
-  function open(savedFps, savedQuality, options, savedLimit, mode, mouse, touchpad) {
+  function open(savedFps, savedQuality, options, savedLimit, mode, mouse, touchpad, configured) {
     confirmToken = ""
     storageRequested("")
     mouseScroll = mouse
@@ -53,15 +54,13 @@ Window {
     languageChoice = strings.preference
     previewMode = mode
     limit = savedLimit
-    fps = savedFps
-    quality = savedQuality
-    draft = Object.assign({}, options)
+    profiles.load(savedFps, savedQuality, options, !!configured)
     show()
     requestActivate()
   }
 
   function save() {
-    saved(fps, quality, draft, limit, previewMode, languageChoice, mouseScroll, touchpadScroll)
+    saved(fps, quality, draft, limit, previewMode, languageChoice, mouseScroll, touchpadScroll, profiles.configured)
     hide()
   }
 
@@ -84,6 +83,31 @@ Window {
       ColumnLayout {
         width: scroll.availableWidth - Commons.Style.space(12)
         spacing: Commons.Style.space(14)
+
+        Section {
+          title: root.strings.t("profileTitle")
+          GridLayout {
+            Layout.fillWidth: true
+            columns: width < Commons.Style.space(480) ? 2 : 4
+            Repeater {
+              model: profiles.presets
+              delegate: Button {
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                text: modelData.name
+                bordered: true
+                selected: profiles.current === modelData.name
+                onClicked: profiles.select(modelData)
+              }
+            }
+          }
+          Hint {
+            color: root.themePalette.text
+            text: root.strings.t("profile" + profiles.current)
+          }
+          Hint { text: root.strings.t("profilePriority"); color: root.themePalette.text; opacity: 0.85 }
+        }
 
         Section {
           title: root.strings.t("generalSettings")
@@ -176,7 +200,7 @@ Window {
               showLabel: false
               value: root.fps
               options: ["15", "30", "60", "120"]
-              onChanged: v => root.fps = v
+              onChanged: v => { profiles.configured = true; root.fps = v }
             }
           }
           Hint { text: root.strings.t("fpsHint") }
@@ -189,7 +213,7 @@ Window {
               showLabel: false
               value: root.quality
               options: ["full", "half", "quarter"].map(v => ({ value: v, label: root.strings.t("quality_" + v) }))
-              onChanged: v => root.quality = v
+              onChanged: v => { profiles.configured = true; root.quality = v }
             }
           }
           Hint { text: root.strings.t("qualityHint") }

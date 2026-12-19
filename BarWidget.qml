@@ -14,6 +14,7 @@ Ui.BarWidget {
   readonly property string backgroundDir: Quickshell.env("HOME") + "/.local/state/omarchy/current"
   readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("plugin.py")).replace(/^file:\/\//, ""))
   property var sceneOptions: ({fullscreen:"pause", battery:"continue", post:"default", shadows:"default", volumetrics:"default", msaa:"default"})
+  property bool renderConfigured: false
   property string renderFps: "30"
   property string previewMode: "always"
   property string mouseScroll: "1"
@@ -265,6 +266,7 @@ Ui.BarWidget {
     }
     settingsBusy: scrollProc.running || languageProc.running || previewProc.running || optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
     sceneOptions: root.sceneOptions
+    renderConfigured: root.renderConfigured
     renderFps: root.renderFps
     renderQuality: root.renderQuality
     visible: root.catalogOpen
@@ -488,7 +490,12 @@ Ui.BarWidget {
     command: ["python", root.script, "render-settings"]
     stdout: StdioCollector {
       onStreamFinished: {
-        try { const data = JSON.parse(text); root.renderFps = String(data.fps); root.renderQuality = data.quality }
+        try {
+          const data = JSON.parse(text)
+          root.renderFps = String(data.fps)
+          root.renderQuality = data.quality
+          root.renderConfigured = !!data.configured
+        }
         catch (e) { root.applyMessage = "configError" }
       }
     }
@@ -499,6 +506,7 @@ Ui.BarWidget {
     onExited: function(code) {
       if (code !== 0) root.applyMessage = "configError"
       else {
+        root.renderConfigured = true
         root.renderFps = command[3]
         root.renderQuality = command[4]
       }
