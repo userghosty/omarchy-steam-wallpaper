@@ -81,7 +81,8 @@ FloatingWindow {
   property string applyId: ""
   property string applyStage: ""
   property string applyProgress: ""
-  required property VideoStorage storage
+  // Quickshell can load the widget and catalog under separate QML module URLs.
+  required property var storage
   property var diagnostics: ({})
   property bool checkingTools: false
   signal checkTools()
