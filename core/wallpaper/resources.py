@@ -72,8 +72,12 @@ def cpu_usage(pids):
     return round(100 * ticks / os.sysconf("SC_CLK_TCK") / elapsed, 1)
 
 
-def sample():
-    pids, overlap = renderer_layers(json.loads(read_command("hyprctl", "layers", "-j")))
+def current_layers():
+    return renderer_layers(json.loads(read_command("hyprctl", "layers", "-j")))
+
+
+def sample(layers=None):
+    pids, overlap = layers or current_layers()
     hardware = adapters()
     if not pids:
         return {"adapters": hardware}

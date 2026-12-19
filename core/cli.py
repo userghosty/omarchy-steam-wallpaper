@@ -127,6 +127,10 @@ def main():
         from core.wallpaper.fullscreen import fullscreen_visible, sync
         sync(backend.Wallpaper(load_settings(config)), fullscreen_visible())
         return ExitCode.SUCCESS
+    if action == "benchmark":
+        from core.wallpaper.benchmark import run
+        print(json.dumps(run()))
+        return ExitCode.SUCCESS
     if action == "resources":
         from core.wallpaper.resources import sample
         print(json.dumps(sample()))

@@ -25,6 +25,7 @@ FloatingWindow {
   onVisibleChanged: {
     if (!visible) {
       viewer.hide()
+      benchmark.hide()
       settings.hide()
       optimizer.hide()
       editor.hide()
@@ -226,6 +227,13 @@ FloatingWindow {
     id: optimizer
     strings: root.translations
     onChosen: (action, key) => root.videoRequested(action, key)
+  }
+
+  BenchmarkWindow {
+    id: benchmark
+    strings: root.translations
+    script: root.pluginScript
+    transientParent: root.contentItem.Window.window
   }
 
   SettingsWindow {
@@ -689,7 +697,7 @@ FloatingWindow {
                   anchors.fill: parent
                   mode: root.previewMode
                   remote: !!card.modelData.remote
-                  paused: !root.visible || collectionsPanel.visible || viewer.visible || settings.visible || gallery.moving
+                  paused: !root.visible || collectionsPanel.visible || viewer.visible || benchmark.visible || settings.visible || gallery.moving
                     || card.y + card.height <= gallery.contentY || card.y >= gallery.contentY + gallery.height
                   videoUrl: card.modelData.kind === "video" && card.modelData.file && !card.modelData.missing
                     ? Commons.Util.fileUrl(card.modelData.file) : ""
@@ -941,6 +949,11 @@ FloatingWindow {
         visible: !!root.resources.count || !!root.resources.overlap
         spacing: Commons.Style.space(6)
 
+        Button {
+          text: root.translations.t("benchTitle")
+          bordered: true
+          onClicked: benchmark.open()
+        }
         Item { Layout.fillWidth: true }
 
         Rectangle {
