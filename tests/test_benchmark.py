@@ -37,3 +37,20 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(now, 15)
         layers.side_effect = [({1}, False), ({2}, False)]
         self.assertEqual(benchmark.run(), {"error": "benchChanged"})
+
+    def test_only_sustained_process_load_triggers_tuning(self):
+        rows = benchmark.summarize([{"cpu": 2, "adapters": [
+            {"vendor": "AMD", "card": "card0", "gpu": 99}]}] * 15)
+        self.assertEqual(benchmark.recommend(rows, {}), ("benchKeep", None))
+        self.assertEqual(benchmark.recommend(rows[2:], {}), ("benchUnknown", None))
+        rows[0].update(avg=50, samples=2)
+        self.assertEqual(benchmark.recommend(rows, {}), ("benchUnknown", None))
+
+    def test_lower_one_setting_at_a_time(self):
+        config = {"fps": 60, "quality": "full"}
+        rows = benchmark.summarize([{"cpu": 30, "sm": 40, "adapters": []}] * 10)
+        self.assertEqual(benchmark.recommend(rows, config)[1], {"fps": 30, "quality": "full"})
+        config["fps"] = 30
+        self.assertEqual(benchmark.recommend(rows, config)[1], {"fps": 30, "quality": "half"})
+        config.update(fps=15, quality="quarter")
+        self.assertEqual(benchmark.recommend(rows, config), ("benchMinimum", None))

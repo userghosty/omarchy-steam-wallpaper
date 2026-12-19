@@ -43,3 +43,71 @@ def run(duration=15):
         if current_layers() != layers or current_background().resolve() != background:
             return {"error": "benchChanged"}
     return {"rows": summarize(frames), "overlap": layers[1]}
+
+
+def recommend(rows, config):
+    """Use only wallpaper averages with enough readings, never whole-card load."""
+    usage = {r["label"]: r["avg"] for r in rows
+             if not r["device"] and r["samples"] >= 5 and r["avg"] is not None}
+    cpu, gpu = usage.get("CPU"), usage.get("GPU")
+    if cpu is None and gpu is None:
+        return "benchUnknown", None
+    if (cpu or 0) < 20 and (gpu or 0) < 25:
+        return "benchKeep", None
+    fps, quality = config.get("fps"), config.get("quality", "full")
+    if fps is None or fps > 30:
+        fps = 30
+    elif (gpu or 0) >= 25 and quality != "quarter":
+        quality = "half" if quality == "full" else "quarter"
+    elif fps > 15:
+        fps = 15
+    else:
+        return "benchMinimum", None
+    return "benchTry", {"fps": fps, "quality": quality}
+
+
+def revision(player):
+    try:
+        return str(player.playback.stat().st_mtime_ns)
+    except FileNotFoundError:
+        return ""
+
+
+def measure(player):
+    stamp = revision(player)
+    result = run()
+    if "error" in result:
+        return result
+    state = player.read_playback()
+    if stamp != revision(player):
+        return {"error": "benchChanged"}
+    if not stamp or not state.get("id") or player.active() != state["id"]:
+        return dict(result, advice="benchUnmanaged")
+    kind = state.get("kind")
+    result.update(stamp=stamp, item=state["id"], undo="beforeTune" in state)
+    if result["overlap"]:
+        return result
+    if kind not in ("scene", "video") or kind not in state:
+        advice, proposal = recommend(result["rows"], {})
+        return dict(result, advice="benchReapply" if proposal else advice)
+    config = state[kind]
+    advice, proposal = recommend(result["rows"], config)
+    result.update(advice=advice, proposal=proposal, current=config,
+                  record=kind == "scene" and advice in ("benchTry", "benchMinimum"))
+    return result
+
+
+def tune(player, stamp, args):
+    from core.errors import ExitCode
+    from core.wallpaper.state import state_lock
+
+    with state_lock(player.state):
+        state = player.read_playback()
+        if not stamp or revision(player) != stamp or not state.get("id") or player.active() != state["id"]:
+            return ExitCode.FAILURE
+        kind = state["kind"]
+        if args == ["undo"]:
+            return player.apply(state["id"], override=state["beforeTune"])
+        fps, quality = args
+        config = dict(state[kind], fps=int(fps), quality=quality)
+        return player.apply(state["id"], override=config, before=state.get("beforeTune", state[kind]))

@@ -231,6 +231,8 @@ FloatingWindow {
 
   BenchmarkWindow {
     id: benchmark
+    canRecord: !!root.activeItem && root.activeItem.kind === "scene" && root.activeId === benchmark.result.item && !root.videoBusy
+    onRecordRequested: optimizer.open(root.activeItem)
     strings: root.translations
     script: root.pluginScript
     transientParent: root.contentItem.Window.window
@@ -950,6 +952,7 @@ FloatingWindow {
         spacing: Commons.Style.space(6)
 
         Button {
+          enabled: !root.applying && !root.videoBusy
           text: root.translations.t("benchTitle")
           bordered: true
           onClicked: benchmark.open()

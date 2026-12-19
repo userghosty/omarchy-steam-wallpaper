@@ -38,6 +38,23 @@ class PlaybackTests(unittest.TestCase):
     def stop_scene(self):
         self.fake.stop_scene()
 
+    def test_benchmark_trial_rejects_stale_results_and_restores_passthrough(self):
+        from core.wallpaper import benchmark
+        player = self.wallpaper
+        player.run("apply", "123")
+        stamp = benchmark.revision(player)
+        settings = player.state / "render-settings.json"
+        settings.write_text('{"fps": 60, "quality": "full"}')
+        with patch.object(backend, "prepare_video", return_value=str(self.video)) as prepare:
+            self.assertEqual(benchmark.tune(player, stamp, ["30", "half"]), 0)
+            self.assertEqual(prepare.call_args.kwargs["settings"], {"fps": 30, "quality": "half"})
+            self.assertEqual(player.read_playback()["beforeTune"], {})
+            self.assertNotEqual(benchmark.tune(player, "stale", ["undo"]), 0)
+            self.assertEqual(benchmark.tune(player, benchmark.revision(player), ["undo"]), 0)
+            self.assertEqual(prepare.call_args.kwargs["settings"], {})
+            self.assertNotIn("beforeTune", player.read_playback())
+        self.assertEqual(json.loads(settings.read_text())["fps"], 60)
+
     def test_cache_limit_after_apply_keeps_oversized_active_copy(self):
         cache = self.wallpaper.state / "video-cache"
         cache.mkdir(parents=True)

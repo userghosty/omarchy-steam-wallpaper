@@ -24,7 +24,7 @@ from core.wallpaper.recovery import PlaybackRecovery
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer, UnsupportedRendererOptions
 from core.wallpaper.state import WALLPAPER_ID, read_favorites, read_state, save_state
 from core.wallpaper.verification import PlaybackVerification, STILL_SUFFIXES, THEME_CLIP_SUFFIXES
-from core.wallpaper.video import prepare_video
+from core.wallpaper.video import prepare_video, video_settings
 
 
 HISTORY_LIMIT = 50
@@ -188,7 +188,7 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
             lambda: PlaybackFailed("The scene renderer did not appear on the desktop"),
         )
 
-    def apply(self, item_id):
+    def apply(self, item_id, *, override=None, before=None):
         if not WALLPAPER_ID.fullmatch(item_id):
             return ExitCode.FAILURE
         item = self.item(item_id)
@@ -206,10 +206,11 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
         restore = previous.get("restore", current)
         if not isinstance(restore, str) or not Path(restore).is_file():
             restore = self.static_background(current)
-        config = None
+        if override is not None and (previous_id != item_id or previous_kind != kind):
+            return ExitCode.FAILURE
         if kind == "scene":
             renderer, assets = self.scene_tools()
-            config = self.scene_config()
+            config = self.scene_config(override) if override is not None else self.scene_config()
             self.validate_scene_options(renderer, config)
             target = self.scene_background(current)
         else:
@@ -217,11 +218,16 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
             if not isinstance(source, str) or not Path(source).is_file():
                 raise WallpaperMissing(f"Wallpaper source is missing: {source}")
             try:
-                target = prepare_video(source, self.state, personal=bool(local.LOCAL_ID.fullmatch(item_id)))
+                config = video_settings(self.state) if override is None else override
+                target = prepare_video(source, self.state, personal=bool(local.LOCAL_ID.fullmatch(item_id)),
+                                       settings=config)
             except FileNotFoundError as error:
                 raise WallpaperMissing(f"Wallpaper source is missing: {source}") from error
             if not isinstance(target, str) or not Path(target).is_file():
                 raise WallpaperMissing(f"Prepared wallpaper file is missing: {target}")
+        # Video conversion may outlast a manual desktop change.
+        if override is not None and self.current() != current:
+            return ExitCode.FAILURE
         self.state.mkdir(parents=True, exist_ok=True)
         try:
             if kind == "scene":
@@ -230,8 +236,9 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
                 self.activate_video(target)
             confirmed = self.current()
             state = {"id": item_id, "kind": kind, "target": confirmed, "restore": restore}
-            if config is not None:
-                state["scene"] = config
+            state[kind] = config
+            if before is not None:
+                state["beforeTune"] = before
             history = [key for key in history_ids(saved) if key != item_id]
             state["history"] = [item_id] + history[:HISTORY_LIMIT - 1]
             save_state(self.playback, state)

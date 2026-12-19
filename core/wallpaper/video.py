@@ -156,12 +156,20 @@ def run_ffmpeg(command, duration, context):
         context["process"] = None
 
 
-def prepare_video(source, state, *, personal=False):
-    settings_file = state / "render-settings.json"
-    passthrough = not settings_file.exists()
+def video_settings(state):
+    path = state / "render-settings.json"
+    if not path.exists():
+        return {}
+    settings = read_state(path)
+    return {"fps": settings.get("fps", 30), "quality": settings.get("quality", "full")}
+
+
+def prepare_video(source, state, *, personal=False, settings=None):
+    if settings is None:
+        settings = video_settings(state)
+    passthrough = not settings
     if passthrough and not personal:
         return source
-    settings = read_state(settings_file)
     fps = settings.get("fps", 30)
     quality = settings.get("quality", "full")
     if fps not in (15, 30, 60, 120) or quality not in ("full", "half", "quarter"):

@@ -65,7 +65,7 @@ class LocalVideoTests(unittest.TestCase):
         player.stop_scene = lambda: fake.stop_scene()
         with patch("core.wallpaper.playback.prepare_video", return_value=str(source)) as prepare:
             self.assertEqual(player.run("next-favorite"), 0)
-            prepare.assert_called_once_with(str(source), self.state, personal=True)
+            prepare.assert_called_once_with(str(source), self.state, personal=True, settings={})
         self.assertEqual(player.active(), key)
         self.assertEqual(player.read_playback()["history"], [key])
         with patch.object(local, "current_background", return_value=source):

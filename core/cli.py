@@ -128,9 +128,14 @@ def main():
         sync(backend.Wallpaper(load_settings(config)), fullscreen_visible())
         return ExitCode.SUCCESS
     if action == "benchmark":
-        from core.wallpaper.benchmark import run
-        print(json.dumps(run()))
+        from core.wallpaper.benchmark import measure
+        print(json.dumps(measure(backend.Wallpaper(load_settings(config)))))
         return ExitCode.SUCCESS
+    if action == "benchmark-tune":
+        from core.wallpaper.benchmark import tune
+        if len(sys.argv) not in (4, 5):
+            raise ValueError("Invalid benchmark settings")
+        return tune(backend.Wallpaper(load_settings(config)), sys.argv[2], sys.argv[3:])
     if action == "resources":
         from core.wallpaper.resources import sample
         print(json.dumps(sample()))

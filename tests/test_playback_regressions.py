@@ -148,7 +148,7 @@ class ApplyAndVerifyTests(PlaybackCase):
         state = self.playback()
         self.assertEqual(state, {
             "id": "123", "kind": "video", "target": str(video.resolve()),
-            "restore": str(self.original), "history": ["123"],
+            "video": {}, "restore": str(self.original), "history": ["123"],
         })
         self.assertEqual(self.player.active(), "123")
         self.assertEqual(self.current, str(video.resolve()))
@@ -434,6 +434,19 @@ class ThemeIntroStaticTests(PlaybackCase):
         self.assertEqual(self.current, str(still.resolve()))
         self.assertEqual(self.playback(), previous)
         self.assertEqual(self.fake.suspended_calls, [])
+
+    def test_benchmark_scene_trials_preserve_first_config_and_options(self):
+        from core.wallpaper import benchmark
+        self.add_scene("333")
+        self.assertEqual(self.player.run("apply", "333"), ExitCode.SUCCESS)
+        original = self.playback()["scene"]
+        for args in (["15", "full"], ["15", "half"]):
+            self.assertEqual(benchmark.tune(self.player, benchmark.revision(self.player), args), 0)
+            self.assertEqual(self.playback()["beforeTune"], original)
+            self.assertEqual(self.scene_starts[-1][-1]["options"], original["options"])
+        self.assertEqual(benchmark.tune(self.player, benchmark.revision(self.player), ["undo"]), 0)
+        self.assertEqual(self.scene_starts[-1][-1], original)
+        self.assertNotIn("beforeTune", self.playback())
 
     def test_scene_apply_copies_theme_still_without_triggering_intro(self):
         still, _intro, _loop = self.theme_still()
