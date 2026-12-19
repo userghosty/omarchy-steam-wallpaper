@@ -13,7 +13,7 @@ from core.wallpaper.video import LOCAL_INPUT
 def recording(state, row):
     path = Path(row["file"])
     if (path.parent == state / "optimized" and not path.is_symlink() and path.is_file()
-            and re.fullmatch(r"Recorded-[0-9]+(?:-\d+p-\d+fps-\d+s-(?:low|medium|high))?\.mp4", path.name)
+            and re.fullmatch(r"Recorded-[0-9]+(?:-\d+p-\d+fps-\d+s-(?:low|medium|high)(?:-\d+)?)?\.mp4", path.name)
             and row["workshopId"] == local.reference_id(path)):
         return path
 
@@ -44,5 +44,4 @@ def edit(state, key, bounds):
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
             "-pix_fmt", "yuv420p", str(output)], check=True, timeout=600)
         dest = source.with_name(f"Trim-{source.stem[9:]}-{start}-{end}.mp4")
-        output.replace(dest)
-        return local.import_video(state, str(dest))
+        return local.import_generated(state, output, dest)

@@ -661,9 +661,14 @@ class Wallpaper(SceneRenderer):
             return
         if not Path(target).is_file():
             return
-        if self.try_poll(lambda: self.scene_ready(target), 0):
+        # A failed compositor query is not evidence that the renderer died.
+        try:
+            if self.scene_ready(target):
+                return
+            running = self.scene_active()
+        except (DesktopUnavailable, OSError, subprocess.SubprocessError):
             return
-        if self.scene_service_active():
+        if running:
             try:
                 self.desktop.require_shell()
                 self.desktop.set_suspended(False)
@@ -674,7 +679,10 @@ class Wallpaper(SceneRenderer):
         try:
             item = self.item(state.get("id", ""))
             renderer, assets = self.scene_tools()
-            self.activate_scene(item, target, renderer, assets, self.previous_scene_config(state))
+            config = self.previous_scene_config(state)
+            self.monitor_layers()
+            if self.current_is(target):
+                self.activate_scene(item, target, renderer, assets, config)
         except (MissingRenderer, WallpaperMissing):
             return
         except Exception as error:
@@ -730,7 +738,14 @@ class Wallpaper(SceneRenderer):
             self.refresh_status()
             state = self.read_playback()
             if item_id == "--json":
-                print(json.dumps({"active": self.active(), "history": history_ids(state)}))
+                status = {"active": self.active(), "history": history_ids(state)}
+                target = state.get("target")
+                if (not status["active"] and state.get("id") and state.get("kind") in ("video", "scene")
+                        and isinstance(target, str) and self.current_is(target) and Path(target).is_file()):
+                    marker = read_state(self.state / "fullscreen.json")
+                    if not (marker.get("mode") == "game" and marker.get("playback") == state):
+                        status["retry"] = True
+                print(json.dumps(status))
             else:
                 print(self.active(), end="")
             return ExitCode.SUCCESS

@@ -100,6 +100,15 @@ class SceneStartupTests(unittest.TestCase):
              patch("core.wallpaper.renderer.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout="--fps --resolution", stderr="")):
             self.wallpaper.validate_scene_options("renderer")
 
+    def test_renderer_ipc_has_timeouts(self):
+        fake = FakeCommands(frame_on_run=True)
+        with patch("subprocess.run", side_effect=fake.run) as run, \
+                patch("subprocess.check_output", side_effect=fake.check_output) as query:
+            self.wallpaper.start_scene("/scene", "renderer", "/assets")
+            self.wallpaper.stop_scene()
+        for call in run.call_args_list + query.call_args_list:
+            self.assertGreater(call.kwargs.get("timeout", 0), 0, call.args)
+
     def test_start_succeeds_when_renderer_stays_active(self):
         fake = FakeCommands(frame_after_polls=2)
 

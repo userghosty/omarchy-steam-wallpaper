@@ -5,8 +5,15 @@ From the project directory, run:
 ```bash
 python -m unittest discover -s tests -v
 python -m compileall -q core plugin.py
+bash tests/run-qml.sh
 omarchy plugin validate .
 ```
+
+The GitHub Actions workflow runs Python compilation, unit tests and the QML script on Arch Linux for pushes and pull requests. The script checks QML syntax with qmlformat, generates a short MP4 and animated GIF in a temporary directory, then runs Qt Quick Test offscreen. Set QT_BIN to override /usr/lib/qt6/bin. Running qmltestrunner directly on a clean checkout misses both fixtures.
+
+The recording tests feed synthetic BMP frames from a stand-in renderer to real FFmpeg, import two recordings, generate a preview strip and verify the duration of repeated cuts using FFprobe. Other tests simulate a blocked encoder, a stalled renderer, cancellation, insufficient disk space, an import error and name collisions. Run them with `python -m unittest discover -s tests -p test_recording.py -v`.
+
+Omarchy validation, shell-aware qmllint and live desktop scenarios require a local installation. Before release, test real scene recording and cancellation with the supported renderer, inspect disk and memory use, and verify recovery after shell restart and reboot. The isolated suite does not exercise those scenarios.
 
 The automated tests use temporary directories and simulated processes; video preparation tests also run ffmpeg and ffprobe when available. They do not require a Steam account and must not change the desktop wallpaper. Favorites tests cover persistence, duplicate handling, invalid IDs and concurrent updates of the CLI command. Video conversion tests simulate ffmpeg progress, unknown duration, a stalled process, SIGTERM cancellation and cleanup of the partial cache file. Video cache tests count disk usage, protect the active copy from playback state or the current background, remove stale files and report a busy state; the CLI test covers cache info and clean. A manual cache check should create several cached videos, apply one, confirm the shown size, clear the cache, and verify that the background still plays. A manual conversion check should apply a large video, confirm the percentage and cancel button, cancel once, and then let a conversion finish.
 
@@ -242,3 +249,19 @@ from the covered workspace. Game restore checks succeeded after about 2 s
 (video) and 5.6 s (scene), including test delays and CLI checks. Multiple
 monitors and IPC failures were simulated. Test the updated QML in a live bar
 after installation.
+
+
+### Scene export storage
+
+The `scene-storage` CLI reports total bytes, file count, eligible bytes and a selection token. The settings dialog sends `scene-storage clean TOKEN` only after confirmation. The backend checks the selection under the playback lock. Tests use temporary state, including a real FFmpeg import followed by library removal and cleanup. For a live check, use a disposable recording. Verify that library removal alone keeps the file, that cancelling leaves the file intact and that confirming updates the displayed size. Keep valuable recordings out of the eligible set.
+
+
+### Process lifetime and recovery
+
+Run `python -W always::ResourceWarning tests/stress_lifecycle.py 10` on Linux with FFmpeg and FFprobe installed. Round zero warms up the test process. Each later round repeats recording, trimming, cancellation, disk and process failures, simulated shell and renderer recovery, and fullscreen transitions in the same interpreter. The runner checks direct children and open descriptor counts after garbage collection. It reports resident memory and live Python allocations in KiB. Allocator caching can increase RSS even when live allocations are stable.
+
+The cold-start test uses a new playback controller, a temporary background symlink and the saved playback file. A missing shell should produce an optional `retry: true` field in `status --json` when the saved target still matches. A healthy desktop, a manual background change or an intentional game-mode pause should omit that field. The widget uses a 30-second recovery interval and a 10-second normal active interval.
+
+For live verification, test shell restart, compositor reconnection, renderer failure, reboot and a manual switch during recovery. Monitor Quickshell, GPU and renderer memory separately. The isolated test does not measure those processes or exercise the live widget timer.
+
+Local run on 2026-12-19 covered 200 unittest cases and 10 Qt Quick Test results. The 10 measured rounds of 30 cases after warm-up kept five descriptors and no direct children at each checkpoint. From round 1 to 10 the test interpreter RSS rose from 35,824 to 35,976 KiB and traced Python allocations from 6,582 to 6,586 KiB. No ResourceWarning was logged. Omarchy validation passed. Shell-aware qmllint retained six existing QObject property warnings in OptimizeWindow and TrimWindow.

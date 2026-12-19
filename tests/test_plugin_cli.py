@@ -85,6 +85,35 @@ esac
         self.assertEqual(json.loads(self.run_plugin("list").stdout), [])
         self.assertTrue(source.is_file())
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
+    def test_scene_storage_cleanup_after_removal(self):
+        from core.wallpaper.local import import_generated
+
+        state = self.root / "state/omarchy/kaba4ok.live-wallpaper"
+        folder = state / "optimized"
+        folder.mkdir(parents=True)
+        source = folder / "output.mp4"
+        dest = folder / "Recorded-123.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=128x96:d=1",
+                        str(source)], check=True)
+        size = source.stat().st_size
+        key = import_generated(state, source, dest)
+
+        def storage(*args):
+            result = self.run_plugin("scene-storage", *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+
+        self.assertEqual(storage()["available"], 0)
+        self.assertEqual(self.run_plugin("remove-video", key).returncode, 0)
+        info = storage()
+        self.assertEqual(info["available"], size)
+        self.assertNotEqual(self.run_plugin("scene-storage", "clean").returncode, 0)
+        self.assertTrue(dest.exists())
+        self.assertEqual(storage("clean", info["token"])["freedBytes"], size)
+        self.assertFalse(dest.exists())
+        self.assertEqual(storage()["files"], 0)
+
     def test_named_collections_persist_independently(self):
         def groups(*args):
             result = self.run_plugin("collections", *args)

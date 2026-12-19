@@ -115,6 +115,9 @@ FloatingWindow {
   property string applyProgress: ""
   property int cacheLimit: 0
   property bool cacheOverLimit: false
+  property var sceneStorage: ({})
+  property bool storageBusy: false
+  signal storageRequested(string token)
   property string cacheSize: "0 B"
   property int cacheFiles: 0
   property bool cacheActive: false
@@ -350,6 +353,9 @@ FloatingWindow {
     transientParent: root.contentItem.Window.window
     busy: root.cacheBusy || root.applying
     overLimit: root.cacheOverLimit
+    sceneStorage: root.sceneStorage
+    storageBusy: root.storageBusy
+    onStorageRequested: token => root.storageRequested(token)
     cacheSize: root.cacheSize
     cacheFiles: root.cacheFiles
     cacheActive: root.cacheActive

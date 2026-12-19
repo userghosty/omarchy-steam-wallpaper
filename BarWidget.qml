@@ -22,10 +22,12 @@ Ui.BarWidget {
   property bool catalogOpen: false
   property string missingDependencies: ""
   property string activeId: ""
+  property bool recoveryPending: false
   property string applyMessage: ""
   property string applyId: ""
   property string applyStage: ""
   property string applyProgress: ""
+  property var sceneStorage: ({})
   property int cacheLimit: 0
   property double cacheBytes: 0
   property string cacheSize: "0 B"
@@ -134,6 +136,13 @@ Ui.BarWidget {
       unit++
     }
     return amount.toFixed(unit === 0 || amount >= 10 ? 0 : 1) + " " + units[unit]
+  }
+
+  function requestStorage(token) {
+    if (storageProc.running) return
+    root.sceneStorage = ({})
+    storageProc.command = ["python", root.script, "scene-storage"].concat(token ? ["clean", token] : [])
+    storageProc.running = true
   }
 
   function refreshCache() {
@@ -292,6 +301,9 @@ Ui.BarWidget {
     applyId: root.applyId
     applyStage: root.applyStage
     applyProgress: root.applyProgress
+    sceneStorage: root.sceneStorage
+    storageBusy: storageProc.running || videoProc.running
+    onStorageRequested: token => root.requestStorage(token)
     cacheLimit: root.cacheLimit
     cacheOverLimit: root.cacheLimit > 0 && root.cacheBytes > root.cacheLimit * 1024 * 1024
     cacheSize: root.cacheSize
@@ -511,6 +523,27 @@ Ui.BarWidget {
       else {
         root.renderFps = command[3]
         root.renderQuality = command[4]
+      }
+    }
+  }
+
+  Process {
+    id: storageProc
+    stdout: StdioCollector { id: storageOut }
+    onExited: function(code) {
+      if (code !== 0) {
+        root.sceneStorage = { error: code === 8 ? "storageBusy" : "storageError" }
+        return
+      }
+      try {
+        const data = JSON.parse(storageOut.text)
+        root.sceneStorage = {
+          total: root.formatBytes(data.bytes), files: data.files,
+          available: root.formatBytes(data.available), token: data.token,
+          freed: data.freedBytes ? root.formatBytes(data.freedBytes) : ""
+        }
+      } catch (_) {
+        root.sceneStorage = { error: "storageError" }
       }
     }
   }
@@ -777,6 +810,7 @@ Ui.BarWidget {
         try {
           const status = JSON.parse(text)
           root.activeId = status.active
+          root.recoveryPending = !!status.retry
           if (root.historyIds.join(",") !== status.history.join(","))
             root.historyIds = status.history
         } catch (_) {
@@ -790,9 +824,9 @@ Ui.BarWidget {
   }
 
   Timer {
-    interval: 10000
+    interval: root.recoveryPending ? 30000 : 10000
     repeat: true
-    running: root.activeId !== ""
+    running: root.activeId !== "" || root.recoveryPending
     onTriggered: {
       if (!statusProc.running && !applyProc.running) statusProc.running = true
     }

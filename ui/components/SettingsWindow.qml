@@ -27,6 +27,9 @@ Window {
   property string fps: "30"
   property string quality: "full"
   property var draft: ({})
+  property var sceneStorage: ({})
+  property bool storageBusy: false
+  signal storageRequested(string token)
   property string cacheSize: ""
   property bool busy: false
   property bool overLimit: false
@@ -34,11 +37,14 @@ Window {
   property int cacheFiles: 0
   property bool cacheActive: false
   property bool canClear: false
+  property string confirmToken: ""
   property string cacheStatus: ""
   signal saved(string fps, string quality, var options, int limit, string mode, string language, string mouse, string touchpad)
   signal clearRequested()
 
   function open(savedFps, savedQuality, options, savedLimit, mode, mouse, touchpad) {
+    confirmToken = ""
+    storageRequested("")
     mouseScroll = mouse
     touchpadScroll = touchpad
     languageChoice = strings.preference
@@ -267,6 +273,50 @@ Window {
             }
           }
           Hint { text: root.cacheStatus || root.strings.t(root.cacheActive ? "cacheActiveHint" : "cacheIdleHint") }
+        }
+
+        Section {
+          title: root.strings.t("storageTitle")
+          Hint { text: root.strings.t("storageHint") }
+          Label {
+            visible: !!root.sceneStorage.total
+            text: root.strings.t("storageSize").arg(root.sceneStorage.total || "").arg(root.sceneStorage.files || 0)
+          }
+          Hint {
+            visible: !!root.sceneStorage.error || !!root.sceneStorage.freed
+            text: root.sceneStorage.error ? root.strings.t(root.sceneStorage.error)
+              : root.strings.t("storageFreed").arg(root.sceneStorage.freed || "")
+          }
+          Hint {
+            visible: root.confirmToken !== ""
+            text: root.strings.t("storageConfirm").arg(root.sceneStorage.available || "")
+            color: Commons.Color.warning
+          }
+          RowLayout {
+            Layout.fillWidth: true
+            Button {
+              text: root.strings.t(root.confirmToken ? "cancel" : "refresh")
+              bordered: true
+              enabled: !root.storageBusy
+              onClicked: {
+                if (root.confirmToken) root.confirmToken = ""
+                else root.storageRequested("")
+              }
+            }
+            Item { Layout.fillWidth: true }
+            Button {
+              text: root.confirmToken ? root.strings.t("storageDelete")
+                : root.strings.t("storageClean").arg(root.sceneStorage.available || "0 B")
+              enabled: !!root.sceneStorage.token && !root.busy && !root.storageBusy
+              bordered: true
+              onClicked: {
+                if (root.confirmToken) {
+                  root.storageRequested(root.confirmToken)
+                  root.confirmToken = ""
+                } else root.confirmToken = root.sceneStorage.token
+              }
+            }
+          }
         }
       }
     }

@@ -30,11 +30,11 @@ class SceneRenderer:
     startup_stable_polls = 4
 
     def scene_active(self):
-        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", self.unit]).returncode == 0
+        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", self.unit], timeout=3).returncode == 0
 
     def stop_scene(self):
         if self.scene_active():
-            subprocess.run(["systemctl", "--user", "stop", self.unit], check=True)
+            subprocess.run(["systemctl", "--user", "stop", self.unit], check=True, timeout=15)
 
     def scene_tools(self):
         renderer = find_tool(self.settings, "renderer", "linux-wallpaperengine")
@@ -89,7 +89,7 @@ class SceneRenderer:
         config = self.scene_config(config)
         fps = config["fps"]
         quality = config["quality"]
-        monitors = json.loads(subprocess.check_output(["hyprctl", "-j", "monitors"]))
+        monitors = json.loads(subprocess.check_output(["hyprctl", "-j", "monitors"], timeout=3))
         if not monitors:
             raise RuntimeError("No monitors found")
         with tempfile.TemporaryDirectory(prefix="steam-wallpaper-ready.", dir=os.environ.get("XDG_RUNTIME_DIR", "/tmp")) as trial:
@@ -116,7 +116,7 @@ class SceneRenderer:
             for monitor in monitors:
                 cmd.extend(["--screen-root", monitor["name"], "--bg", path, "--scaling", "fill"])
             try:
-                subprocess.run(cmd, check=True)
+                subprocess.run(cmd, check=True, timeout=15)
                 stable_polls = 0
                 for _ in range(self.startup_timeout):
                     if Path(frame).is_file() and Path(frame).stat().st_size:
@@ -136,7 +136,7 @@ class SceneRenderer:
                             destination.write_bytes(Path(frame).read_bytes())
                         if battery_pause:
                             control_file.write_text("fps-battery=0\n", encoding="utf-8")
-                            subprocess.run(["systemctl", "--user", "kill", "--kill-whom=main", "--signal=USR1", self.unit], check=True)
+                            subprocess.run(["systemctl", "--user", "kill", "--kill-whom=main", "--signal=USR1", self.unit], check=True, timeout=3)
                         return
                     time.sleep(self.startup_interval)
                 raise RuntimeError("Renderer startup timed out")

@@ -1,6 +1,8 @@
-"""Extract a single uncompressed MP4 texture from a Workshop scene."""
+"""Extract embedded video or record rendered scene frames as a local video."""
 
 import os
+import select
+import signal
 import shutil
 import sys
 import time
@@ -84,8 +86,7 @@ def optimize(state, item):
             str(output),
         ], check=True, timeout=600, stderr=subprocess.DEVNULL)
         dest = folder / ("Optimized-" + item["workshopId"] + ".mp4")
-        output.replace(dest)
-        return local.import_video(state, str(dest))
+        return local.import_generated(state, output, dest)
 
 
 def recording_tools(player):
@@ -128,40 +129,78 @@ def annotate_scenes(rows, player):
                     hasPackage=bool(method))
 
 
+CAPTURE_TIMEOUT = 1800
+FRAME_TIMEOUT = 45
+MIN_FREE_BYTES = 128 * 1024**2
+
+
+def remaining(deadline):
+    seconds = deadline - time.monotonic()
+    if seconds <= 0:
+        raise TimeoutError("Scene capture timed out")
+    return seconds
+
+
+def send_frame(frame, pipe, deadline):
+    fd = pipe.fileno()
+    with frame.open("rb") as stream:
+        while chunk := stream.read(256 * 1024):
+            pending = memoryview(chunk)
+            while pending:
+                if not select.select([], [fd], [], min(0.25, remaining(deadline)))[1]:
+                    if shutil.disk_usage(frame.parent).free < MIN_FREE_BYTES:
+                        raise OSError("Insufficient space for scene capture")
+                    continue
+                try:
+                    pending = pending[os.write(fd, pending):]
+                except BlockingIOError:
+                    continue
+
+
 def capture_frames(folder, command, fps, count, crf):
     encode = ["ffmpeg", "-nostdin", "-v", "error", "-f", "image2pipe", "-framerate", str(fps),
               "-c:v", "bmp", "-i", "pipe:0", "-an", "-c:v", "libx264", "-preset", "veryfast",
               "-pix_fmt", "yuv420p", "-crf", str(crf), "output.mp4"]
+    end = time.monotonic() + CAPTURE_TIMEOUT
     processes = []
     try:
-        encoder = subprocess.Popen(encode, cwd=folder, stdin=subprocess.PIPE)
+        encoder = subprocess.Popen(encode, cwd=folder, stdin=subprocess.PIPE, bufsize=0,
+                                   start_new_session=True)
         processes.append(encoder)
-        renderer = subprocess.Popen(command, cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        os.set_blocking(encoder.stdin.fileno(), False)
+        renderer = subprocess.Popen(command, cwd=folder, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, start_new_session=True)
         processes.append(renderer)
         last = -1
         for index in range(count):
             frame = folder / f"frame{index:04d}.bmp"
             # The next file signals that the renderer finished writing this one.
             following = folder / f"frame{index+1:04d}.bmp"
-            deadline = time.monotonic() + 45
-            while renderer.poll() is None and not following.exists():
-                if time.monotonic() > deadline or shutil.disk_usage(folder).free < 128 * 1024**2:
-                    raise RuntimeError("Scene capture stalled or disk full")
+            deadline = min(end, time.monotonic() + FRAME_TIMEOUT)
+            while True:
+                remaining(deadline)
+                if encoder.poll() is not None:
+                    raise RuntimeError("Encoder exited before capture finished")
+                if shutil.disk_usage(folder).free < MIN_FREE_BYTES:
+                    raise OSError("Insufficient space for scene capture")
+                if renderer.poll() is not None or following.exists():
+                    break
                 time.sleep(0.03)
-            with frame.open("rb") as stream:
-                shutil.copyfileobj(stream, encoder.stdin)
+            send_frame(frame, encoder.stdin, deadline)
             frame.unlink()
             percent = (index + 1) * 99 // count
             if percent != last:
                 print(f"capture:{percent}", file=sys.stderr, flush=True)
                 last = percent
         encoder.stdin.close()
-        if renderer.wait(timeout=10) or encoder.wait(timeout=60):
+        if renderer.wait(timeout=min(10, remaining(end))) or encoder.wait(timeout=min(60, remaining(end))):
             raise RuntimeError("Scene capture failed")
     finally:
         for process in reversed(processes):
-            if process.poll() is None:
-                process.kill()
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
             process.wait()
         if processes:
             processes[0].stdin.close()
@@ -187,5 +226,4 @@ def record_scene(state, item, tools, height="720", fps="24", duration="10", qual
         capture_frames(Path(temp), command, fps, count, crfs[quality])
         name = f"Recorded-{item['workshopId']}-{height}p-{fps}fps-{duration}s-{quality}.mp4"
         dest = folder / name
-        (Path(temp) / "output.mp4").replace(dest)
-        return local.import_video(state, str(dest))
+        return local.import_generated(state, Path(temp) / "output.mp4", dest)

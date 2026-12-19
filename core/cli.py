@@ -111,6 +111,16 @@ def main():
         from core.wallpaper.resources import sample
         print(json.dumps(sample()))
         return ExitCode.SUCCESS
+    if action == "scene-storage":
+        from core.wallpaper.exports import storage
+        if len(sys.argv) == 2:
+            info = storage(state)
+        elif len(sys.argv) == 4 and sys.argv[2] == "clean":
+            info = storage(state, sys.argv[3])
+        else:
+            raise ValueError("Invalid scene storage action")
+        print(json.dumps(info))
+        return ExitCode.SUCCESS
     if action == "video-cache":
         from core.wallpaper.video import cache_info, clean_cache, set_cache_limit
         command = sys.argv[2] if len(sys.argv) > 2 else "info"

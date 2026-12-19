@@ -2,14 +2,17 @@
 
 import fcntl
 import hashlib
+import itertools
+import os
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from core.paths import current_background
-from core.wallpaper import collections
+from core.wallpaper import collections, exports
 from core.wallpaper.state import read_favorites, read_state, save_state
 from core.wallpaper.video import LOCAL_INPUT, state_lock
 
@@ -18,6 +21,31 @@ LOCAL_ID = re.compile(r"local-[a-f0-9]{64}")
 
 def reference_id(source):
     return "local-" + hashlib.sha256(bytes(source)).hexdigest()
+
+
+def import_generated(state, output, destination):
+    # Both paths are on the same filesystem. Link without replacing a concurrent export.
+    for index in itertools.count(1):
+        path = destination if index == 1 else destination.with_name(
+            f"{destination.stem}-{index}{destination.suffix}")
+        try:
+            os.link(output, path)
+        except FileExistsError:
+            continue
+        with output.open("rb") as source:
+            output.unlink()
+            info = os.fstat(source.fileno())
+            try:
+                result = import_video(state, str(path))
+            except BaseException:
+                if path.exists() and os.path.samestat(info, path.lstat()):
+                    path.unlink()
+                raise
+            try:
+                exports.remember(state, reference_id(path.resolve()), info)
+            except OSError as error:
+                print(f"Export protected from cleanup: {error}", file=sys.stderr)
+            return result
 
 
 def import_video(state, value):

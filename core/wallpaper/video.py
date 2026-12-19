@@ -94,11 +94,13 @@ def run_probe(command, context):
         if process.returncode:
             raise subprocess.CalledProcessError(process.returncode, command, output=stdout, stderr=stderr)
         return stdout
-    except (ConversionCancelled, TimeoutError, subprocess.CalledProcessError):
+    except BaseException:
         kill_process(process)
         raise
     finally:
         context["process"] = None
+        process.stdout.close()
+        process.stderr.close()
 
 
 def run_ffmpeg(command, duration, context):
@@ -121,7 +123,7 @@ def run_ffmpeg(command, duration, context):
             wait = min(deadline - now, last_progress + STALL_TIMEOUT - now)
             if wait <= 0:
                 raise TimeoutError("Video conversion timed out")
-            readable, _, _ = select.select([fd], [], [], wait)
+            readable, _, _ = select.select([fd], [], [], min(wait, 0.25))
             if readable:
                 chunk = os.read(fd, 4096)
                 if not chunk:
@@ -138,15 +140,23 @@ def run_ffmpeg(command, duration, context):
                         elif not unknown_sent:
                             emit("progress", "unknown")
                             unknown_sent = True
-        try:
-            code = process.wait(timeout=max(0, deadline - time.monotonic()))
-        except subprocess.TimeoutExpired as error:
-            raise TimeoutError("Video conversion timed out") from error
+        # EOF can precede exit. Keep the same stall deadline and cancellation checks.
+        while True:
+            if context["cancelled"]:
+                raise ConversionCancelled()
+            remaining = min(deadline, last_progress + STALL_TIMEOUT) - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Video conversion timed out")
+            try:
+                code = process.wait(timeout=min(remaining, 0.25))
+                break
+            except subprocess.TimeoutExpired:
+                continue
         if context["cancelled"]:
             raise ConversionCancelled()
         if code != 0:
             raise subprocess.CalledProcessError(code, command)
-    except (ConversionCancelled, TimeoutError, subprocess.CalledProcessError):
+    except BaseException:
         kill_process(process)
         raise
     finally:

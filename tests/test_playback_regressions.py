@@ -616,6 +616,65 @@ class FailureRollbackTests(PlaybackCase):
 
 
 class RestartAndRecoveryTests(PlaybackCase):
+    def test_cold_start_retries_saved_video_until_shell_returns(self):
+        self.active_video("123")
+        saved = self.playback()
+        link = self.root / "current"
+        link.symlink_to(saved["target"])
+        desktop = FakeDesktop()
+        desktop.set_media(saved["target"])
+        desktop.shell_ok = False
+        with patch.object(backend, "state_dir", return_value=self.state), \
+                patch.object(backend, "current_background", return_value=link):
+            player = backend.Wallpaper({}, desktop=desktop)
+        player.scene_active = lambda: False
+        player.reconcile_timeout = 0
+
+        def status():
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                player.run("status", "--json")
+            return json.loads(output.getvalue())
+
+        self.assertTrue(status().get("retry"))
+        desktop.shell_ok = True
+        self.assertEqual(status()["active"], "123")
+        self.assertNotIn("retry", status())
+        desktop.suspended = False
+        desktop.shell_ok = False
+        link.unlink()
+        link.symlink_to(self.original)
+        self.assertNotIn("retry", status())
+        self.assertEqual(player.read_playback(), saved)
+
+    def test_monitor_outage_does_not_restart_a_healthy_scene(self):
+        self.active_scene("333")
+        saved = self.playback()
+        starts = len(self.scene_starts)
+        self.fake.hypr_available = False
+        for _ in range(3):
+            self.player.refresh_status()
+        self.fake.hypr_available = True
+        self.player.refresh_status()
+        self.assertEqual(len(self.scene_starts), starts)
+        self.assertEqual(self.playback(), saved)
+        self.assertEqual(self.player.active(), "333")
+
+    def test_manual_change_during_scene_lookup_wins(self):
+        self.active_scene("333")
+        self.fake.stop_scene()
+        manual = self.root / "manual.jpg"
+        manual.write_bytes(b"manual")
+        starts = len(self.scene_starts)
+
+        def lookup():
+            self.set_background(str(manual))
+            return "renderer", "/assets"
+
+        self.player.scene_tools = lookup
+        self.player.refresh_status()
+        self.assertEqual(self.current, str(manual))
+        self.assertEqual(len(self.scene_starts), starts)
+
     def test_shell_restart_status_recovers_video_layer_without_changing_target(self):
         self.active_video("123")
         previous_state = self.playback()
@@ -961,7 +1020,9 @@ class FullscreenModeTests(PlaybackCase):
         self.assertEqual(self.current, str(self.original))
         starts = len(self.scene_starts)
         for _ in range(2):
-            self.assertEqual(self.player.run("status"), ExitCode.SUCCESS)
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(self.player.run("status", "--json"), ExitCode.SUCCESS)
+            self.assertNotIn("retry", json.loads(output.getvalue()))
             self.assertFalse(self.fake.scene_service)
         self.assertEqual(len(self.scene_starts), starts)
         fullscreen.sync(self.player, False)

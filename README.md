@@ -99,6 +99,14 @@ Scene rendering depends on graphics drivers and the effects the Linux renderer s
 
 The renderer is also detected at `~/.local/opt/steam-workshop-renderer/linux-wallpaperengine`. A configured renderer path takes priority, followed by PATH and this location. Other installation locations require an explicit path in the configuration below.
 
+### Recordings and optimized videos
+
+**Settings → Recordings and optimized videos** shows the total size of MP4 files in `optimized`. The video cache limit does not apply to these files.
+
+Remove unwanted recordings, cuts or extracted videos from the library first. Open Settings, select **Free** and check the amount. **Delete from disk** permanently removes all eligible copies immediately. Cancelling Settings cannot undo this action.
+
+Library files, current and restore wallpapers, modified exports and older files without plugin metadata stay on disk. If the selection changes, select **Refresh** and review the amount again.
+
 ## Uninstall
 
 Restore your previous background with the widget if a Workshop wallpaper is active. Then run `omarchy plugin remove kaba4ok.live-wallpaper`. Steam retains the downloaded Workshop items.

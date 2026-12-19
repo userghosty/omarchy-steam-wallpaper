@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Retry unconfirmed playback every 30 seconds when the saved wallpaper is still selected. Avoid restarting scenes during a monitor query outage and respect a manual switch during scene lookup.
+- Bound renderer IPC calls, close probe pipes after cancellation and reap video conversions when their progress channel closes. Keep the stall deadline after FFmpeg closes stdout.
+
+- Show scene export storage separately in Settings and confirm cleanup of unchanged plugin copies removed from the library.
+
+- Bound scene capture to 30 minutes and each frame to 45 seconds, including writes to a stalled FFmpeg pipe. Stop capture process groups on cancellation or failure.
+- Keep existing recordings, extracted videos and cuts when exporting again with identical settings. New copies get numbered filenames and can be imported separately.
+
 - Confirm the requested still, video or scene is actually playing on every monitor before reporting success or saving state; roll back to the previous wallpaper after a failed switch and recover after a shell restart or temporary Omarchy/OWE outage.
 - Reconcile manual external background changes without overwriting them, keep native Omarchy theme intro/loop playback working, and show translated errors for playback, missing Omarchy and missing wallpaper sources.
 - Use a plain backdrop copy for scene wallpapers so native theme intros do not conflict with the scene renderer, and recognize the portable renderer's `desktop` layer namespace.
