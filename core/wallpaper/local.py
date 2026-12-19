@@ -13,8 +13,8 @@ from urllib.parse import unquote, urlsplit
 
 from core.paths import current_background
 from core.wallpaper import collections, exports
-from core.wallpaper.state import read_favorites, read_state, save_state
-from core.wallpaper.video import LOCAL_INPUT, state_lock
+from core.wallpaper.state import read_favorites, read_state, save_state, state_lock
+from core.wallpaper.video import LOCAL_INPUT
 
 LOCAL_ID = re.compile(r"local-[a-f0-9]{64}")
 

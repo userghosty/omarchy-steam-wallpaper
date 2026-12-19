@@ -15,6 +15,7 @@ from pathlib import Path
 from core.steam import library
 from core.paths import current_background, state_dir
 from core.wallpaper import local
+from core.wallpaper.cache import enforce_cache_limit
 from core.wallpaper.desktop import (
     Desktop, DesktopError, DesktopUnavailable, OmarchyUnavailable,
     PlaybackFailed, VIDEO_SUFFIXES, WallpaperMissing,
@@ -22,7 +23,7 @@ from core.wallpaper.desktop import (
 )
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer, UnsupportedRendererOptions
 from core.wallpaper.state import WALLPAPER_ID, read_favorites, read_state, save_state
-from core.wallpaper.video import enforce_cache_limit, prepare_video
+from core.wallpaper.video import prepare_video
 
 
 HISTORY_LIMIT = 50

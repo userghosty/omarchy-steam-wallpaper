@@ -13,7 +13,8 @@ from core.wallpaper import local, playback as backend
 from core.wallpaper.desktop import DesktopUnavailable, PlaybackFailed, WallpaperMissing
 from core.wallpaper.state import WALLPAPER_ID
 from core.wallpaper.renderer import UnsupportedRendererOptions
-from core.wallpaper.video import CacheBusy, ConversionCancelled
+from core.wallpaper.state import CacheBusy
+from core.wallpaper.video import ConversionCancelled
 from core.steam import library
 from core.steam import catalog
 from core.steam import downloads as steam_download
@@ -141,7 +142,7 @@ def main():
         print(json.dumps(info))
         return ExitCode.SUCCESS
     if action == "video-cache":
-        from core.wallpaper.video import cache_info, clean_cache, set_cache_limit
+        from core.wallpaper.cache import cache_info, clean_cache, set_cache_limit
         command = sys.argv[2] if len(sys.argv) > 2 else "info"
         if command == "limit" and len(sys.argv) == 4:
             info = set_cache_limit(state, sys.argv[3])

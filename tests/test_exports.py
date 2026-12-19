@@ -4,8 +4,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core.wallpaper import exports, local, video
-from core.wallpaper.state import save_state
+from core.paths import current_background
+from core.wallpaper import exports, local
+from core.wallpaper.state import CacheBusy, save_state, state_lock
 
 
 class ExportTests(unittest.TestCase):
@@ -49,7 +50,7 @@ class ExportTests(unittest.TestCase):
         target, restore, current, source = [self.generate(f"Optimized-{n}.mp4") for n in range(4)]
         save_state(self.root / "playback.json", {"target": str(target), "restore": str(restore),
                                                 "id": local.reference_id(source)})
-        background = video.current_background()
+        background = current_background()
         background.parent.mkdir(parents=True)
         background.symlink_to(current)
         self.assertEqual(exports.storage(self.root)["available"], 0)
@@ -70,7 +71,7 @@ class ExportTests(unittest.TestCase):
         second = self.generate("Optimized-1.mp4")
         with self.assertRaises(ValueError):
             exports.storage(self.root, token)
-        with video.state_lock(self.root), self.assertRaises(video.CacheBusy):
+        with state_lock(self.root), self.assertRaises(CacheBusy):
             exports.storage(self.root)
         self.assertTrue(first.exists() and second.exists())
 

@@ -1,11 +1,33 @@
 """Read and atomically update wallpaper playback state."""
 
+import fcntl
 import json
 import os
 import re
 import tempfile
+from contextlib import contextmanager
+from pathlib import Path
 
 WALLPAPER_ID = re.compile(r"(?:[0-9]{1,20}|local-[a-f0-9]{64})")
+
+
+class CacheBusy(Exception):
+    pass
+
+
+@contextmanager
+def state_lock(state):
+    state = Path(state)
+    state.mkdir(parents=True, exist_ok=True)
+    with (state / "lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise CacheBusy() from error
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def read_favorites(path):

@@ -5,8 +5,8 @@ import json
 import stat
 from pathlib import Path
 
-from core.wallpaper import video
-from core.wallpaper.state import read_state, save_state
+from core.paths import current_background
+from core.wallpaper.state import read_state, save_state, state_lock
 
 
 def signature(info):
@@ -28,7 +28,7 @@ def snapshot(state):
     playback = read_state(state / "playback.json")
     if not isinstance(playback, dict):
         raise ValueError("Invalid playback state")
-    protected = {video.current_background().resolve()}
+    protected = {current_background().resolve()}
     for field in ("target", "restore"):
         value = playback.get(field, "")
         if not isinstance(value, str):
@@ -65,7 +65,7 @@ def snapshot(state):
 
 
 def storage(state, token=None):
-    with video.state_lock(state):
+    with state_lock(state):
         info, candidates = snapshot(state)
         if token is None:
             return info

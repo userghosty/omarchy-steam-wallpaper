@@ -9,8 +9,8 @@ from pathlib import Path
 
 from core.wallpaper.desktop import DesktopUnavailable
 from core.wallpaper.options import load
-from core.wallpaper.state import read_state, save_state
-from core.wallpaper.video import LOCAL_INPUT, state_lock
+from core.wallpaper.state import read_state, save_state, state_lock
+from core.wallpaper.video import LOCAL_INPUT
 
 
 def fullscreen_visible():
