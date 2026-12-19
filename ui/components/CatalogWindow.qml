@@ -118,6 +118,7 @@ FloatingWindow {
   property var diagnostics: ({})
   property bool checkingTools: false
   signal checkTools()
+  signal setupRequested()
   property var sceneStorage: ({})
   property bool storageBusy: false
   signal storageRequested(string token)
@@ -441,6 +442,12 @@ FloatingWindow {
           elide: Text.ElideRight
           font.pixelSize: root.typeScale.heading
           font.bold: true
+        }
+
+        Button {
+          text: root.translations.t("setupTitle")
+          bordered: true
+          onClicked: root.setupRequested()
         }
 
         Button {

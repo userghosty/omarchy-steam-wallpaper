@@ -26,6 +26,10 @@ def main():
     action = sys.argv[1] if len(sys.argv) > 1 else ""
     config = config_file()
     state = state_dir()
+    if action == "setup":
+        from core.setup import setup
+        print(json.dumps(setup(state, config, sys.argv[2:])))
+        return ExitCode.SUCCESS
     if action == "collections":
         from core.wallpaper import collections
         print(json.dumps(collections.update(state, sys.argv[2:])))

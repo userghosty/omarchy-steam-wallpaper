@@ -76,6 +76,7 @@ Ui.BarWidget {
 
   function close() {
     catalogOpen = false
+    if (!setup.initial) setup.hide()
   }
 
   function checkTools() {
@@ -247,8 +248,28 @@ Ui.BarWidget {
       if (button === Qt.MiddleButton) root.run("random-favorite", "")
       if (button === Qt.RightButton) {
         if (root.catalogOpen) root.close()
-        else root.openCatalog()
+        else setup.start()
       }
+    }
+  }
+
+  Components.SetupWindow {
+    id: setup
+    script: root.script
+    strings: widgetStrings
+    diagnostics: root.diagnostics
+    checkingTools: diagnosticProc.running
+    transientParent: root.catalogOpen ? catalog.contentItem.Window.window : null
+    onCheckTools: root.checkTools()
+    onChosen: function(tab) {
+      if (tab) {
+        catalog.selection = ""
+        root.personalOnly = tab === "personal"
+        root.favoritesOnly = false
+        root.historyOnly = false
+        root.online = tab === "catalog"
+      }
+      root.openCatalog()
     }
   }
 
@@ -347,6 +368,7 @@ Ui.BarWidget {
     diagnostics: root.diagnostics
     checkingTools: diagnosticProc.running
     onCheckTools: root.checkTools()
+    onSetupRequested: setup.open(false)
     missingDependencies: root.missingDependencies
     statusMessage: root.applyMessage || root.cacheMessage || (applyProc.running
       ? (root.applyStage === "converting" ? "converting" : "switching")
