@@ -161,6 +161,8 @@
   "wallpaperSettingsHint": "These settings only affect this wallpaper. Reapply it to see the changes.",
   "useGlobalSettings": "Use global settings",
   "wallpaperSaveFailed": "Could not save settings. Try again.",
+  "profileNone": "No profile",
+  "profileOff": "Your own FPS, quality, fullscreen and battery settings apply.",
   "profileTitle": "Playback profile",
   "profileGaming": "30 FPS, full quality. Fullscreen apps unload the wallpaper and leave a still frame.",
   "profileBalanced": "30 FPS, full quality. Pause during fullscreen apps.",

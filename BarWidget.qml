@@ -14,6 +14,7 @@ Ui.BarWidget {
   readonly property string backgroundDir: Quickshell.env("HOME") + "/.local/state/omarchy/current"
   readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("plugin.py")).replace(/^file:\/\//, ""))
   property var sceneOptions: ({fullscreen:"pause", battery:"continue", post:"default", shadows:"default", volumetrics:"default", msaa:"default"})
+  property var profileBefore: null
   property bool renderConfigured: false
   property string renderFps: "30"
   property string previewMode: "always"
@@ -264,8 +265,9 @@ Ui.BarWidget {
       previewProc.command = ["python", root.script, "preview-mode", mode]
       previewProc.running = true
     }
-    settingsBusy: scrollProc.running || languageProc.running || previewProc.running || optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
+    settingsBusy: scrollProc.running || languageProc.running || previewProc.running || optionsReadProc.running || settingsReadProc.running || settingsSaveProc.running
     sceneOptions: root.sceneOptions
+    profileBefore: root.profileBefore
     renderConfigured: root.renderConfigured
     renderFps: root.renderFps
     renderQuality: root.renderQuality
@@ -333,12 +335,8 @@ Ui.BarWidget {
     onVisibleChanged: {
       if (!visible) root.close()
     }
-    onSceneOptionsRequested: function(options) {
-      optionsSaveProc.command = ["python", root.script, "scene-options", JSON.stringify(options)]
-      optionsSaveProc.running = true
-    }
-    onRenderSettingsRequested: function(fps, quality) {
-      settingsSaveProc.command = ["python", root.script, "render-settings", fps, quality]
+    onPlaybackRequested: data => {
+      settingsSaveProc.command = ["python", root.script, "save-playback", JSON.stringify(data)]
       settingsSaveProc.running = true
     }
     onCloseRequested: root.close()
@@ -438,18 +436,6 @@ Ui.BarWidget {
   }
 
   Process {
-    id: optionsSaveProc
-    onRunningChanged: if (!running) root.scheduleFullscreen()
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try { root.sceneOptions = JSON.parse(text) }
-        catch (e) { root.applyMessage = "configError" }
-      }
-    }
-    onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
-  }
-
-  Process {
     id: languageProc
     running: true
     command: ["python", root.script, "language"]
@@ -495,6 +481,7 @@ Ui.BarWidget {
           root.renderFps = String(data.fps)
           root.renderQuality = data.quality
           root.renderConfigured = !!data.configured
+          root.profileBefore = data.before || null
         }
         catch (e) { root.applyMessage = "configError" }
       }
@@ -506,9 +493,13 @@ Ui.BarWidget {
     onExited: function(code) {
       if (code !== 0) root.applyMessage = "configError"
       else {
-        root.renderConfigured = true
-        root.renderFps = command[3]
-        root.renderQuality = command[4]
+        const data = JSON.parse(command[3])
+        root.renderConfigured = data.configured
+        root.renderFps = data.fps
+        root.renderQuality = data.quality
+        root.profileBefore = data.before
+        root.sceneOptions = data.options
+        root.scheduleFullscreen()
       }
     }
   }

@@ -49,6 +49,7 @@ FloatingWindow {
 
   property bool settingsBusy: false
   property var sceneOptions: ({})
+  property var profileBefore: null
   property bool renderConfigured: false
   property string renderFps: "30"
   property string previewMode: "always"
@@ -111,8 +112,7 @@ FloatingWindow {
   property string statusMessage: ""
   property bool statusWarning: false
 
-  signal sceneOptionsRequested(var options)
-  signal renderSettingsRequested(string fps, string quality)
+  signal playbackRequested(var data)
   signal closeRequested()
   signal cancelRequested()
   signal tabRequested(bool online)
@@ -270,15 +270,15 @@ FloatingWindow {
       : root.storage.cacheMessage ? root.translations.t(root.storage.cacheMessage) : ""
     canClear: root.storage.cacheFiles > 0 && !root.applying && !root.downloading && !root.storage.cacheBusy
     onClearRequested: if (!root.applying) root.storage.clearCache()
-    onSaved: function(fps, quality, options, limit, mode, language, mouse, touchpad, configured) {
+    onSaved: function(fps, quality, options, limit, mode, language, mouse, touchpad, configured, before) {
       if (mouse !== root.mouseScroll || touchpad !== root.touchpadScroll) root.scrollSettingsRequested(mouse, touchpad)
       if (language !== root.translations.preference) root.languageRequested(language)
       if (mode !== root.previewMode) root.previewModeRequested(mode)
       root.storage.setCacheLimit(limit)
-      if (fps !== root.renderFps || quality !== root.renderQuality || (configured && !root.renderConfigured))
-        root.renderSettingsRequested(fps, quality)
-      if (JSON.stringify(options) !== JSON.stringify(root.sceneOptions))
-        root.sceneOptionsRequested(options)
+      if (fps !== root.renderFps || quality !== root.renderQuality || configured !== root.renderConfigured
+          || JSON.stringify(options) !== JSON.stringify(root.sceneOptions)
+          || JSON.stringify(before) !== JSON.stringify(root.profileBefore))
+        root.playbackRequested({ fps, quality, configured, options, before })
     }
   }
 
@@ -354,7 +354,7 @@ FloatingWindow {
           text: root.translations.t("settings")
           bordered: true
           enabled: !root.settingsBusy && !root.storage.cacheBusy && !root.applying
-          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.storage.cacheLimit, root.previewMode, root.mouseScroll, root.touchpadScroll, root.renderConfigured)
+          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.storage.cacheLimit, root.previewMode, root.mouseScroll, root.touchpadScroll, root.renderConfigured, root.profileBefore)
         }
 
         CatalogTab {

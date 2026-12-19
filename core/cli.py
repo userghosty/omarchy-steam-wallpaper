@@ -114,6 +114,9 @@ def main():
     if action == "wallpaper-settings" and len(sys.argv) in (4, 5):
         render_settings.update(state, sys.argv[2], sys.argv[3:])
         return ExitCode.SUCCESS
+    if action == "save-playback" and len(sys.argv) == 3:
+        render_settings.save_playback(state, json.loads(sys.argv[2]))
+        return ExitCode.SUCCESS
     if action == "render-settings":
         from core.wallpaper.state import read_state, save_state
         path = state / "render-settings.json"
@@ -124,8 +127,11 @@ def main():
             state.mkdir(parents=True, exist_ok=True)
             save_state(path, settings)
         settings = read_state(path)
-        print(json.dumps({"fps": settings.get("fps", 30), "quality": settings.get("quality", "full"),
-                          "configured": path.exists()}))
+        result = {"fps": settings.get("fps", 30), "quality": settings.get("quality", "full"),
+                  "configured": path.exists()}
+        if "beforeProfile" in settings:
+            result["before"] = settings["beforeProfile"]
+        print(json.dumps(result))
         return ExitCode.SUCCESS
     if action == "fullscreen-sync":
         from core.wallpaper.fullscreen import fullscreen_visible, sync

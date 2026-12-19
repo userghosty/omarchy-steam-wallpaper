@@ -43,10 +43,10 @@ Window {
   property bool canClear: false
   property string confirmToken: ""
   property string cacheStatus: ""
-  signal saved(string fps, string quality, var options, int limit, string mode, string language, string mouse, string touchpad, bool configured)
+  signal saved(string fps, string quality, var options, int limit, string mode, string language, string mouse, string touchpad, bool configured, var before)
   signal clearRequested()
 
-  function open(savedFps, savedQuality, options, savedLimit, mode, mouse, touchpad, configured) {
+  function open(savedFps, savedQuality, options, savedLimit, mode, mouse, touchpad, configured, before) {
     confirmToken = ""
     storageRequested("")
     mouseScroll = mouse
@@ -54,13 +54,13 @@ Window {
     languageChoice = strings.preference
     previewMode = mode
     limit = savedLimit
-    profiles.load(savedFps, savedQuality, options, !!configured)
+    profiles.load(savedFps, savedQuality, options, !!configured, before)
     show()
     requestActivate()
   }
 
   function save() {
-    saved(fps, quality, draft, limit, previewMode, languageChoice, mouseScroll, touchpadScroll, profiles.configured)
+    saved(fps, quality, draft, limit, previewMode, languageChoice, mouseScroll, touchpadScroll, profiles.configured, profiles.before)
     hide()
   }
 
@@ -88,7 +88,15 @@ Window {
           title: root.strings.t("profileTitle")
           GridLayout {
             Layout.fillWidth: true
-            columns: width < Commons.Style.space(480) ? 2 : 4
+            columns: width < Commons.Style.space(540) ? 2 : 5
+            Button {
+              Layout.fillWidth: true
+              Layout.preferredWidth: 1
+              text: root.strings.t("profileNone")
+              selected: !profiles.before
+              bordered: true
+              onClicked: profiles.disable()
+            }
             Repeater {
               model: profiles.presets
               delegate: Button {
@@ -104,7 +112,7 @@ Window {
           }
           Hint {
             color: root.themePalette.text
-            text: root.strings.t("profile" + profiles.current)
+            text: root.strings.t(!profiles.configured ? "profileOriginal" : "profile" + profiles.current)
           }
           Hint { text: root.strings.t("profilePriority"); color: root.themePalette.text; opacity: 0.85 }
         }

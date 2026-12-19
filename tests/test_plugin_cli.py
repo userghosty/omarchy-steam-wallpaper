@@ -167,6 +167,20 @@ esac
         self.assertEqual(json.loads(self.run_plugin("render-settings").stdout),
                          {"configured": True, "fps": 30, "quality": "full"})
 
+    def test_profile_snapshot_and_passthrough_reset(self):
+        before = {"fps": "30", "quality": "full", "configured": False,
+                  "fullscreen": "continue", "battery": "continue"}
+        data = {"fps": "15", "quality": "half", "configured": True, "before": before,
+                "options": {"fullscreen": "pause", "battery": "pause"}}
+        self.assertEqual(self.run_plugin("save-playback", json.dumps(data)).returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("render-settings").stdout)["before"], before)
+        self.assertEqual(json.loads(self.run_plugin("scene-options").stdout)["battery"], "pause")
+        data.update(fps="30", quality="full", configured=False, before=None,
+                    options={"fullscreen": "continue", "battery": "continue"})
+        self.assertEqual(self.run_plugin("save-playback", json.dumps(data)).returncode, 0)
+        self.assertFalse(json.loads(self.run_plugin("render-settings").stdout)["configured"])
+        self.assertEqual(json.loads(self.run_plugin("scene-options").stdout)["fullscreen"], "continue")
+
     def test_preview_mode_is_independent_of_video_conversion(self):
         self.assertEqual(self.run_plugin("preview-mode").stdout.strip(), "always")
         for mode in ("hover", "off", "always"):
