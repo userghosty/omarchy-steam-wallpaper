@@ -969,14 +969,14 @@ FloatingWindow {
         }
 
         ResourceChip {
-          visible: root.resources.fb !== undefined
+          visible: !!root.resources.count
           label: "VRAM"
-          value: Commons.I18n.formatNumber(root.resources.fb) + " MiB"
+          value: root.resources.fb == null ? "—" : Commons.I18n.formatNumber(root.resources.fb) + " MiB"
         }
         ResourceChip {
-          visible: root.resources.sm !== undefined
+          visible: !!root.resources.count
           label: "GPU"
-          value: root.resources.sm + "%"
+          value: root.resources.sm == null ? "—" : root.resources.sm + "%"
         }
         ResourceChip {
           visible: root.resources.dec !== undefined
@@ -984,9 +984,26 @@ FloatingWindow {
           value: root.resources.dec + "%"
         }
         ResourceChip {
-          visible: root.resources.ram !== undefined
+          visible: !!root.resources.count
+          label: "CPU"
+          value: root.resources.cpu == null ? "—" : root.resources.cpu + "%"
+        }
+        ResourceChip {
+          visible: !!root.resources.count
           label: "RAM"
-          value: Commons.I18n.formatNumber(root.resources.ram) + " MiB"
+          value: root.resources.ram == null ? "—" : Commons.I18n.formatNumber(root.resources.ram) + " MiB"
+        }
+      }
+
+      Repeater {
+        model: root.resources.adapters || []
+        delegate: Label {
+          required property var modelData
+          Layout.fillWidth: true
+          color: Commons.Color.muted
+          text: modelData.vendor + " · " + modelData.card + " · "
+            + root.translations.t("deviceUsage") + " · GPU " + (modelData.gpu == null ? "—" : modelData.gpu + "%")
+            + " · VRAM " + (modelData.vram == null ? "—" : modelData.vram + " MiB")
         }
       }
 

@@ -224,6 +224,7 @@
   "language": "Язык",
   "systemLanguage": "Системный",
   "rendererOverlap": "Несколько рендереров на одном экране",
+  "deviceUsage": "Вся видеокарта",
   "decoderLabel": "Декодер",
   "decoderUsage": "Декодер %1%",
   "personal": "Мои обои",

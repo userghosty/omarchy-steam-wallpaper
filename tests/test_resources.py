@@ -23,3 +23,24 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(gpu_usage(data, {42}), {"dec": 4, "fb": 372})
         self.assertEqual(gpu_usage(data, {42, 43}), {"fb": 1572})
         self.assertEqual(gpu_usage(data, {42, 44}), {})
+
+    def test_adapter_detection_and_unknown_metrics(self):
+        import tempfile
+        from pathlib import Path
+        from core.wallpaper.hardware import adapters
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for index, vendor in enumerate(("0x1002", "0x8086", "0x10de")):
+                device = root / f"card{index}" / "device"
+                device.mkdir(parents=True)
+                (device / "vendor").write_text(vendor)
+            (root / "card0/device/gpu_busy_percent").write_text("0")
+            (root / "card0/device/mem_info_vram_used").write_text("1048576")
+            (root / "card1/device/gpu_busy_percent").write_text("invalid")
+            result = adapters(root)
+            self.assertEqual([x["vendor"] for x in result], ["AMD", "Intel", "NVIDIA"])
+            self.assertEqual(result[0]["gpu"], 0)
+            self.assertEqual(result[0]["vram"], 1)
+            self.assertIsNone(result[1]["gpu"])
+            self.assertIsNone(result[2]["vram"])

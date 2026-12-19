@@ -224,6 +224,7 @@
   "language": "Language",
   "systemLanguage": "System",
   "rendererOverlap": "Multiple renderers on one screen",
+  "deviceUsage": "Whole device",
   "decoderLabel": "Decoder",
   "decoderUsage": "Decoder %1%",
   "personal": "My wallpapers",
