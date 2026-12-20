@@ -13,6 +13,9 @@ FloatingWindow {
   title: "Steam Workshop Wallpaper"
   color: Commons.Color.background
   property var ownerScreen: null
+  property var themeBinding: ({})
+  property bool themeBindingBusy: false
+  signal themeBindingRequested(var args)
   property var schedule: ({})
   signal scheduleRequested(var args)
   property var playlist: ({})
@@ -207,6 +210,9 @@ FloatingWindow {
   signal libraryMetadataChanged()
 
   WallpaperSettingsWindow {
+    themeBinding: root.themeBinding
+    themeBindingBusy: root.themeBindingBusy
+    onThemeBindingRequested: args => root.themeBindingRequested(args)
     id: wallpaperSettings
     strings: root.translations
     script: root.pluginScript

@@ -12,6 +12,7 @@ Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 
 ## Features
 
+- In a wallpaper’s individual settings, choose **Bind to current theme**. The wallpaper will be restored when that Omarchy theme is activated again. Use **Unbind from theme** to remove the association.
 - Browse and search the Steam Workshop by name, link, or ID.
 - Filter by type, age rating, genre, and resolution, or sort by popularity and date.
 - Download wallpapers with SteamCMD and see estimated progress when available.

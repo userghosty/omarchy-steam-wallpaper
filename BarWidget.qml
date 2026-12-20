@@ -35,6 +35,7 @@ Ui.BarWidget {
   property bool listRefreshInFlight: false
   property string listError: "libraryError"
   property var wallpapers: []
+  property var themeBinding: ({})
   property var schedule: ({})
   property var playlist: ({})
   property var groups: []
@@ -112,6 +113,31 @@ Ui.BarWidget {
   }
 
   Process {
+    id: themeBindingProc
+    running: true
+    command: ["python", root.script, "theme-bindings"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.themeBinding = JSON.parse(text) }
+        catch (_) { root.applyMessage = "configError" }
+      }
+    }
+    onExited: code => { if (code !== 0) root.applyMessage = "configError" }
+  }
+  Timer {
+    interval: 5000
+    running: true
+    repeat: true
+    onTriggered: {
+      if (themeBindingProc.running || applyProc.running || fullscreenProc.running || catalog.benchmarkSwitching || videoProc.running) return
+      if (root.themeBinding.pending) root.run("theme-tick", "")
+      else {
+        themeBindingProc.command = ["python", root.script, "theme-bindings"]
+        themeBindingProc.running = true
+      }
+    }
+  }
+  Process {
     id: scheduleProc
     running: true
     command: ["python", root.script, "schedule"]
@@ -129,7 +155,7 @@ Ui.BarWidget {
     repeat: true
     triggeredOnStart: true
     onTriggered: {
-      if (!applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running && !scheduleProc.running)
+      if (!root.themeBinding.pending && !applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running && !scheduleProc.running)
         root.run("schedule-tick", "")
     }
   }
@@ -152,7 +178,7 @@ Ui.BarWidget {
     running: !!root.playlist.name && !root.schedule.enabled
     repeat: true
     onTriggered: {
-      if (!applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running)
+      if (!root.themeBinding.pending && !applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running)
         root.run("playlist-tick", "")
     }
   }
@@ -298,6 +324,13 @@ Ui.BarWidget {
     onLanguageRequested: function(language) {
       languageProc.command = ["python", root.script, "language", language]
       languageProc.running = true
+    }
+    themeBinding: root.themeBinding
+    themeBindingBusy: themeBindingProc.running
+    onThemeBindingRequested: args => {
+      if (themeBindingProc.running) return
+      themeBindingProc.command = ["python", root.script, "theme-bindings"].concat(args)
+      themeBindingProc.running = true
     }
     schedule: root.schedule
     onScheduleRequested: args => {
@@ -843,6 +876,10 @@ Ui.BarWidget {
       }
     }
     onExited: function(code) {
+      if (command[2] === "theme-tick" && !themeBindingProc.running) {
+        themeBindingProc.command = ["python", root.script, "theme-bindings"]
+        themeBindingProc.running = true
+      }
       root.applyStage = ""
       root.applyProgress = ""
       root.applyId = ""

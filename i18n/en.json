@@ -1,4 +1,7 @@
 {
+  "themeBindingHint": "Bound wallpapers are restored the next time theme %1 is activated.",
+  "themeBind": "Bind to current theme",
+  "themeUnbind": "Unbind from theme",
   "scheduleTitle": "Schedule",
   "scheduleEnable": "Enable",
   "scheduleDisable": "Disable",

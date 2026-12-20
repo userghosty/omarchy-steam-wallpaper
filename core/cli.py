@@ -47,6 +47,13 @@ def main():
         from core.setup import setup
         print(json.dumps(setup(state, config, sys.argv[2:])))
         return ExitCode.SUCCESS
+    if action == "theme-bindings":
+        from core.wallpaper.theme_bindings import update
+        print(json.dumps(update(state, sys.argv[2:])))
+        return ExitCode.SUCCESS
+    if action == "theme-tick":
+        from core.wallpaper.theme_bindings import tick
+        return tick(backend.Wallpaper(load_settings(config)))
     if action == "schedule":
         from core.wallpaper.schedule import settings
         print(json.dumps(settings(state, sys.argv[2:])))

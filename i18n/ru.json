@@ -1,4 +1,7 @@
 {
+  "themeBindingHint": "При следующем включении темы %1 будут восстановлены привязанные обои.",
+  "themeBind": "Привязать к текущей теме",
+  "themeUnbind": "Отвязать от темы",
   "scheduleTitle": "Расписание",
   "scheduleEnable": "Включить",
   "scheduleDisable": "Выключить",

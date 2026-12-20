@@ -10,6 +10,9 @@ Window {
   required property PluginStrings strings
   required property string script
   readonly property var typeScale: Commons.Style.font
+  property var themeBinding: ({})
+  property bool themeBindingBusy: false
+  signal themeBindingRequested(var args)
   property string key: ""
   property string name: ""
   property string fps: "30"
@@ -92,6 +95,21 @@ Window {
     Copy {
       wrapMode: Text.Wrap
       text: root.strings.t(root.failed ? "wallpaperSaveFailed" : "wallpaperSettingsHint")
+    }
+    Copy {
+      visible: !!root.themeBinding.theme
+      wrapMode: Text.Wrap
+      text: root.strings.t("themeBindingHint").arg(root.themeBinding.theme)
+    }
+    RowLayout {
+      visible: !!root.themeBinding.theme
+      Layout.fillWidth: true
+      Button {
+        enabled: !root.themeBindingBusy
+        text: root.strings.t(root.themeBinding.bindings?.[root.themeBinding.theme] === root.key ? "themeUnbind" : "themeBind")
+        onClicked: root.themeBindingRequested(root.themeBinding.bindings?.[root.themeBinding.theme] === root.key
+          ? ["unbind",root.themeBinding.theme] : ["bind",root.themeBinding.theme,root.key])
+      }
     }
     RowLayout {
       Layout.fillWidth: true
