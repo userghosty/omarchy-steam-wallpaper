@@ -119,6 +119,8 @@
   "noLicense": "This Steam account has no active Wallpaper Engine license.",
   "queued": "Queued",
   "enqueue": "Queue",
+  "queueError": "Could not update the download queue.",
+  "queueWaiting": "Waiting for the previous SteamCMD session to finish…",
   "queuePaused": "Paused · %1",
   "queueCurrent": "Downloading · %1",
   "waitingCount": "Waiting (%1)",

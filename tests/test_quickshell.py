@@ -36,6 +36,14 @@ class ShellTests(unittest.TestCase):
         self.assertNotRegex(result.stdout, r"(ReferenceError|TypeError|Binding loop)")
         return result.stdout
 
+    def test_queue_restore_retry_and_busy_wait(self):
+        self.state.mkdir(parents=True)
+        (self.state / "download-queue.json").write_text(
+            '{"jobs":[{"itemId":"111","title":"First"}],"paused":true,"error":3}')
+        log = self.shell("queue.qml")
+        self.assertIn("paused 111 3", log, log)
+        self.assertEqual(log.count("start 111 111,222,333"), 2, log)
+
     def test_storage(self):
         cache = self.state / "video-cache/test.mp4"
         export = self.state / "optimized/unknown.mp4"

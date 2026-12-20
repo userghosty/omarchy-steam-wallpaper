@@ -220,6 +220,16 @@ esac
         self.assertEqual(self.run_plugin("list").returncode, 0)
         self.assertEqual(self.run_plugin("toggle").returncode, 7)
 
+    def test_restored_queue_skips_installed_and_preserves_signin_pause(self):
+        for key in ("123", "456", "456"):
+            self.assertEqual(self.run_plugin("download-queue", "enqueue", key, key).returncode, 0)
+        self.assertEqual(self.run_plugin("download-queued", "123").returncode, 0)
+        self.assertEqual(self.run_plugin("download-queued", "456").returncode, 3)
+        data = json.loads(self.run_plugin("download-queue").stdout)
+        self.assertEqual(data, {"jobs": [{"itemId": "456", "title": "456"}], "paused": True, "error": 3})
+        self.assertEqual(self.run_plugin("download-queued", "456").returncode, 8)
+        self.assertFalse(json.loads(self.run_plugin("download-queue", "retry", "456").stdout)["paused"])
+
     def test_login_session_and_download(self):
         self.assertEqual(self.run_plugin("steam-session").stdout, "")
         result = self.run_plugin("steam-signin", input_text="testuser\n\n")

@@ -302,6 +302,12 @@ def main():
         except FileNotFoundError:
             pass
         return ExitCode.SUCCESS
+    if action == "download-queue":
+        from core.steam.queue import update
+        print(json.dumps(update(state, sys.argv[2:])))
+        return ExitCode.SUCCESS
+    if action == "download-queued" and len(sys.argv) == 3:
+        return steam_download.download(str(config), sys.argv[2], queued=True)
     if action == "download":
         return steam_download.download(str(config), sys.argv[2] if len(sys.argv) > 2 else "")
     if action == "steam-signin":

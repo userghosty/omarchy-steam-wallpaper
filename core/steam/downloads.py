@@ -13,10 +13,19 @@ import sys
 import tempfile
 from pathlib import Path
 
-from core.config import load_settings
+from core.config import ConfigError, load_settings
 from core.constants import APP_ID
 from core.paths import find_tool, state_dir
-from core.steam import library
+from core.steam import library, queue
+
+
+def report(message):
+    try:
+        print(message, flush=True)
+    except BrokenPipeError:
+        # Shell reload closed the progress pipe. Still wait for SteamCMD and
+        # commit the outcome instead of marking a healthy transfer as failed.
+        sys.stdout = open(os.devnull, "w")
 
 
 def workshop_size(item_id):
@@ -67,18 +76,19 @@ class DownloadProgress:
             percent = min(99, size * 100 // self.total)
             if percent != self.last:
                 self.last = percent
-                print(f"progress:{percent}", flush=True)
+                report(f"progress:{percent}")
 
     def clear(self):
         if self.last is not None:
-            print("progress:unknown", flush=True)
+            report("progress:unknown")
         self.previous = self.last = None
         self.growing = False
 
 
-def run_steamcmd(command, state, env, log, timeout, progress=None):
+def run_steamcmd(command, state, env, log, timeout, progress=None, lock_fd=None):
     process = subprocess.Popen(command, cwd=state, env=env, stdin=subprocess.DEVNULL,
-                               stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                               stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                               pass_fds=() if lock_fd is None else (lock_fd,))
     try:
         if progress is None:
             return process.wait(timeout=timeout)
@@ -99,10 +109,10 @@ def run_steamcmd(command, state, env, log, timeout, progress=None):
         return None
 
 
-def verify_license(steamcmd, user, state, env):
+def verify_license(steamcmd, user, state, env, lock_fd=None):
     with tempfile.TemporaryFile() as log:
         result = run_steamcmd([steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user,
-                               "+licenses_for_app", APP_ID, "+quit"], state, env, log, 35)
+                               "+licenses_for_app", APP_ID, "+quit"], state, env, log, 35, lock_fd=lock_fd)
         if result != 0:
             return ExitCode.SIGN_IN_REQUIRED
         log.seek(0)
@@ -112,10 +122,20 @@ def verify_license(steamcmd, user, state, env):
         return ExitCode.SUCCESS if re.search(rb"License packageID [0-9]+:", output) else ExitCode.SIGN_IN_REQUIRED
 
 
-def download(config_path, item_id):
+def installed(apps, item_id):
+    found = library.items(apps, item_id)
+    if not found:
+        return ExitCode.FAILURE
+    item = found[0]
+    if item["kind"] not in {"scene", "video"}:
+        return ExitCode.UNSUPPORTED
+    path = Path(item["dir"]) / "scene.pkg" if item["kind"] == "scene" else Path(item["file"])
+    return ExitCode.SUCCESS if path.is_file() and path.stat().st_size else ExitCode.FAILURE
+
+
+def download(config_path, item_id, *, queued=False):
     if not library.ITEM_ID.fullmatch(item_id):
         return ExitCode.FAILURE
-    settings = load_settings(config_path)
     state = state_dir()
     os.umask(0o077)
     state.mkdir(parents=True, exist_ok=True)
@@ -124,38 +144,51 @@ def download(config_path, item_id):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return ExitCode.BUSY
-        steamcmd = find_tool(settings, "steamcmd", "steamcmd")
-        if not steamcmd:
-            return ExitCode.STEAMCMD_MISSING
+        if queued and not queue.ready(state, item_id):
+            return ExitCode.BUSY
+        code = ExitCode.FAILURE
         try:
-            user = (state / "steam-user").read_text().strip()
-        except FileNotFoundError:
-            return ExitCode.SIGN_IN_REQUIRED
-        if not re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", user) or user.lower() == "anonymous":
-            return ExitCode.SIGN_IN_REQUIRED
-        env = {**os.environ, "LC_ALL": "C"}
-        result = verify_license(steamcmd, user, state, env)
-        if result:
-            return result
-        print("license-verified", flush=True)
-        progress = DownloadProgress(library.steam_apps(settings), item_id, workshop_size(item_id))
-        with tempfile.TemporaryFile() as log:
-            base = [steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user]
-            result = run_steamcmd(base + ["+workshop_download_item", APP_ID, item_id, "+quit"],
-                                  state, env, log, 600, progress)
-            if result != 0:
-                return ExitCode.FAILURE
-            log.seek(0)
-            if f"Success. Downloaded item {item_id} to".encode() not in log.read():
-                return ExitCode.FAILURE
-        found = library.items(library.steam_apps(settings), item_id)
-        if not found:
+            settings = load_settings(config_path)
+            if queued:
+                code = installed(library.steam_apps(settings), item_id)
+                if code != ExitCode.FAILURE:
+                    return code
+            code = transfer(settings, state, item_id, lock.fileno())
+            return code
+        except ConfigError:
+            code = ExitCode.INVALID_CONFIG
+            raise
+        finally:
+            if queued:
+                queue.finish(state, item_id, code)
+
+
+def transfer(settings, state, item_id, lock_fd):
+    steamcmd = find_tool(settings, "steamcmd", "steamcmd")
+    if not steamcmd:
+        return ExitCode.STEAMCMD_MISSING
+    try:
+        user = (state / "steam-user").read_text().strip()
+    except FileNotFoundError:
+        return ExitCode.SIGN_IN_REQUIRED
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", user) or user.lower() == "anonymous":
+        return ExitCode.SIGN_IN_REQUIRED
+    env = {**os.environ, "LC_ALL": "C"}
+    result = verify_license(steamcmd, user, state, env, lock_fd)
+    if result:
+        return result
+    report("license-verified")
+    progress = DownloadProgress(library.steam_apps(settings), item_id, workshop_size(item_id))
+    with tempfile.TemporaryFile() as log:
+        base = [steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user]
+        result = run_steamcmd(base + ["+workshop_download_item", APP_ID, item_id, "+quit"],
+                              state, env, log, 600, progress, lock_fd)
+        if result != 0:
             return ExitCode.FAILURE
-        item = found[0]
-        if item["kind"] not in {"scene", "video"}:
-            return ExitCode.UNSUPPORTED
-        path = Path(item["dir"]) / "scene.pkg" if item["kind"] == "scene" else Path(item["file"])
-        return ExitCode.SUCCESS if path.is_file() and path.stat().st_size else ExitCode.FAILURE
+        log.seek(0)
+        if f"Success. Downloaded item {item_id} to".encode() not in log.read():
+            return ExitCode.FAILURE
+    return installed(library.steam_apps(settings), item_id)
 
 
 if __name__ == "__main__":

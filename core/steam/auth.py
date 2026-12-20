@@ -37,8 +37,8 @@ def signin(config_path):
         env = {**os.environ, "LC_ALL": "C"}
         try:
             result = subprocess.run([steamcmd, "+@ShutdownOnFailedCommand", "1", "+login", user, "+quit"],
-                                    cwd=state, env=env, timeout=300)
-            code = verify_license(steamcmd, user, state, env) if result.returncode == 0 else ExitCode.SIGN_IN_REQUIRED
+                                    cwd=state, env=env, timeout=300, pass_fds=(lock.fileno(),))
+            code = verify_license(steamcmd, user, state, env, lock.fileno()) if result.returncode == 0 else ExitCode.SIGN_IN_REQUIRED
         except subprocess.TimeoutExpired:
             code = ExitCode.SIGN_IN_REQUIRED
         if code == 0:

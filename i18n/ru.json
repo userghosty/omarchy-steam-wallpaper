@@ -119,6 +119,8 @@
   "noLicense": "На этом аккаунте Steam не найдена активная лицензия Wallpaper Engine.",
   "queued": "В очереди",
   "enqueue": "В очередь",
+  "queueError": "Не удалось обновить очередь загрузок.",
+  "queueWaiting": "Ждём завершения предыдущего запуска SteamCMD…",
   "queuePaused": "Пауза · %1",
   "queueCurrent": "Загрузка · %1",
   "waitingCount": "Ожидают (%1)",
