@@ -86,7 +86,7 @@ When you first open the catalog, **Get started** offers three starting tabs. Loc
 
 5. **Scroll up or down** over the bar icon to cycle forward or backward through favorites in the order you starred them. The list wraps at both ends.
 
-**Download queue** — start a download, then use **Queue** on more cards or paste a Workshop ID or link. Downloads run one at a time in selection order. Select a waiting title to remove it, or clear all waiting items without interrupting the current download. On failure, retry or skip the current item. After SteamCMD sign-in, reopen the catalog and press **Retry**. Closing the catalog keeps the queue running. Restarting the shell clears the queue.
+**Download queue** — start a download, then use **Queue** on more cards or paste a Workshop ID or link. Downloads run one at a time in selection order. Select a waiting title to remove it, or clear all waiting items without interrupting the current download. On failure, retry or skip the current item. After SteamCMD sign-in, reopen the catalog and press **Retry**. Closing the catalog keeps the queue running. The queue survives shell restarts and reboots. It waits for an existing SteamCMD operation, skips installed items and resumes unfinished downloads in order. Failed jobs stay paused until you retry or skip them.
 
 **Collections** opens your saved groups. Use **+** on a downloaded or personal wallpaper to add it to one or more groups, or create a group with that wallpaper. Open a collection to search and filter it. Select any other tab to leave it. Deleting a collection requires a second click and keeps your files and favorites intact.
 

@@ -153,9 +153,39 @@ Ui.BarWidget {
     script: root.script
   }
 
+  Components.QueueStorage {
+    id: queueStorage
+    script: root.script
+    onLoaded: data => {
+      if (root.downloadMessage === "queueWaiting" && data.jobs[0]?.itemId !== root.downloadId) {
+        root.downloadMessage = ""
+        root.downloadId = ""
+        root.refreshLibrary()
+      }
+      downloadQueue.restore(data)
+    }
+    onFailed: {
+      root.downloadFailed = true
+      root.downloadMessage = "queueError"
+    }
+  }
+
   Components.DownloadQueue {
     id: downloadQueue
+    storage: queueStorage
+    onPauseRestored: (itemId, code) => {
+      root.downloadId = itemId
+      root.showDownloadResult(code)
+    }
     onStartRequested: itemId => root.startDownload(itemId)
+  }
+
+  function showDownloadResult(code) {
+    const messages = ["downloadedOk", "downloadError", "unsupported", "signinNeeded", "noLicense", "steamcmdMissing", "downloadError", "downloadError", "queueWaiting", "configError"]
+    downloadProgress = ""
+    downloadFailed = code !== 0 && code !== 8
+    downloadNeedsSignin = code === 3 || code === 4
+    downloadMessage = messages[code] || "downloadError"
   }
 
   function startDownload(id) {
@@ -165,7 +195,7 @@ Ui.BarWidget {
     downloadId = id
     downloadProgress = ""
     downloadMessage = "checkingLicense"
-    downloadProc.command = ["python", script, "download", id]
+    downloadProc.command = ["python", script, "download-queued", id]
     downloadProc.running = true
   }
 
@@ -659,12 +689,9 @@ Ui.BarWidget {
       }
     }
     onExited: function(code) {
-      const messages = ["downloadedOk", "downloadError", "unsupported", "signinNeeded", "noLicense", "steamcmdMissing", "downloadError", "downloadError", "steamcmdBusy", "configError"]
-      root.downloadProgress = ""
-      root.downloadFailed = code !== 0
-      root.downloadNeedsSignin = code === 3 || code === 4
-      root.downloadMessage = messages[code] || "downloadError"
+      root.showDownloadResult(code)
       downloadQueue.finish(code)
+      if (code === 8) return
       if (code === 0 || code === 2) root.refreshLibrary()
       if (!root.catalogOpen)
         Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", widgetStrings.t(root.downloadMessage)])
