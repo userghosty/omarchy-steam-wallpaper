@@ -62,7 +62,7 @@ Rectangle {
       RowLayout {
         Text {
           Layout.fillWidth: true
-          text: root.strings.t(root.itemId ? "manageMembership" : "collections")
+          text: root.strings.t(root.itemId ? "manageMembership" : root.scheduling ? "scheduleTitle" : "collections")
           color: Commons.Color.foreground
           font.bold: true
           font.pixelSize: root.typeScale.title

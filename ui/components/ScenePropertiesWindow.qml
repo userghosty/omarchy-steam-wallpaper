@@ -99,11 +99,12 @@ Window {
           Layout.preferredWidth: 200
           textRole: "label"
           valueRole: "value"
-          model: row.modelData.kind === "boolean"
+          readonly property var choices: row.modelData.kind === "boolean"
             ? [{value:"0",label:root.strings.t("option_disabled")},{value:"1",label:root.strings.t("option_enabled")}]
             : row.modelData.choices
-          currentIndex: indexOfValue(row.selected)
-          onActivated: root.change(row.modelData.key, currentValue)
+          model: choices
+          currentIndex: choices.findIndex(choice => choice.value === row.selected)
+          onActivated: root.change(row.modelData.key, choices[currentIndex].value)
         }
         Controls.TextField {
           visible: ["slider","color"].includes(row.modelData.kind)
