@@ -6,6 +6,8 @@ Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 
 [Marketplace](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Releases](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [Changelog](CHANGELOG.md)
 
+**Preview release:** v2.0.0-beta.1. Multi-monitor layouts are experimental and currently support Workshop scenes and videos. Physical multi-monitor testing, a clean installation and interrupted real Steam downloads need wider testing.
+
 ![Steam Workshop Wallpaper catalog](docs/images/catalog.png)
 
 *The screenshots use original demo artwork. Workshop results vary.*

@@ -6,6 +6,8 @@
 
 [Маркетплейс](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Релизы](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [История версий](CHANGELOG.md)
 
+**Предварительный релиз:** v2.0.0-beta.1. Раздельные обои на мониторах экспериментальны и пока поддерживают сцены и видео Workshop. Нужна проверка нескольких физических мониторов, чистой установки и восстановления реальной загрузки Steam.
+
 ![Каталог Steam Workshop Wallpaper](docs/images/catalog.png)
 
 *На снимках показаны демонстрационные обои. Результаты поиска в Steam могут отличаться.*

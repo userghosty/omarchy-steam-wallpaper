@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## 2.0.0-beta.1
+
+### Performance and customization
+
+- Monitor wallpaper CPU, RAM, GPU and VRAM, including device-wide GPU usage where process-level readings are unavailable.
+- Run 15-second benchmarks, try reversible FPS and quality recommendations, and compare scene performance with a recorded or extracted video.
+- Record scenes, trim recordings and export loop crossfades while preserving original media.
+- Save per-wallpaper FPS and quality, edit renderer-supported author-defined scene properties, and choose Gaming, Balanced, Performance or Battery profiles with a reversible No profile mode.
+- Rotate collections with a sequential or random playlist, schedule daily wallpaper changes, and bind wallpapers to Omarchy themes.
+- Assign Workshop scenes and Workshop videos to individual monitors using linux-wallpaperengine. This feature is experimental and uses shared render settings.
+- Persist the Workshop download queue, pause state and ordering across shell restarts; skip installed items and wait for an existing SteamCMD operation.
+- Detect disabled Omarchy Background service before switching to a scene, and preserve working video playback when the service is disabled.
+
+### Setup, playback and reliability
 
 - Preview and confirm per-user SteamCMD and portable scene renderer installs. Verify archives before extraction and preserve configured paths.
 
