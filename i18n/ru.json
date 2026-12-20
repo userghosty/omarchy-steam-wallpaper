@@ -1,4 +1,10 @@
 {
+  "sceneProperties": "Свойства сцены",
+  "scenePropertiesLoading": "Чтение свойств…",
+  "scenePropertiesHint": "Сохраните изменения и примените обои заново. Цвет задаётся числами RGB от 0 до 1.",
+  "scenePropertiesEmpty": "Нет поддерживаемых свойств.",
+  "scenePropertiesFailed": "Не удалось прочитать или сохранить свойства.",
+  "scenePropertiesReset": "Сбросить свойства",
   "themeBindingHint": "При следующем включении темы %1 будут восстановлены привязанные обои.",
   "themeBind": "Привязать к текущей теме",
   "themeUnbind": "Отвязать от темы",

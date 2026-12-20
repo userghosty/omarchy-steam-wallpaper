@@ -47,6 +47,14 @@ def main():
         from core.setup import setup
         print(json.dumps(setup(state, config, sys.argv[2:])))
         return ExitCode.SUCCESS
+    if action == "scene-properties" and len(sys.argv) in (3, 4):
+        from core.wallpaper import scene_properties
+        player = backend.Wallpaper(load_settings(config))
+        if len(sys.argv) == 4:
+            scene_properties.update(player, sys.argv[2], json.loads(sys.argv[3]))
+        else:
+            print(json.dumps(scene_properties.inspect(player, sys.argv[2])))
+        return ExitCode.SUCCESS
     if action == "theme-bindings":
         from core.wallpaper.theme_bindings import update
         print(json.dumps(update(state, sys.argv[2:])))

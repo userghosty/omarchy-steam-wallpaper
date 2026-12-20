@@ -13,6 +13,7 @@ Window {
   property var themeBinding: ({})
   property bool themeBindingBusy: false
   signal themeBindingRequested(var args)
+  property bool scene: false
   property string key: ""
   property string name: ""
   property string fps: "30"
@@ -30,6 +31,7 @@ Window {
   function open(item, globalFps, globalQuality) {
     if (writer.running) return
     key = item.workshopId
+    scene = item.kind === "scene"
     name = item.title
     custom = !!item.renderSettings
     fps = custom ? String(item.renderSettings.fps) : globalFps
@@ -55,6 +57,13 @@ Window {
     }
   }
 
+  ScenePropertiesWindow {
+    id: propertiesWindow
+    strings: root.strings
+    script: root.script
+    transientParent: root
+  }
+  onVisibleChanged: if (!visible) propertiesWindow.hide()
   Shortcut { sequence: "Escape"; onActivated: root.hide() }
   component Copy: Text {
     textFormat: Text.PlainText
@@ -72,6 +81,11 @@ Window {
     enabled: !writer.running
     spacing: 14
     Copy { text: root.name; font.bold: true; elide: Text.ElideRight }
+    Button {
+      visible: root.scene
+      text: root.strings.t("sceneProperties")
+      onClicked: propertiesWindow.open(root.key)
+    }
     RowLayout {
       Copy { text: "FPS" }
       Dropdown {

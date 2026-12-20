@@ -1,4 +1,10 @@
 {
+  "sceneProperties": "Scene properties",
+  "scenePropertiesLoading": "Reading properties…",
+  "scenePropertiesHint": "Save and reapply the wallpaper. Colors use RGB numbers from 0 to 1.",
+  "scenePropertiesEmpty": "No supported properties.",
+  "scenePropertiesFailed": "Could not read or save properties.",
+  "scenePropertiesReset": "Reset properties",
   "themeBindingHint": "Bound wallpapers are restored the next time theme %1 is activated.",
   "themeBind": "Bind to current theme",
   "themeUnbind": "Unbind from theme",

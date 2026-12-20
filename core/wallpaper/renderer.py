@@ -69,7 +69,12 @@ class SceneRenderer:
         quality = value.get("quality", "full")
         if fps not in (15, 30, 60, 120) or quality not in ("full", "half", "quarter"):
             raise ValueError("Invalid rendering settings")
-        return {"fps": fps, "quality": quality, "options": validate_options(value.get("options", {}))}
+        from core.wallpaper.scene_properties import validate
+        result = {"fps": fps, "quality": quality, "options": validate_options(value.get("options", {}))}
+        properties = validate(value.get("properties", {}))
+        if properties:
+            result["properties"] = properties
+        return result
 
     def validate_scene_options(self, renderer, config=None):
         config = self.scene_config(config)
@@ -81,6 +86,8 @@ class SceneRenderer:
             requested.append("--control-file")
         if quality != "full":
             requested.append("--resolution")
+        if config.get("properties"):
+            requested.append("--set-property")
         if not requested:
             return
         try:
@@ -117,6 +124,8 @@ class SceneRenderer:
                 control_file.write_text("fps-battery=off\n", encoding="utf-8")
                 cmd.extend(["--control-file", str(control_file)])
             cmd.extend(extra_args)
+            for key, value in config.get("properties", {}).items():
+                cmd.extend(["--set-property", key + "=" + value])
             if quality != "full":
                 cmd.extend(["--resolution", quality])
             for monitor in monitors:

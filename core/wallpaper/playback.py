@@ -14,7 +14,7 @@ from pathlib import Path
 
 from core.steam import library
 from core.paths import current_background, state_dir
-from core.wallpaper import local, render_settings
+from core.wallpaper import local, render_settings, scene_properties
 from core.wallpaper.cache import enforce_cache_limit
 from core.wallpaper.desktop import (
     Desktop, DesktopUnavailable, OmarchyUnavailable,
@@ -214,6 +214,10 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
             config = self.scene_config(override) if override is not None else self.scene_config()
             if preset:
                 config = {**config, **preset}
+            if override is None:
+                properties = scene_properties.saved(self.state, item_id)
+                if properties:
+                    config["properties"] = properties
             self.validate_scene_options(renderer, config)
             target = self.scene_background(current)
         else:

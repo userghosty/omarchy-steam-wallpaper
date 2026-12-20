@@ -12,6 +12,7 @@ Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 
 ## Features
 
+- Open **Scene properties** from a scene’s individual settings to edit author-defined booleans, sliders, choices and colors supported by the renderer. Save and reapply. Reset restores the authored defaults.
 - In a wallpaper’s individual settings, choose **Bind to current theme**. The wallpaper will be restored when that Omarchy theme is activated again. Use **Unbind from theme** to remove the association.
 - Browse and search the Steam Workshop by name, link, or ID.
 - Filter by type, age rating, genre, and resolution, or sort by popularity and date.
