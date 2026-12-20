@@ -156,17 +156,27 @@ Ui.BarWidget {
     repeat: true
     triggeredOnStart: true
     onTriggered: {
-      if (!root.monitorLayoutActive && !root.themeBinding.pending && !applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running && !scheduleProc.running)
+      if (root.scheduleDue() && !root.monitorLayoutActive && !root.themeBinding.pending && !applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running && !scheduleProc.running)
         root.run("schedule-tick", "")
     }
   }
+  function scheduleDue() {
+    const times = Object.keys(schedule.entries || {}).sort()
+    if (!times.length) return false
+    const now = new Date()
+    const eligible = times.filter(time => time <= Qt.formatDateTime(now, "HH:mm"))
+    const time = eligible.length ? eligible[eligible.length - 1] : times[times.length - 1]
+    if (!eligible.length) now.setDate(now.getDate() - 1)
+    return Qt.formatDate(now, "yyyy-MM-dd") + "T" + time !== schedule.last
+  }
+
   Process {
     id: playlistProc
     running: true
     command: ["python", root.script, "playlist"]
     stdout: StdioCollector {
       onStreamFinished: {
-        try { root.playlist = JSON.parse(text); if (root.playlist.name) playlistTimer.restart() }
+        try { root.playlist = JSON.parse(text); if (root.playlist.name && !root.schedule.enabled) playlistTimer.restart() }
         catch (_) { root.applyMessage = "configError" }
       }
     }
@@ -175,7 +185,7 @@ Ui.BarWidget {
 
   Timer {
     id: playlistTimer
-    interval: Math.max(1, root.playlist.minutes || 1) * 60000
+    interval: root.playlist.start ? 15000 : Math.max(1, root.playlist.minutes || 1) * 60000
     running: !!root.playlist.name && !root.schedule.enabled
     repeat: true
     onTriggered: {
@@ -907,6 +917,14 @@ Ui.BarWidget {
       }
     }
     onExited: function(code) {
+      if (command[2] === "schedule-tick" && !scheduleProc.running) {
+        scheduleProc.command = ["python", root.script, "schedule"]
+        scheduleProc.running = true
+      }
+      if (command[2] === "playlist-tick" && !playlistProc.running) {
+        playlistProc.command = ["python", root.script, "playlist"]
+        playlistProc.running = true
+      }
       if (command[2] === "theme-tick" && !themeBindingProc.running) {
         themeBindingProc.command = ["python", root.script, "theme-bindings"]
         themeBindingProc.running = true

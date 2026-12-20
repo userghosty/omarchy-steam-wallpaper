@@ -21,7 +21,7 @@ def settings(state, args):
                 raise ValueError("Invalid playlist settings")
             if not any(g["name"] == name and g["ids"] for g in collections.update(state, [])):
                 raise ValueError("Empty or missing collection")
-            data = dict(name=name, mode=mode, minutes=minutes)
+            data = dict(name=name, mode=mode, minutes=minutes, start=True)
         save_state(path, data)
         return data
 
@@ -32,7 +32,7 @@ def tick(player):
         if not data or fullscreen_visible() or read_state(player.state / "fullscreen.json"):
             return 0
         active = player.active()
-        if not active:
+        if not active and not data.get("start"):
             return 0
         groups = collections.update(player.state, [])
         ids = next((g["ids"] for g in groups if g["name"] == data["name"]), [])
@@ -48,5 +48,13 @@ def tick(player):
             except (RuntimeError, OSError, WallpaperMissing):
                 continue
             if item["kind"] in ("scene", "video"):
-                return player.apply(key)
+                code = player.apply(key)
+                if code:
+                    return code
+                data["start"] = False
+                save_state(player.state / "playlist.json", data)
+                return 0
+        if active in ids and data.get("start"):
+            data["start"] = False
+            save_state(player.state / "playlist.json", data)
         return 0

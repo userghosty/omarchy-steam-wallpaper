@@ -26,3 +26,20 @@ class PlaylistTests(unittest.TestCase):
                 playlist.settings(state, ["off"])
                 playlist.tick(player)
                 player.apply.assert_called_once()
+
+
+    def test_explicit_start_from_static_background(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory)
+            collections.update(state, ["create", "Night", "1"])
+            playlist.settings(state, ["Night", "ordered", "5"])
+            player = Mock(state=state)
+            player.active.return_value = ""
+            player.item.return_value = {"kind": "video"}
+            player.apply.return_value = 0
+            with patch.object(playlist, "fullscreen_visible", return_value=False):
+                playlist.tick(player)
+                player.apply.assert_called_once_with("1")
+                self.assertFalse(playlist.settings(state, [])["start"])
+                playlist.tick(player)
+                player.apply.assert_called_once()
