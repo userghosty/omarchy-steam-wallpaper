@@ -1,4 +1,8 @@
 {
+  "scheduleTitle": "Schedule",
+  "scheduleEnable": "Enable",
+  "scheduleDisable": "Disable",
+  "scheduleWallpaper": "Wallpaper",
   "playlistActive": "Playlist: %1",
   "playlistOff": "Rotation off",
   "playlistOrdered": "Sequential",

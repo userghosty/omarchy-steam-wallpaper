@@ -16,6 +16,7 @@ Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 - Filter by type, age rating, genre, and resolution, or sort by popularity and date.
 - Download wallpapers with SteamCMD and see estimated progress when available.
 - Apply video and scene wallpapers from your local library.
+- In Collections, open **Schedule**, select a daily time and a wallpaper or collection, save each entry, and enable the schedule. Collection entries select the first available member. Scheduled changes take priority over playlist rotation and wait until fullscreen playback ends.
 - Choose a playback profile in Settings. Gaming unloads wallpapers in fullscreen at a 30 FPS desktop limit. Balanced caps playback at 30 FPS and Performance at 60 FPS. Battery uses 15 FPS at medium quality and pauses scenes on battery. Save and reapply. Per-wallpaper FPS and quality take precedence. Choose **No profile** to restore your previous settings, even after switching profiles or restarting.
 - Click the gear beside a downloaded wallpaper title to set its FPS and quality. Reapply the wallpaper to use the new values. Click the FPS label and select **Use global settings** to remove the override.
 - Run a 15-second benchmark from the catalog to see average and peak CPU, RAM, GPU and VRAM usage. Whole-device readings include other applications.

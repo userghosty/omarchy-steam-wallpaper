@@ -13,6 +13,8 @@ FloatingWindow {
   title: "Steam Workshop Wallpaper"
   color: Commons.Color.background
   property var ownerScreen: null
+  property var schedule: ({})
+  signal scheduleRequested(var args)
   property var playlist: ({})
   signal playlistRequested(var args)
   property var groups: []
@@ -297,6 +299,9 @@ FloatingWindow {
       strings: root.translations
       anchors.fill: parent
       z: 110
+      schedule: root.schedule
+      wallpapers: root.wallpapers
+      onScheduleRequested: args => root.scheduleRequested(args)
       playlist: root.playlist
       onPlaylistRequested: args => root.playlistRequested(args)
       groups: root.groups

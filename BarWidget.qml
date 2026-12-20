@@ -35,6 +35,7 @@ Ui.BarWidget {
   property bool listRefreshInFlight: false
   property string listError: "libraryError"
   property var wallpapers: []
+  property var schedule: ({})
   property var playlist: ({})
   property var groups: []
   property bool groupsFailed: false
@@ -111,6 +112,28 @@ Ui.BarWidget {
   }
 
   Process {
+    id: scheduleProc
+    running: true
+    command: ["python", root.script, "schedule"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.schedule = JSON.parse(text) }
+        catch (_) { root.applyMessage = "configError" }
+      }
+    }
+    onExited: code => { if (code !== 0) root.applyMessage = "configError" }
+  }
+  Timer {
+    interval: 15000
+    running: !!root.schedule.enabled
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: {
+      if (!applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running && !scheduleProc.running)
+        root.run("schedule-tick", "")
+    }
+  }
+  Process {
     id: playlistProc
     running: true
     command: ["python", root.script, "playlist"]
@@ -126,7 +149,7 @@ Ui.BarWidget {
   Timer {
     id: playlistTimer
     interval: Math.max(1, root.playlist.minutes || 1) * 60000
-    running: !!root.playlist.name
+    running: !!root.playlist.name && !root.schedule.enabled
     repeat: true
     onTriggered: {
       if (!applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running)
@@ -275,6 +298,12 @@ Ui.BarWidget {
     onLanguageRequested: function(language) {
       languageProc.command = ["python", root.script, "language", language]
       languageProc.running = true
+    }
+    schedule: root.schedule
+    onScheduleRequested: args => {
+      if (scheduleProc.running) return
+      scheduleProc.command = ["python", root.script, "schedule"].concat(args)
+      scheduleProc.running = true
     }
     playlist: root.playlist
     onPlaylistRequested: args => {

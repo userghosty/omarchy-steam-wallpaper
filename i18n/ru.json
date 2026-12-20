@@ -1,4 +1,8 @@
 {
+  "scheduleTitle": "Расписание",
+  "scheduleEnable": "Включить",
+  "scheduleDisable": "Выключить",
+  "scheduleWallpaper": "Обои",
   "playlistActive": "Плейлист: %1",
   "playlistOff": "Автосмена выключена",
   "playlistOrdered": "По порядку",
