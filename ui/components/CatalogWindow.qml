@@ -13,6 +13,8 @@ FloatingWindow {
   title: "Steam Workshop Wallpaper"
   color: Commons.Color.background
   property var ownerScreen: null
+  property var playlist: ({})
+  signal playlistRequested(var args)
   property var groups: []
   property bool groupsBusy: false
   property bool groupsFailed: false
@@ -295,6 +297,8 @@ FloatingWindow {
       strings: root.translations
       anchors.fill: parent
       z: 110
+      playlist: root.playlist
+      onPlaylistRequested: args => root.playlistRequested(args)
       groups: root.groups
       busy: root.groupsBusy
       failed: root.groupsFailed

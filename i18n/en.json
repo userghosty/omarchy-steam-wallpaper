@@ -1,4 +1,10 @@
 {
+  "playlistActive": "Playlist: %1",
+  "playlistOff": "Rotation off",
+  "playlistOrdered": "Sequential",
+  "playlistRandom": "Random",
+  "playlistStop": "Stop",
+  "playlistStart": "Start playlist",
   "tooltip": "Left click — toggle · Middle click — random favorite · Right click — catalog · Scroll — cycle favorites",
   "openSteam": "Open Steam",
   "refresh": "Refresh",

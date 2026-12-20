@@ -1,4 +1,10 @@
 {
+  "playlistActive": "Плейлист: %1",
+  "playlistOff": "Автосмена выключена",
+  "playlistOrdered": "По порядку",
+  "playlistRandom": "Случайно",
+  "playlistStop": "Стоп",
+  "playlistStart": "Запустить плейлист",
   "tooltip": "Левый клик — вкл./выкл. · Средний — случайные · Правый — каталог · Колесо — избранное",
   "openSteam": "Открыть Steam",
   "refresh": "Обновить",

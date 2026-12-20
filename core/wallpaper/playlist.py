@@ -1,0 +1,52 @@
+"""Rotate a collection without interrupting fullscreen or manual backgrounds."""
+import random
+
+from core.wallpaper import collections
+from core.wallpaper.desktop import WallpaperMissing
+from core.wallpaper.fullscreen import fullscreen_visible
+from core.wallpaper.state import read_state, save_state, state_lock
+
+
+def settings(state, args):
+    path = state / "playlist.json"
+    if not args:
+        return read_state(path)
+    with state_lock(state):
+        if args == ["off"]:
+            data = {}
+        else:
+            name, mode, minutes = args
+            minutes = int(minutes)
+            if mode not in ("ordered", "random") or minutes not in (1, 5, 15, 30, 60):
+                raise ValueError("Invalid playlist settings")
+            if not any(g["name"] == name and g["ids"] for g in collections.update(state, [])):
+                raise ValueError("Empty or missing collection")
+            data = dict(name=name, mode=mode, minutes=minutes)
+        save_state(path, data)
+        return data
+
+
+def tick(player):
+    with state_lock(player.state):
+        data = settings(player.state, [])
+        if not data or fullscreen_visible() or read_state(player.state / "fullscreen.json"):
+            return 0
+        active = player.active()
+        if not active:
+            return 0
+        groups = collections.update(player.state, [])
+        ids = next((g["ids"] for g in groups if g["name"] == data["name"]), [])
+        if active in ids:
+            index = ids.index(active) + 1
+            ids = ids[index:] + ids[:index]
+        candidates = [key for key in ids if key != active]
+        if data["mode"] == "random":
+            random.shuffle(candidates)
+        for key in candidates:
+            try:
+                item = player.item(key)
+            except (RuntimeError, OSError, WallpaperMissing):
+                continue
+            if item["kind"] in ("scene", "video"):
+                return player.apply(key)
+        return 0

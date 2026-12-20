@@ -35,6 +35,7 @@ Ui.BarWidget {
   property bool listRefreshInFlight: false
   property string listError: "libraryError"
   property var wallpapers: []
+  property var playlist: ({})
   property var groups: []
   property bool groupsFailed: false
   property var favorites: []
@@ -109,8 +110,33 @@ Ui.BarWidget {
     }
   }
 
+  Process {
+    id: playlistProc
+    running: true
+    command: ["python", root.script, "playlist"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.playlist = JSON.parse(text); if (root.playlist.name) playlistTimer.restart() }
+        catch (_) { root.applyMessage = "configError" }
+      }
+    }
+    onExited: code => { if (code !== 0) root.applyMessage = "configError" }
+  }
+
+  Timer {
+    id: playlistTimer
+    interval: Math.max(1, root.playlist.minutes || 1) * 60000
+    running: !!root.playlist.name
+    repeat: true
+    onTriggered: {
+      if (!applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running)
+        root.run("playlist-tick", "")
+    }
+  }
+
   function run(action, id) {
     if (applyProc.running) return
+    if (action !== "playlist-tick" && playlistTimer.running) playlistTimer.restart()
     applyMessage = ""
     applyStage = ""
     applyProgress = ""
@@ -249,6 +275,12 @@ Ui.BarWidget {
     onLanguageRequested: function(language) {
       languageProc.command = ["python", root.script, "language", language]
       languageProc.running = true
+    }
+    playlist: root.playlist
+    onPlaylistRequested: args => {
+      if (playlistProc.running) return
+      playlistProc.command = ["python", root.script, "playlist"].concat(args)
+      playlistProc.running = true
     }
     groups: root.groups
     groupsBusy: groupsProc.running

@@ -10,6 +10,10 @@ Rectangle {
   id: root
   color: Commons.Util.alpha(Commons.Color.background, 0.78)
   visible: false
+  property var playlist: ({})
+  property string mode: "ordered"
+  property string minutes: "5"
+  signal playlistRequested(var args)
   property var groups: []
   readonly property var typeScale: Commons.Style.font
   property bool busy: false
@@ -88,6 +92,34 @@ Rectangle {
         color: root.failed ? Commons.Color.warning : Commons.Color.muted
         wrapMode: Text.Wrap
       }
+      RowLayout {
+        visible: !root.itemId
+        Text {
+          Layout.fillWidth: true
+          color: Commons.Color.foreground
+          text: root.playlist.name ? root.strings.t("playlistActive").arg(root.playlist.name) : root.strings.t("playlistOff")
+          elide: Text.ElideRight
+        }
+        Dropdown {
+          showLabel: false
+          Layout.preferredWidth: 130
+          value: root.mode
+          options: [{value:"ordered",label:root.strings.t("playlistOrdered")}, {value:"random",label:root.strings.t("playlistRandom")}]
+          onChanged: v => root.mode = v
+        }
+        Dropdown {
+          showLabel: false
+          Layout.preferredWidth: 80
+          value: root.minutes
+          options: ["1","5","15","30","60"].map(v => ({value:v,label:v+" min"}))
+          onChanged: v => root.minutes = v
+        }
+        Button {
+          visible: !!root.playlist.name
+          text: root.strings.t("playlistStop")
+          onClicked: root.playlistRequested(["off"])
+        }
+      }
       ListView {
         id: list
         Layout.fillWidth: true
@@ -123,6 +155,13 @@ Rectangle {
                 root.visible = false
               }
             }
+          }
+          Button {
+            visible: !root.itemId
+            enabled: !root.busy && row.modelData.ids.length > 0
+            text: "▶"
+            tooltipText: root.strings.t("playlistStart")
+            onClicked: root.playlistRequested([row.modelData.name, root.mode, root.minutes])
           }
           Button {
             visible: !root.itemId

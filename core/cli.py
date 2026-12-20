@@ -47,6 +47,13 @@ def main():
         from core.setup import setup
         print(json.dumps(setup(state, config, sys.argv[2:])))
         return ExitCode.SUCCESS
+    if action == "playlist":
+        from core.wallpaper.playlist import settings
+        print(json.dumps(settings(state, sys.argv[2:])))
+        return ExitCode.SUCCESS
+    if action == "playlist-tick":
+        from core.wallpaper.playlist import tick
+        return tick(backend.Wallpaper(load_settings(config)))
     if action == "collections":
         from core.wallpaper import collections
         print(json.dumps(collections.update(state, sys.argv[2:])))
