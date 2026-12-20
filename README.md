@@ -120,7 +120,7 @@ The **Scene settings** section in **Settings** controls fullscreen and battery p
 
 ### Apply scene wallpapers
 
-Omarchy plays supported video files directly. For Workshop scenes, install the [generic portable release of linux-wallpaperengine](https://github.com/WallpaperEngineLover/linux-wallpaperengine-kde/releases) and install Wallpaper Engine in Steam so its assets are present. The generic portable renderer has been tested at version `v0.9.12`. Put its launcher on your session's PATH or configure the absolute path to the launcher. Keep the release files next to it as packaged.
+Omarchy plays supported video files directly. Scenes and still-background switching require the built-in Omarchy Background service (omarchy.background) to be enabled. For Workshop scenes, install the [generic portable release of linux-wallpaperengine](https://github.com/WallpaperEngineLover/linux-wallpaperengine-kde/releases) and install Wallpaper Engine in Steam so its assets are present. The generic portable renderer has been tested at version `v0.9.12`. Put its launcher on your session's PATH or configure the absolute path to the launcher. Keep the release files next to it as packaged.
 
 Scene rendering depends on graphics drivers and the effects the Linux renderer supports. The widget handles scene and video projects. Web and application projects are outside its scope.
 

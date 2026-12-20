@@ -23,6 +23,10 @@ class OmarchyUnavailable(DesktopUnavailable):
     """The Omarchy shell IPC or its background service did not respond."""
 
 
+class BackgroundDisabled(DesktopUnavailable):
+    """The built-in background service was explicitly disabled."""
+
+
 class PlaybackFailed(DesktopError):
     """The desktop did not visibly confirm the requested wallpaper."""
 
@@ -88,6 +92,17 @@ class Desktop:
         if not self.shell_ping():
             raise OmarchyUnavailable("The Omarchy shell is not responding")
 
+    def background_enabled(self):
+        plugins = self._json(["omarchy-shell", "shell", "listPlugins"])
+        if not isinstance(plugins, list):
+            raise DesktopUnavailable("Invalid shell plugin list")
+        return not any(isinstance(plugin, dict) and plugin.get("id") == "omarchy.background"
+                       and plugin.get("enabled") is False for plugin in plugins)
+
+    def require_background(self):
+        if not self.background_enabled():
+            raise BackgroundDisabled("Enable omarchy.background to use scenes and still backgrounds")
+
     def set_suspended(self, value):
         try:
             result = self._run([
@@ -97,6 +112,8 @@ class Desktop:
         except (OSError, subprocess.SubprocessError) as error:
             raise OmarchyUnavailable(f"Could not contact the Omarchy shell: {error}") from error
         if result.returncode != 0:
+            if value and not self.background_enabled():
+                return
             raise OmarchyUnavailable("The Omarchy background service did not accept the change")
 
     def owe_status(self):

@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from core.wallpaper import local, playback as backend, render_settings
-from core.wallpaper.desktop import DesktopUnavailable, PlaybackFailed, WallpaperMissing
+from core.wallpaper.desktop import BackgroundDisabled, DesktopUnavailable, PlaybackFailed, WallpaperMissing
 from core.wallpaper.state import WALLPAPER_ID
 from core.wallpaper.renderer import UnsupportedRendererOptions
 from core.wallpaper.state import CacheBusy
@@ -339,6 +339,9 @@ def run():
     except PlaybackFailed as error:
         print(f"Playback failed: {error}", file=sys.stderr)
         sys.exit(ExitCode.PLAYBACK_FAILED)
+    except BackgroundDisabled as error:
+        print(str(error), file=sys.stderr)
+        sys.exit(ExitCode.BACKGROUND_DISABLED)
     except DesktopUnavailable as error:
         print(f"Omarchy unavailable: {error}", file=sys.stderr)
         sys.exit(ExitCode.OMARCHY_UNAVAILABLE)

@@ -938,7 +938,7 @@ Ui.BarWidget {
         : code === 10 ? "rendererOptionsUnsupported" : code === 11 ? "cancelled"
         : code === 12 ? "videoTimeout" : code === 13 ? "favoritesEmpty"
         : code === 14 ? "playbackFailed" : code === 15 ? "omarchyUnavailable"
-        : code === 16 ? "wallpaperMissing" : "error"
+        : code === 16 ? "wallpaperMissing" : code === 17 ? "backgroundDisabled" : "error"
       statusProc.running = true
       videoStorage.refreshCache()
       if (root.applyMessage && !root.catalogOpen)

@@ -9,6 +9,7 @@ from core.wallpaper.desktop import DesktopUnavailable, OmarchyUnavailable, VIDEO
 class FakeDesktop:
     def __init__(self, monitors=("DP-1",)):
         self.shell_ok = True
+        self.background_enabled = True
         self.monitors = list(monitors)
         self.hypr_available = True
         self.owe_available = True
@@ -53,6 +54,11 @@ class FakeDesktop:
     def require_shell(self):
         if not self.shell_ok:
             raise OmarchyUnavailable("The Omarchy shell is not responding")
+
+    def require_background(self):
+        if not self.background_enabled:
+            from core.wallpaper.desktop import BackgroundDisabled
+            raise BackgroundDisabled("Background service disabled")
 
     def set_suspended(self, value):
         self.calls.append(("set_suspended", value))

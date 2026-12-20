@@ -164,6 +164,7 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
 
     def activate_static(self, target):
         self.desktop.require_shell()
+        self.desktop.require_background()
         self.stop_scene()
         self.desktop.set_suspended(False)
         self.set_background(target)
@@ -174,6 +175,7 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
 
     def activate_scene(self, item, target, renderer, assets, config):
         self.desktop.require_shell()
+        self.desktop.require_background()
         self.stop_scene()
         try:
             self.start_scene(item["dir"], renderer, assets, config)
@@ -214,6 +216,7 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
             return ExitCode.FAILURE
         preset = render_settings.get(self.state, item_id) if override is None else None
         if kind == "scene":
+            self.desktop.require_background()
             renderer, assets = self.scene_tools()
             config = self.scene_config(override) if override is not None else self.scene_config()
             if preset and layout is None:

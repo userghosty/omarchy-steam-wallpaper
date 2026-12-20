@@ -27,3 +27,12 @@ class MonitorLayoutTests(PlaybackCase):
         with self.assertRaises(ValueError):
             monitor_layout.apply(self.player, {"not-connected": "333"})
         self.assertFalse(self.playback())
+
+    def test_disabled_service_rejects_scene_before_stopping_current_wallpaper(self):
+        from core.wallpaper.desktop import BackgroundDisabled
+        self.active_video("123")
+        self.add_scene("333")
+        self.fake.background_enabled = False
+        with self.assertRaises(BackgroundDisabled):
+            monitor_layout.apply(self.player, {"DP-1": "333"})
+        self.assertEqual(self.player.active(), "123")
