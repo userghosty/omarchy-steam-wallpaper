@@ -24,6 +24,7 @@ Ui.BarWidget {
   property bool catalogOpen: false
   property var diagnostics: ({})
   property string missingDependencies: ""
+  property bool monitorLayoutActive: false
   property string activeId: ""
   property bool recoveryPending: false
   property string applyMessage: ""
@@ -155,7 +156,7 @@ Ui.BarWidget {
     repeat: true
     triggeredOnStart: true
     onTriggered: {
-      if (!root.themeBinding.pending && !applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running && !scheduleProc.running)
+      if (!root.monitorLayoutActive && !root.themeBinding.pending && !applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running && !scheduleProc.running)
         root.run("schedule-tick", "")
     }
   }
@@ -178,7 +179,7 @@ Ui.BarWidget {
     running: !!root.playlist.name && !root.schedule.enabled
     repeat: true
     onTriggered: {
-      if (!root.themeBinding.pending && !applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running)
+      if (!root.monitorLayoutActive && !root.themeBinding.pending && !applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running)
         root.run("playlist-tick", "")
     }
   }
@@ -325,6 +326,8 @@ Ui.BarWidget {
       languageProc.command = ["python", root.script, "language", language]
       languageProc.running = true
     }
+    monitorLayoutActive: root.monitorLayoutActive
+    onMonitorLayoutRequested: layout => root.run("monitor-layout-apply", JSON.stringify(layout))
     themeBinding: root.themeBinding
     themeBindingBusy: themeBindingProc.running
     onThemeBindingRequested: args => {
@@ -842,6 +845,7 @@ Ui.BarWidget {
       onStreamFinished: {
         try {
           const status = JSON.parse(text)
+          root.monitorLayoutActive = !!status.monitorLayout
           root.activeId = status.active
           root.recoveryPending = !!status.retry
           if (root.historyIds.join(",") !== status.history.join(","))

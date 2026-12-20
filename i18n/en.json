@@ -1,4 +1,9 @@
 {
+  "monitorLayout": "Monitors",
+  "monitorLayoutHint": "Choose downloaded Workshop wallpapers for each display. Other displays use the first selected wallpaper. Global rendering options apply.",
+  "monitorFallback": "Default wallpaper",
+  "monitorLayoutActive": "Separate wallpapers are active. Apply a wallpaper from the catalog to return to a shared background.",
+  "monitorLayoutFailed": "Could not read monitors.",
   "sceneProperties": "Scene properties",
   "scenePropertiesLoading": "Reading properties…",
   "scenePropertiesHint": "Save and reapply the wallpaper. Colors use RGB numbers from 0 to 1.",

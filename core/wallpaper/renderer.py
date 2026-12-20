@@ -74,6 +74,9 @@ class SceneRenderer:
         properties = validate(value.get("properties", {}))
         if properties:
             result["properties"] = properties
+        if "layout" in value:
+            from core.wallpaper.monitor_layout import validate as validate_layout
+            result["layout"] = validate_layout(value["layout"])
         return result
 
     def validate_scene_options(self, renderer, config=None):
@@ -86,6 +89,8 @@ class SceneRenderer:
             requested.append("--control-file")
         if quality != "full":
             requested.append("--resolution")
+        if config.get("layout"):
+            requested.extend(["--screen-root", "--bg"])
         if config.get("properties"):
             requested.append("--set-property")
         if not requested:
@@ -128,8 +133,14 @@ class SceneRenderer:
                 cmd.extend(["--set-property", key + "=" + value])
             if quality != "full":
                 cmd.extend(["--resolution", quality])
+            from core.wallpaper.monitor_layout import resolve
+            paths = resolve(self, config.get("layout", {}))
             for monitor in monitors:
-                cmd.extend(["--screen-root", monitor["name"], "--bg", path, "--scaling", "fill"])
+                name = monitor["name"]
+                if not monitor.get("disabled"):
+                    cmd.extend(["--screen-root", name, "--bg", paths.get(name, path), "--scaling", "fill"])
+            if config.get("layout"):
+                cmd.append(path)  # Default for newly connected outputs.
             try:
                 subprocess.run(cmd, check=True, timeout=15)
                 stable_polls = 0

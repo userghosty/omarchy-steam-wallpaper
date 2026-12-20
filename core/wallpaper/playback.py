@@ -188,11 +188,15 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
             lambda: PlaybackFailed("The scene renderer did not appear on the desktop"),
         )
 
-    def apply(self, item_id, *, override=None, before=None):
+    def apply(self, item_id, *, override=None, before=None, layout=None):
         if not WALLPAPER_ID.fullmatch(item_id):
             return ExitCode.FAILURE
         item = self.item(item_id)
         kind = item["kind"]
+        if layout is not None:
+            if not item.get("dir"):
+                return ExitCode.UNSUPPORTED
+            kind = "scene"
         if kind not in {"scene", "video"}:
             return ExitCode.UNSUPPORTED
         self.desktop.require_shell()
@@ -212,9 +216,13 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
         if kind == "scene":
             renderer, assets = self.scene_tools()
             config = self.scene_config(override) if override is not None else self.scene_config()
-            if preset:
+            if preset and layout is None:
                 config = {**config, **preset}
-            if override is None:
+            if layout is not None:
+                from core.wallpaper.monitor_layout import resolve
+                resolve(self, layout)
+                config["layout"] = layout
+            if override is None and layout is None:
                 properties = scene_properties.saved(self.state, item_id)
                 if properties:
                     config["properties"] = properties
@@ -244,6 +252,8 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
             confirmed = self.current()
             state = {"id": item_id, "kind": kind, "target": confirmed, "restore": restore}
             state[kind] = config
+            if layout is not None:
+                state["layoutMonitors"] = sorted(self.desktop.monitor_names())
             if before is not None:
                 state["beforeTune"] = before
             history = [key for key in history_ids(saved) if key != item_id]
@@ -292,7 +302,7 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
         item_id = self.active()
         state = self.read_playback()
         if not item_id:
-            return self.apply(state["id"]) if state.get("id") else ExitCode.NO_SELECTION
+            return self.apply(state["id"], layout=state.get("scene", {}).get("layout")) if state.get("id") else ExitCode.NO_SELECTION
         current = self.current()
         restore = state.get("restore", "")
         if not isinstance(restore, str) or not Path(restore).is_file():
@@ -317,6 +327,8 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
             state = self.read_playback()
             if item_id == "--json":
                 status = {"active": self.active(), "history": history_ids(state)}
+                if state.get("scene", {}).get("layout") and (status["active"] or self.current_is(state.get("target"))):
+                    status["monitorLayout"] = True
                 target = state.get("target")
                 if (not status["active"] and state.get("id") and state.get("kind") in ("video", "scene")
                         and isinstance(target, str) and self.current_is(target) and Path(target).is_file()):

@@ -79,6 +79,20 @@ class SceneStartupTests(unittest.TestCase):
              patch("core.wallpaper.playback.subprocess.check_output", side_effect=fake.check_output):
             return self.wallpaper.start_scene("/scene", "renderer", "/assets", config)
 
+    def test_distinct_renderer_arguments_and_fallback(self):
+        fake = FakeCommands(frame_on_run=True)
+        fake.check_output = lambda *args, **kwargs: json.dumps(
+            [{"name": "DP-1"}, {"name": "DP-2"}, {"name": "DP-3"}]).encode()
+        self.wallpaper.item = lambda key: {"kind": "scene", "dir": "/scene/" + key}
+        self.start(fake, {"fps": 30, "quality": "full", "options": {},
+                          "layout": {"DP-1": "333", "DP-2": "444"}})
+        cmd = fake.run_calls[0]
+        self.assertEqual([cmd[i+1:i+4] for i, value in enumerate(cmd) if value == "--screen-root"],
+                         [["DP-1", "--bg", "/scene/333"],
+                          ["DP-2", "--bg", "/scene/444"],
+                          ["DP-3", "--bg", "/scene"]])
+        self.assertEqual(cmd[-1], "/scene")
+
     def test_rejects_unsupported_options_before_stopping_scene(self):
         (self.root / "render-settings.json").write_text(json.dumps({"fps": 15, "quality": "half"}))
         self.wallpaper.item = lambda _id: {"kind": "scene"}

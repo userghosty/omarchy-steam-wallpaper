@@ -7,7 +7,7 @@ from pathlib import Path
 
 from core.wallpaper.desktop import DesktopError, DesktopUnavailable, VIDEO_SUFFIXES, WallpaperMissing
 from core.wallpaper.renderer import MissingRenderer
-from core.wallpaper.state import read_state
+from core.wallpaper.state import read_state, save_state
 
 
 class PlaybackRecovery:
@@ -91,12 +91,15 @@ class PlaybackRecovery:
             return
         # A failed compositor query is not evidence that the renderer died.
         try:
-            if self.scene_ready(target):
+            layout = state.get("scene", {}).get("layout")
+            monitors = sorted(self.desktop.monitor_names()) if layout else []
+            changed = bool(layout and monitors and state.get("layoutMonitors") != monitors)
+            if self.scene_ready(target) and not changed:
                 return
             running = self.scene_active()
         except (DesktopUnavailable, OSError, subprocess.SubprocessError):
             return
-        if running:
+        if running and not changed:
             try:
                 self.desktop.require_shell()
                 self.desktop.set_suspended(False)
@@ -111,6 +114,9 @@ class PlaybackRecovery:
             self.monitor_layers()
             if self.current_is(target):
                 self.activate_scene(item, target, renderer, assets, config)
+                if layout:
+                    state["layoutMonitors"] = monitors
+                    save_state(self.playback, state)
         except (MissingRenderer, WallpaperMissing):
             return
         except Exception as error:

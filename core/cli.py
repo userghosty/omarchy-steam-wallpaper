@@ -47,6 +47,13 @@ def main():
         from core.setup import setup
         print(json.dumps(setup(state, config, sys.argv[2:])))
         return ExitCode.SUCCESS
+    if action == "monitor-layout" and len(sys.argv) == 2:
+        from core.wallpaper.monitor_layout import settings
+        print(json.dumps(settings(backend.Wallpaper(load_settings(config)))))
+        return ExitCode.SUCCESS
+    if action == "monitor-layout-apply" and len(sys.argv) == 3:
+        from core.wallpaper.monitor_layout import apply
+        return apply(backend.Wallpaper(load_settings(config)), json.loads(sys.argv[2]))
     if action == "scene-properties" and len(sys.argv) in (3, 4):
         from core.wallpaper import scene_properties
         player = backend.Wallpaper(load_settings(config))

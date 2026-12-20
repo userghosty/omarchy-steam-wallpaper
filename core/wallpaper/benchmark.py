@@ -87,6 +87,8 @@ def measure(player):
         return dict(result, advice="benchUnmanaged")
     kind = state.get("kind")
     result.update(stamp=stamp, item=state["id"], undo="beforeTune" in state)
+    if state.get("scene", {}).get("layout"):
+        return dict(result, advice="benchUnmanaged")
     if result["overlap"]:
         return result
     if kind not in ("scene", "video") or kind not in state:

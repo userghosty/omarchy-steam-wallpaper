@@ -298,6 +298,8 @@ class PlaybackVerification:
             if kind == "video":
                 return self.video_status_ready(target) and self.video_layers_ready(target)
             if kind == "scene":
+                if state.get("scene", {}).get("layout") and state.get("layoutMonitors") != sorted(self.desktop.monitor_names()):
+                    return False
                 return self.scene_ready(target)
         except (DesktopError, OSError, subprocess.SubprocessError):
             return False

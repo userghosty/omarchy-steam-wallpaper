@@ -12,6 +12,8 @@ FloatingWindow {
   id: root
   title: "Steam Workshop Wallpaper"
   color: Commons.Color.background
+  property bool monitorLayoutActive: false
+  signal monitorLayoutRequested(var layout)
   property var ownerScreen: null
   property var themeBinding: ({})
   property bool themeBindingBusy: false
@@ -31,6 +33,7 @@ FloatingWindow {
 
   onVisibleChanged: {
     if (!visible) {
+      monitorLayout.hide()
       viewer.hide()
       benchmark.hide()
       settings.hide()
@@ -209,6 +212,14 @@ FloatingWindow {
   readonly property var captureArgs: [optimizer.resolution, optimizer.rate, optimizer.duration, optimizer.quality]
   signal libraryMetadataChanged()
 
+  MonitorLayoutWindow {
+    id: monitorLayout
+    strings: root.translations
+    script: root.pluginScript
+    wallpapers: root.wallpapers
+    layoutActive: root.monitorLayoutActive
+    onApplyRequested: layout => root.monitorLayoutRequested(layout)
+  }
   WallpaperSettingsWindow {
     themeBinding: root.themeBinding
     themeBindingBusy: root.themeBindingBusy
@@ -371,6 +382,13 @@ FloatingWindow {
           bordered: true
           enabled: !root.settingsBusy && !root.storage.cacheBusy && !root.applying
           onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.storage.cacheLimit, root.previewMode, root.mouseScroll, root.touchpadScroll, root.renderConfigured, root.profileBefore)
+        }
+
+        Button {
+          text: root.translations.t("monitorLayout")
+          bordered: true
+          enabled: !root.applying && !root.benchmarkSwitching && !root.videoBusy
+          onClicked: monitorLayout.open()
         }
 
         CatalogTab {

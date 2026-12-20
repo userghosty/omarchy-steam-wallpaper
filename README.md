@@ -12,6 +12,7 @@ Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 
 ## Features
 
+- Open **Monitors** to assign downloaded Workshop scenes or Workshop videos to individual displays using linux-wallpaperengine. Unassigned and newly connected displays use the first selected wallpaper. Global renderer settings apply to the layout. Apply a regular wallpaper to exit the layout. Automatic playlist and schedule rotation pauses while the layout is active.
 - Open **Scene properties** from a scene’s individual settings to edit author-defined booleans, sliders, choices and colors supported by the renderer. Save and reapply. Reset restores the authored defaults.
 - In a wallpaper’s individual settings, choose **Bind to current theme**. The wallpaper will be restored when that Omarchy theme is activated again. Use **Unbind from theme** to remove the association.
 - Browse and search the Steam Workshop by name, link, or ID.
