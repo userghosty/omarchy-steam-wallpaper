@@ -21,8 +21,8 @@ Window {
   title: strings.t("trimVideo")
   modality: Qt.WindowModal
   color: Commons.Color.background
-  width: Math.min(780, Screen.width - 40)
-  height: Math.min(660, Screen.height - 70)
+  width: Math.min(Math.round(780 * editor.strings.uiScale), Screen.width - 40)
+  height: Math.min(Math.round(660 * editor.strings.uiScale), Screen.height - 70)
   minimumWidth: 420
   minimumHeight: 340
 
@@ -69,9 +69,9 @@ Window {
     font.family: Commons.Style.font.family
     font.pixelSize: Commons.Style.font.body
   }
-  ColumnLayout {
-    anchors.fill: parent
-    anchors.margins: 16
+  ScaledColumn {
+    factor: editor.strings.uiScale
+    inset: 16
     spacing: 10
     Rectangle {
       color: "black"

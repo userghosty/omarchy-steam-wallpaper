@@ -22,8 +22,8 @@ Window {
   title: strings.t("optimize")
   modality: Qt.WindowModal
   color: Commons.Color.background
-  width: Math.min(Commons.Style.space(550), Screen.width - 30)
-  height: Math.min(body.implicitHeight + Commons.Style.space(36), Screen.height - 70)
+  width: Math.min(Math.round(Commons.Style.space(550) * dialog.strings.uiScale), Screen.width - 30)
+  height: Math.min(Math.round((body.implicitHeight + Commons.Style.space(36)) * dialog.strings.uiScale), Screen.height - 70)
   function open(item) {
     scene = item
     show()
@@ -31,8 +31,13 @@ Window {
   }
   Shortcut { sequence: "Escape"; onActivated: dialog.hide() }
   Flickable {
-    anchors.fill: parent
-    anchors.margins: Commons.Style.space(18)
+    readonly property real inset: Commons.Style.space(18)
+    scale: dialog.strings.uiScale
+    transformOrigin: Item.TopLeft
+    x: inset * scale
+    y: x
+    width: parent.width / scale - 2 * inset
+    height: parent.height / scale - 2 * inset
     clip: true
     contentHeight: body.implicitHeight
     boundsBehavior: Flickable.StopAtBounds

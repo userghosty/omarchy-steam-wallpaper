@@ -85,6 +85,8 @@ This version uses its own playback and SteamCMD account state; it does not autom
 
 ## Use
 
+Choose **Settings → General → Interface scale** (80–125%) and save. Select 100% to reset. The catalog limits zoom on smaller screens to keep controls in view. Wallpaper size and the Omarchy bar are unaffected.
+
 When you first open the catalog, **Get started** offers three starting tabs. Local videos open **My wallpapers**, Workshop opens **Catalog**, and installed scenes open **Downloaded**. The wizard checks dependencies without installing packages or signing in to Steam.
 
 **Save and open** remembers the starting tab for the first visit after each shell restart. **Skip** keeps the catalog as the default. Esc closes the wizard without saving. If you already have settings or a library, select **Get started** in the catalog header to change the starting tab.

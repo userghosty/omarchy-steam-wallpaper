@@ -26,8 +26,8 @@ Window {
   title: strings.t("benchTitle")
   modality: Qt.WindowModal
   color: Commons.Color.background
-  width: Math.min(Commons.Style.space(780), Screen.width - 32)
-  height: Math.min(Commons.Style.space(550), Screen.height - 60)
+  width: Math.min(Math.round(Commons.Style.space(780) * root.strings.uiScale), Screen.width - 32)
+  height: Math.min(Math.round(Commons.Style.space(550) * root.strings.uiScale), Screen.height - 60)
 
   function open() {
     if (worker.running || switching) return
@@ -130,9 +130,9 @@ Window {
     Layout.preferredWidth: Commons.Style.space(root.hasVideo ? 115 : 135)
     horizontalAlignment: Text.AlignRight
   }
-  ColumnLayout {
-    anchors.fill: parent
-    anchors.margins: Commons.Style.space(20)
+  ScaledColumn {
+    factor: root.strings.uiScale
+    inset: Commons.Style.space(20)
     spacing: Commons.Style.space(12)
     Copy {
       Layout.fillWidth: true

@@ -17,8 +17,8 @@ Window {
   title: strings.t("sceneProperties")
   modality: Qt.WindowModal
   color: Commons.Color.background
-  width: Math.min(680, Screen.width - 40)
-  height: Math.min(620, Screen.height - 60)
+  width: Math.min(Math.round(680 * root.strings.uiScale), Screen.width - 40)
+  height: Math.min(Math.round(620 * root.strings.uiScale), Screen.height - 60)
 
   function open(itemId) {
     if (reader.running || writer.running) return
@@ -65,9 +65,9 @@ Window {
   }
   Shortcut { sequence: "Escape"; onActivated: root.hide() }
 
-  ColumnLayout {
-    anchors.fill: parent
-    anchors.margins: 18
+  ScaledColumn {
+    factor: root.strings.uiScale
+    inset: 18
     spacing: 12
     Text {
       Layout.fillWidth: true

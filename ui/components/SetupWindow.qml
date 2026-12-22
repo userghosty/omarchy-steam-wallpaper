@@ -29,8 +29,8 @@ Window {
   title: strings.t("setupTitle")
   modality: Qt.WindowModal
   color: Commons.Color.background
-  width: Math.min(Commons.Style.space(580), Screen.width - 32)
-  height: Math.min(Commons.Style.space(toolInstall.plan ? 460 : toolInstall.visible ? 380 : 330), Screen.height - 60)
+  width: Math.min(Math.round(Commons.Style.space(580) * root.strings.uiScale), Screen.width - 32)
+  height: Math.min(Math.round(Commons.Style.space(toolInstall.plan ? 460 : toolInstall.visible ? 380 : 330) * root.strings.uiScale), Screen.height - 60)
 
   function start() {
     if (visible) { requestActivate(); return }
@@ -95,9 +95,9 @@ Window {
     wrapMode: Text.Wrap
   }
 
-  ColumnLayout {
-    anchors.fill: parent
-    anchors.margins: Commons.Style.space(20)
+  ScaledColumn {
+    factor: root.strings.uiScale
+    inset: Commons.Style.space(20)
     spacing: Commons.Style.space(12)
     enabled: !writer.running
     Copy {

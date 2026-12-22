@@ -21,8 +21,8 @@ Window {
   title: strings.t("monitorLayout")
   modality: Qt.WindowModal
   color: Commons.Color.background
-  width: Math.min(620, Screen.width - 40)
-  height: Math.min(440, Screen.height - 60)
+  width: Math.min(Math.round(620 * root.strings.uiScale), Screen.width - 40)
+  height: Math.min(Math.round(440 * root.strings.uiScale), Screen.height - 60)
 
   function open() {
     if (reader.running) return
@@ -54,9 +54,9 @@ Window {
     }
   }
   Shortcut { sequence: "Escape"; onActivated: root.hide() }
-  ColumnLayout {
-    anchors.fill: parent
-    anchors.margins: 18
+  ScaledColumn {
+    factor: root.strings.uiScale
+    inset: 18
     spacing: 12
     Text {
       Layout.fillWidth: true

@@ -11,16 +11,18 @@ Window {
   title: root.strings.t("settings") + " · Steam Workshop Wallpaper"
   modality: Qt.WindowModal
   color: Commons.Color.background
-  width: Math.min(Commons.Style.space(700), Screen.width - 40)
-  height: Math.min(Commons.Style.space(700), Screen.height - 80)
-  minimumWidth: width
-  maximumWidth: width
-  minimumHeight: height
-  maximumHeight: height
+  readonly property int preferredSize: Math.round(Commons.Style.space(700) * strings.uiScale)
+  minimumWidth: Math.min(preferredSize, Screen.width - 40)
+  maximumWidth: minimumWidth
+  minimumHeight: Math.min(preferredSize, Screen.height - 80)
+  maximumHeight: minimumHeight
+  width: minimumWidth
+  height: minimumHeight
 
   readonly property var typeScale: Commons.Style.font
   readonly property var themePalette: Commons.Color.popups
   property string languageChoice: "system"
+  property string scaleChoice: "100"
   property string previewMode: "always"
   property string mouseScroll: "1"
   property string touchpadScroll: "1"
@@ -51,6 +53,7 @@ Window {
     storageRequested("")
     mouseScroll = mouse
     touchpadScroll = touchpad
+    scaleChoice = strings.scalePercent
     languageChoice = strings.preference
     previewMode = mode
     limit = savedLimit
@@ -67,9 +70,9 @@ Window {
   required property PluginStrings strings
   Shortcut { sequence: "Escape"; onActivated: root.hide() }
 
-  ColumnLayout {
-    anchors.fill: parent
-    anchors.margins: Commons.Style.space(20)
+  ScaledColumn {
+    factor: root.strings.uiScale
+    inset: Commons.Style.space(20)
     spacing: Commons.Style.space(14)
 
     Heading { text: root.strings.t("settings") }
@@ -130,6 +133,17 @@ Window {
               options: [{ value: "system", label: root.strings.t("systemLanguage") },
                         { value: "ru", label: "Русский" }, { value: "en", label: "English" }]
               onChanged: v => root.languageChoice = v
+            }
+          }
+          RowLayout {
+            Layout.fillWidth: true
+            Label { text: root.strings.t("uiScale"); Layout.fillWidth: true }
+            Dropdown {
+              Layout.preferredWidth: Commons.Style.space(230)
+              showLabel: false
+              value: root.scaleChoice
+              options: ["80", "90", "100", "110", "125"].map(v => ({ value: v, label: v + "%" }))
+              onChanged: v => root.scaleChoice = v
             }
           }
           RowLayout {

@@ -155,6 +155,15 @@ esac
             self.assertEqual(process.returncode, 0, error)
         self.assertEqual(set(json.loads(self.run_plugin("collections").stdout)[0]["ids"]), keys)
 
+    def test_interface_scale(self):
+        self.assertEqual(self.run_plugin("ui-scale").stdout.strip(), "100")
+        for scale in ("80", "90", "110", "125", "100"):
+            self.assertEqual(self.run_plugin("ui-scale", scale).returncode, 0)
+            self.assertEqual(self.run_plugin("ui-scale").stdout.strip(), scale)
+        for invalid in ("0", "-1", "999", "NaN"):
+            self.assertNotEqual(self.run_plugin("ui-scale", invalid).returncode, 0)
+        self.assertEqual(self.run_plugin("ui-scale").stdout.strip(), "100")
+
     def test_language_preference_survives_restart_and_rejects_unknown_values(self):
         self.assertEqual(self.run_plugin("language").stdout.strip(), "system")
         for code in ("ru", "en", "system"):

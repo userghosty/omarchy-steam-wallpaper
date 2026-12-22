@@ -51,8 +51,11 @@ FloatingWindow {
     strings: root.translations
   }
 
-  implicitWidth: Math.min(Commons.Style.space(1100), ownerScreen ? ownerScreen.width - Commons.Style.space(36) : Infinity)
-  implicitHeight: Math.min(Commons.Style.space(760), ownerScreen ? ownerScreen.height - Commons.Style.space(72) : Infinity)
+  // Keep the filters and a usable gallery on small or fractionally scaled displays.
+  readonly property real contentScale: Math.min(translations.uiScale,
+      implicitWidth / Commons.Style.space(920), implicitHeight / Commons.Style.space(480))
+  implicitWidth: Math.min(Math.round(Commons.Style.space(1100) * translations.uiScale), ownerScreen ? ownerScreen.width - Commons.Style.space(36) : Infinity)
+  implicitHeight: Math.min(Math.round(Commons.Style.space(760) * translations.uiScale), ownerScreen ? ownerScreen.height - Commons.Style.space(72) : Infinity)
   // Hyprland floats fixed-size windows without a user window rule.
   minimumSize: Qt.size(implicitWidth, implicitHeight)
   maximumSize: minimumSize
@@ -66,6 +69,7 @@ FloatingWindow {
   property string mouseScroll: "1"
   property string touchpadScroll: "1"
   signal scrollSettingsRequested(string mouse, string touchpad)
+  signal scaleRequested(string percent)
   signal previewModeRequested(string mode)
   property string renderQuality: "full"
   property bool online: true
@@ -295,6 +299,7 @@ FloatingWindow {
     onSaved: function(fps, quality, options, limit, mode, language, mouse, touchpad, configured, before) {
       if (mouse !== root.mouseScroll || touchpad !== root.touchpadScroll) root.scrollSettingsRequested(mouse, touchpad)
       if (language !== root.translations.preference) root.languageRequested(language)
+      if (settings.scaleChoice !== root.translations.scalePercent) root.scaleRequested(settings.scaleChoice)
       if (mode !== root.previewMode) root.previewModeRequested(mode)
       root.storage.setCacheLimit(limit)
       if (fps !== root.renderFps || quality !== root.renderQuality || configured !== root.renderConfigured
@@ -308,7 +313,10 @@ FloatingWindow {
   signal languageRequested(string language)
 
   Rectangle {
-    anchors.fill: parent
+    transformOrigin: Item.TopLeft
+    scale: root.contentScale
+    width: parent.width / scale
+    height: parent.height / scale
     color: root.color
 
     CollectionsPanel {
@@ -641,7 +649,8 @@ FloatingWindow {
           readonly property real gap: Commons.Style.space(12)
           readonly property int columns: Math.max(1, Math.min(4, Math.floor(width / Commons.Style.space(290))))
           cellWidth: Math.floor(width / columns)
-          cellHeight: Math.round((cellWidth - gap) * 9 / 16) + Commons.Style.space(80) + gap
+          readonly property real preferredCellHeight: Math.round((cellWidth - gap) * 9 / 16) + Commons.Style.space(80) + gap
+          cellHeight: Math.min(preferredCellHeight, Math.max(Commons.Style.space(160), Math.floor(height)))
           model: root.rows
           Controls.ScrollBar.vertical: Controls.ScrollBar {}
 

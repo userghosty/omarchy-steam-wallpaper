@@ -3,6 +3,8 @@ import qs.Commons as Commons
 
 QtObject {
   id: root
+  property string scalePercent: "100"
+  readonly property real uiScale: Number(scalePercent) / 100
   property string preference: "system"
   readonly property Commons.Translations systemStrings: Commons.Translations {
     directory: Qt.resolvedUrl("../../i18n")

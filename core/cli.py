@@ -132,10 +132,14 @@ def main():
             save_state(path, values)
         print(json.dumps(values))
         return ExitCode.SUCCESS
-    if action in {"preview-mode", "language"}:
+    if action in {"preview-mode", "language", "ui-scale"}:
         from core.wallpaper.state import read_state, save_state
         path = state / (action + ".json")
-        choices = ("system", "en", "ru") if action == "language" else ("always", "hover", "off")
+        choices = {
+            "language": ("system", "en", "ru"),
+            "preview-mode": ("always", "hover", "off"),
+            "ui-scale": ("100", "80", "90", "110", "125"),
+        }[action]
         if len(sys.argv) > 3:
             raise ValueError("Too many preference arguments")
         settings = read_state(path) if len(sys.argv) == 2 else {"mode": sys.argv[2]}

@@ -36,6 +36,11 @@ class ShellTests(unittest.TestCase):
         self.assertNotRegex(result.stdout, r"(ReferenceError|TypeError|Binding loop)")
         return result.stdout
 
+    def test_interface_scale_and_cancel(self):
+        log = self.shell("scale.qml")
+        self.assertIn("reopen 125 1.25 1164 603", log)
+        self.assertIn("reduced 0.8 880 603", log)
+
     def test_queue_restore_retry_and_busy_wait(self):
         self.state.mkdir(parents=True)
         (self.state / "download-queue.json").write_text(

@@ -24,8 +24,8 @@ Window {
   title: root.strings.t("renameWallpaper")
   modality: Qt.WindowModal
   color: Commons.Color.background
-  width: Math.min(Commons.Style.space(480), Screen.width - 40)
-  height: renameBody.implicitHeight + 36
+  width: Math.min(Math.round(Commons.Style.space(480) * root.strings.uiScale), Screen.width - 40)
+  height: Math.round((renameBody.implicitHeight + 36) * root.strings.uiScale)
   property string key: ""
   property string original: ""
   property bool renamed: false
@@ -61,12 +61,11 @@ Window {
   }
 
   Shortcut { sequence: "Escape"; onActivated: root.hide() }
-  ColumnLayout {
+  ScaledColumn {
     id: renameBody
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.top: parent.top
-    anchors.margins: 18
+    factor: root.strings.uiScale
+    inset: 18
+    fitContent: true
     spacing: 12
     Label { text: root.title; font.bold: true }
     Controls.TextField {

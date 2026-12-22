@@ -25,8 +25,8 @@ Window {
   title: strings.t("wallpaperSettings")
   modality: Qt.WindowModal
   color: Commons.Color.background
-  width: Math.min(Commons.Style.space(540), Screen.width - 40)
-  height: body.implicitHeight + 36
+  width: Math.min(Math.round(Commons.Style.space(540) * root.strings.uiScale), Screen.width - 40)
+  height: Math.round((body.implicitHeight + 36) * root.strings.uiScale)
 
   function open(item, globalFps, globalQuality) {
     if (writer.running) return
@@ -72,12 +72,11 @@ Window {
     font.pixelSize: root.typeScale.body
     Layout.fillWidth: true
   }
-  ColumnLayout {
+  ScaledColumn {
     id: body
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.top: parent.top
-    anchors.margins: 18
+    factor: root.strings.uiScale
+    inset: 18
+    fitContent: true
     enabled: !writer.running
     spacing: 14
     Copy { text: root.name; font.bold: true; elide: Text.ElideRight }
