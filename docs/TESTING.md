@@ -281,3 +281,12 @@ Both real archives were checked and unpacked into temporary directories. The ren
 ### Offscreen Omarchy checks
 
 Run `python -m unittest discover -s tests -p test_quickshell.py -v` on Omarchy. The tests launch an isolated Quickshell with temporary home and state directories and the installed Omarchy QML modules. The storage case checks repeated refresh, usage, limit changes, clearing and empty-cache messages. It verifies that a scene export survives a video-cache cleanup. The window case loads the bundled preview image, checks that closing releases it, and exercises rename, reset and failure with a temporary names file. These checks are skipped on machines without Quickshell or the Omarchy modules.
+
+### 2.0.0 release candidate checks (2026-12-22)
+
+Candidate code: `c1c24fb`, tested on Omarchy 4.6.1 with Hyprland.
+
+- **Real interrupted Workshop download.** Started Minimal Clock (Workshop ID 1910162117, approximately 322 KB) through the persistent queue after refreshing the SteamCMD session. Terminated the Python download controller after SteamCMD launched the Workshop transfer. A new controller returned BUSY (8) while the child held the lock. After the child exited, the queued command returned success (0), the item was visible in the local library and the queue was empty. The preceding expired-session attempt correctly persisted a sign-in pause. No Steam credentials are recorded in the queue.
+- **Fresh plugin install.** Ran the actual Omarchy plugin installer against the public repository with an isolated home directory. Checked out the candidate in that installation, validated its manifest, launched its widget and setup window using the host's Omarchy QML modules in an offscreen Quickshell, and confirmed the first-run wizard persisted the Personal tab. Empty state queries did not suppress the wizard.
+- **Upgrade from 1.8.0.** In another isolated home, checked out the actual v1.8.0 tag and used its CLI to create favorites, a collection and render settings. Ran the Omarchy plugin updater against the candidate checkout. The update succeeded, existing state files remained byte-for-byte identical and the new CLI returned the saved values.
+- The isolated installer and updater use a stand-in for shell reload IPC to avoid touching the running desktop. They exercise actual Omarchy install/upgrade scripts and the installed QML modules. A clean OS installation and physical multi-monitor verification remain open. Separate-output layouts stay experimental.
