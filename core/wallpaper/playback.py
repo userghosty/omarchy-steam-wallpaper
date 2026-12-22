@@ -190,7 +190,7 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
             lambda: PlaybackFailed("The scene renderer did not appear on the desktop"),
         )
 
-    def apply(self, item_id, *, override=None, before=None, layout=None):
+    def apply(self, item_id, *, override=None, before=None, layout=None, guard=None):
         if not WALLPAPER_ID.fullmatch(item_id):
             return ExitCode.FAILURE
         item = self.item(item_id)
@@ -244,7 +244,9 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
             if not isinstance(target, str) or not Path(target).is_file():
                 raise WallpaperMissing(f"Prepared wallpaper file is missing: {target}")
         # Video conversion may outlast a manual desktop change.
-        if override is not None and self.current() != current:
+        if guard is not None and not guard():
+            return ExitCode.BUSY
+        if self.current() != current:
             return ExitCode.FAILURE
         self.state.mkdir(parents=True, exist_ok=True)
         try:

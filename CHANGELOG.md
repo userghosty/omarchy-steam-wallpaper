@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Recheck fullscreen mode, theme generation and manual background changes before applying prepared automatic wallpapers.
+- Enforce schedule, theme-binding and monitor-layout priority in the backend, including when the UI has stale state.
+- Back off repeated automatic playback failures and avoid duplicate error notifications.
+- Resume Workshop downloads when staged files remain, even if the content directory already contains a nonempty package.
+- Cover interrupted downloader recovery, first-run background queries and legacy 1.8 settings with regression tests.
+
 ## 2.0.0-beta.1
 
 ### Performance and customization

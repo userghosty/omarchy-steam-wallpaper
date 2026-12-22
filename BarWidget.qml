@@ -36,6 +36,7 @@ Ui.BarWidget {
   property bool listRefreshInFlight: false
   property string listError: "libraryError"
   property var wallpapers: []
+  property var automaticFailures: ({})
   property var themeBinding: ({})
   property var schedule: ({})
   property var playlist: ({})
@@ -196,6 +197,7 @@ Ui.BarWidget {
 
   function run(action, id) {
     if (applyProc.running) return
+    if ((automaticFailures[action]?.retryAt || 0) > Date.now()) return
     if (action !== "playlist-tick" && playlistTimer.running) playlistTimer.restart()
     applyMessage = ""
     applyStage = ""
@@ -933,7 +935,18 @@ Ui.BarWidget {
       root.applyProgress = ""
       root.applyId = ""
       root.scheduleFullscreen()
-      root.applyMessage = code === 0 ? "" : code === 2 ? "unsupported"
+      const action = command[2]
+      const automatic = ["playlist-tick", "schedule-tick", "theme-tick"].includes(action)
+      const repeatedFailure = automatic && root.automaticFailures[action]?.code === code
+      if (automatic) {
+        const failures = Object.assign({}, root.automaticFailures)
+        if (code && code !== 8)
+          failures[action] = {code: code, retryAt: Date.now() + 60000}
+        else
+          delete failures[action]
+        root.automaticFailures = failures
+      }
+      root.applyMessage = code === 0 || (automatic && code === 8) ? "" : code === 2 ? "unsupported"
         : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError"
         : code === 10 ? "rendererOptionsUnsupported" : code === 11 ? "cancelled"
         : code === 12 ? "videoTimeout" : code === 13 ? "favoritesEmpty"
@@ -941,7 +954,7 @@ Ui.BarWidget {
         : code === 16 ? "wallpaperMissing" : code === 17 ? "backgroundDisabled" : "error"
       statusProc.running = true
       videoStorage.refreshCache()
-      if (root.applyMessage && !root.catalogOpen)
+      if (root.applyMessage && !root.catalogOpen && !repeatedFailure)
         Quickshell.execDetached(["omarchy-notification-send", "Steam Workshop", widgetStrings.t(root.applyMessage)])
     }
   }

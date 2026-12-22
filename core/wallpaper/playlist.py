@@ -1,7 +1,7 @@
 """Rotate a collection without interrupting fullscreen or manual backgrounds."""
 import random
 
-from core.wallpaper import collections
+from core.wallpaper import automation, collections
 from core.wallpaper.desktop import WallpaperMissing
 from core.wallpaper.fullscreen import fullscreen_visible
 from core.wallpaper.state import read_state, save_state, state_lock
@@ -29,8 +29,12 @@ def settings(state, args):
 def tick(player):
     with state_lock(player.state):
         data = settings(player.state, [])
-        if not data or fullscreen_visible() or read_state(player.state / "fullscreen.json"):
+        if (not data or read_state(player.state / "schedule.json").get("enabled")
+                or automation.layout_active(player) or automation.theme_pending(player.state)):
             return 0
+        if fullscreen_visible() or read_state(player.state / "fullscreen.json"):
+            return 0
+        guard = automation.apply_guard(player, fullscreen_visible)
         active = player.active()
         if not active and not data.get("start"):
             return 0
@@ -48,7 +52,7 @@ def tick(player):
             except (RuntimeError, OSError, WallpaperMissing):
                 continue
             if item["kind"] in ("scene", "video"):
-                code = player.apply(key)
+                code = player.apply(key, guard=guard)
                 if code:
                     return code
                 data["start"] = False

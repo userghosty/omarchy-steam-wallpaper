@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 from core.wallpaper import theme_bindings as bindings
 
@@ -27,7 +27,7 @@ class ThemeBindingTests(unittest.TestCase):
                  patch.object(bindings, "fullscreen_visible", return_value=False):
                 bindings.tick(player)
                 bindings.tick(player)
-                player.apply.assert_called_once_with("123")
+                player.apply.assert_called_once_with("123", guard=ANY)
                 self.assertFalse(bindings.status(state)["pending"])
                 bindings.update(state, ["unbind", "night"])
                 self.assertEqual(bindings.status(state)["bindings"], {})

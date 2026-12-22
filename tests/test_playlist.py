@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 from core.wallpaper import collections, playlist
 
@@ -22,7 +22,7 @@ class PlaylistTests(unittest.TestCase):
                 player.apply.assert_not_called()
             with patch.object(playlist, "fullscreen_visible", return_value=False):
                 playlist.tick(player)
-                player.apply.assert_called_once_with("2")
+                player.apply.assert_called_once_with("2", guard=ANY)
                 playlist.settings(state, ["off"])
                 playlist.tick(player)
                 player.apply.assert_called_once()
@@ -39,7 +39,7 @@ class PlaylistTests(unittest.TestCase):
             player.apply.return_value = 0
             with patch.object(playlist, "fullscreen_visible", return_value=False):
                 playlist.tick(player)
-                player.apply.assert_called_once_with("1")
+                player.apply.assert_called_once_with("1", guard=ANY)
                 self.assertFalse(playlist.settings(state, [])["start"])
                 playlist.tick(player)
                 player.apply.assert_called_once()

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from core.paths import current_background
+from core.wallpaper import automation
 from core.wallpaper.desktop import WallpaperMissing
 from core.wallpaper.fullscreen import fullscreen_visible
 from core.wallpaper.state import WALLPAPER_ID, read_state, save_state, state_lock
@@ -70,6 +71,8 @@ def tick(player):
             return 0
         if fullscreen_visible() or read_state(player.state / "fullscreen.json"):
             return 0
+        guard = automation.apply_guard(player, fullscreen_visible,
+                                       theme=lambda: theme_settled() and current_theme() == (name, generation))
         try:
             item = player.item(key)
         except (RuntimeError, OSError, WallpaperMissing):
@@ -77,7 +80,7 @@ def tick(player):
         if item.get("kind") in ("scene", "video"):
             if current_theme() != (name, generation):
                 return 0
-            code = 0 if player.active() == key else player.apply(key)
+            code = 0 if player.active() == key else player.apply(key, guard=guard)
             if code:
                 return code
         data["last"] = generation

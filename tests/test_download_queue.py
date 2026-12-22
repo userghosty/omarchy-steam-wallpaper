@@ -126,3 +126,15 @@ class DownloadQueueTests(unittest.TestCase):
             command = [sys.executable, "-c", f"import os; os.fstat({lock.fileno()})"]
             self.assertEqual(downloads.run_steamcmd(command, self.state, os.environ, log, 5,
                                                   lock_fd=lock.fileno()), 0)
+
+    def test_partial_content_with_staging_is_resumed(self):
+        self.add("123")
+        folder = self.state / "workshop/content/431960/123"
+        folder.mkdir(parents=True)
+        (folder / "project.json").write_text('{"type":"scene"}')
+        (folder / "scene.pkg").write_bytes(b"partial")
+        (self.state / "workshop/downloads/431960/123").mkdir(parents=True)
+        with patch.object(downloads, "transfer", return_value=ExitCode.SUCCESS) as transfer:
+            self.assertEqual(self.download("123"), ExitCode.SUCCESS)
+            transfer.assert_called_once()
+        self.assertEqual(self.keys(), [])

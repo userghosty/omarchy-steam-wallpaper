@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -229,6 +230,58 @@ esac
         self.assertEqual(data, {"jobs": [{"itemId": "456", "title": "456"}], "paused": True, "error": 3})
         self.assertEqual(self.run_plugin("download-queued", "456").returncode, 8)
         self.assertFalse(json.loads(self.run_plugin("download-queue", "retry", "456").stdout)["paused"])
+
+    def test_interrupted_queue_parent_recovers_after_steam_child_finishes(self):
+        state = self.root / "state/omarchy/kaba4ok.live-wallpaper"
+        state.mkdir(parents=True)
+        (state / "steam-user").write_text("testuser")
+        # A local fake SteamCMD, with no network or credentials.
+        self.steamcmd.write_text(f'''#!{sys.executable}
+import sys, time
+from pathlib import Path
+root = Path({str(self.root)!r})
+if "+licenses_for_app" in sys.argv:
+    print("License packageID 123:")
+elif "+workshop_download_item" in sys.argv:
+    (root / "started").touch()
+    deadline = time.monotonic() + 8
+    while not (root / "release").exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    folder = root / "library/steamapps/workshop/content/431960/456"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "project.json").write_text('{{"type":"scene"}}')
+    (folder / "scene.pkg").write_bytes(b"complete")
+    print("Success. Downloaded item 456 to example")
+''')
+        curl = self.root / "curl"
+        curl.write_text("#!/bin/sh\nexit 1\n")
+        curl.chmod(0o755)
+        self.assertEqual(self.run_plugin("download-queue", "enqueue", "456", "Example").returncode, 0)
+        proc = subprocess.Popen([sys.executable, str(PLUGIN), "download-queued", "456"],
+                                env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            deadline = time.monotonic() + 5
+            while not (self.root / "started").exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertTrue((self.root / "started").exists())
+            proc.kill()
+            proc.wait(timeout=5)
+            self.assertEqual(self.run_plugin("download-queued", "456").returncode, 8)
+            self.assertEqual(json.loads(self.run_plugin("download-queue").stdout)["jobs"][0]["itemId"], "456")
+            (self.root / "release").touch()
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                result = self.run_plugin("download-queued", "456")
+                if result.returncode != 8:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(self.run_plugin("download-queue").stdout)["jobs"], [])
+        finally:
+            (self.root / "release").touch()
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
 
     def test_login_session_and_download(self):
         self.assertEqual(self.run_plugin("steam-session").stdout, "")

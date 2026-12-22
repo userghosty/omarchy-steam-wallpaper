@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 from core.wallpaper import schedule
 
@@ -25,7 +25,7 @@ class ScheduleTests(unittest.TestCase):
             with patch.object(schedule, "fullscreen_visible", return_value=False):
                 schedule.tick(player, now)
                 schedule.tick(player, now)
-                player.apply.assert_called_once_with("2")
+                player.apply.assert_called_once_with("2", guard=ANY)
                 schedule.tick(player, datetime(2026, 12, 21, 8))
                 self.assertEqual(player.apply.call_args.args, ("1",))
                 schedule.settings(state, ["off"])

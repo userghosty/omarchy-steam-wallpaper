@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta
 import re
 
-from core.wallpaper import collections
+from core.wallpaper import automation, collections
 from core.wallpaper.desktop import WallpaperMissing
 from core.wallpaper.fullscreen import fullscreen_visible
 from core.wallpaper.state import WALLPAPER_ID, read_state, save_state, state_lock
@@ -54,13 +54,14 @@ def slot(entries, now):
 def tick(player, now=None):
     with state_lock(player.state):
         data = settings(player.state, [])
-        if not data.get("enabled"):
+        if not data.get("enabled") or automation.layout_active(player) or automation.theme_pending(player.state):
             return 0
         selected = slot(data.get("entries", {}), now or datetime.now())
         if not selected or selected[0] == data.get("last"):
             return 0
         if fullscreen_visible() or read_state(player.state / "fullscreen.json"):
             return 0
+        guard = automation.apply_guard(player, fullscreen_visible)
         stamp, entry = selected
         keys = [entry["target"]]
         if entry["kind"] == "collection":
@@ -73,7 +74,7 @@ def tick(player, now=None):
                 continue
             if item["kind"] not in ("scene", "video"):
                 continue
-            code = 0 if player.active() == key else player.apply(key)
+            code = 0 if player.active() == key else player.apply(key, guard=guard)
             if code:
                 return code
             break

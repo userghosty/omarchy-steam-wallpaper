@@ -150,9 +150,13 @@ def download(config_path, item_id, *, queued=False):
         try:
             settings = load_settings(config_path)
             if queued:
-                code = installed(library.steam_apps(settings), item_id)
-                if code != ExitCode.FAILURE:
-                    return code
+                apps = library.steam_apps(settings)
+                # Steam may already have populated content while a staged
+                # download remains. Resume through SteamCMD in that case.
+                if not any((app / "workshop/downloads" / APP_ID / item_id).exists() for app in apps):
+                    code = installed(apps, item_id)
+                    if code != ExitCode.FAILURE:
+                        return code
             code = transfer(settings, state, item_id, lock.fileno())
             return code
         except ConfigError:
