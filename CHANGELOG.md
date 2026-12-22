@@ -1,12 +1,16 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
 
 - Recheck fullscreen mode, theme generation and manual background changes before applying prepared automatic wallpapers.
 - Enforce schedule, theme-binding and monitor-layout priority in the backend, including when the UI has stale state.
 - Back off repeated automatic playback failures and avoid duplicate error notifications.
 - Resume Workshop downloads when staged files remain, even if the content directory already contains a nonempty package.
 - Cover interrupted downloader recovery, first-run background queries and legacy 1.8 settings with regression tests.
+
+- Verified real SteamCMD download recovery, isolated plugin installation and upgrade from 1.8.0.
+
+All features introduced in 2.0.0-beta.1 are included. Multi-monitor layouts remain experimental.
 
 ## 2.0.0-beta.1
 

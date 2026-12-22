@@ -6,7 +6,7 @@
 
 [Маркетплейс](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Релизы](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [История версий](CHANGELOG.md)
 
-**Предварительный релиз:** v2.0.0-beta.1. Раздельные обои на мониторах экспериментальны и пока поддерживают сцены и видео Workshop. Нужна проверка нескольких физических мониторов, чистой установки и восстановления реальной загрузки Steam.
+**Стабильный релиз:** v2.0.0. Раздельные обои на мониторах остаются экспериментальной функцией и поддерживают сцены и видео Workshop. Результаты проверок и оставшиеся ограничения описаны в [TESTING.md](docs/TESTING.md).
 
 ![Каталог Steam Workshop Wallpaper](docs/images/catalog.png)
 
@@ -39,7 +39,7 @@
 
 ## Установка
 
-Для запуска виджета версии 1.8.0 нужен Qt Multimedia. Если этих пакетов нет, установите `qt6-multimedia` и модуль воспроизведения, например `qt6-multimedia-ffmpeg`.
+Для запуска виджета нужен Qt Multimedia. Если этих пакетов нет, установите `qt6-multimedia` и модуль воспроизведения, например `qt6-multimedia-ffmpeg`.
 
 В Omarchy выполните:
 

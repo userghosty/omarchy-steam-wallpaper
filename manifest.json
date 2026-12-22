@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "kaba4ok.live-wallpaper",
   "name": "Steam Workshop Wallpaper",
-  "version": "2.0.0-beta.1",
+  "version": "2.0.0",
   "author": "kaba4ok",
   "description": "Preview and download Steam Workshop wallpapers, play local videos and organize collections from the Omarchy bar.",
   "kinds": [

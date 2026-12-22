@@ -6,7 +6,7 @@ Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 
 [Marketplace](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Releases](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [Changelog](CHANGELOG.md)
 
-**Preview release:** v2.0.0-beta.1. Multi-monitor layouts are experimental and currently support Workshop scenes and videos. Physical multi-monitor testing, a clean installation and interrupted real Steam downloads need wider testing.
+**Stable release:** v2.0.0. Multi-monitor layouts remain experimental and currently support Workshop scenes and videos. See [testing notes](docs/TESTING.md) for verified scenarios and remaining hardware and clean-OS coverage.
 
 ![Steam Workshop Wallpaper catalog](docs/images/catalog.png)
 
@@ -38,7 +38,7 @@ Mark downloaded wallpapers with a star to collect them in the **Favorites** tab.
 
 ## Install
 
-Version 1.8.0 requires Qt Multimedia to load the widget. On Arch, install `qt6-multimedia` and a playback backend such as `qt6-multimedia-ffmpeg` if missing.
+The widget requires Qt Multimedia to load the widget. On Arch, install `qt6-multimedia` and a playback backend such as `qt6-multimedia-ffmpeg` if missing.
 
 On Omarchy, run
 
