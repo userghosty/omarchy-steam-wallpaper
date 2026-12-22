@@ -4,6 +4,10 @@
 
 Ищите, скачивайте и применяйте обои Wallpaper Engine прямо из панели Omarchy.
 
+https://github.com/user-attachments/assets/9eeb9e22-c62f-4191-a70e-7ea2d26ed87e
+
+[Скачать ролик в Full HD](https://github.com/userghosty/omarchy-steam-wallpaper/releases/download/v2.0.0/Flow-Rice-Polished.mp4) · Фрагмент композиции [Past](https://www.free-stock-music.com/alex-productions-ambient-future-garage-past.html) — [Alex-Productions](https://onsound.eu/) ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))
+
 [Маркетплейс](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Релизы](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [История версий](CHANGELOG.md)
 
 **Стабильный релиз:** v2.0.0. Раздельные обои на мониторах остаются экспериментальной функцией и поддерживают сцены и видео Workshop. Результаты проверок и оставшиеся ограничения описаны в [TESTING.md](docs/TESTING.md).
