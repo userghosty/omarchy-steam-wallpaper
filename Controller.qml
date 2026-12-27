@@ -1,0 +1,758 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import "ui/components" as Components
+
+Item {
+  id: root
+  property var ownerScreen
+  property bool standalone: false
+  readonly property bool omarchy: !standalone || Quickshell.env("LWM_DESKTOP") === "omarchy"
+  readonly property string tooltip: widgetStrings.t(applyMessage || "tooltip")
+  readonly property string backgroundDir: Quickshell.env("HOME") + "/.local/state/omarchy/current"
+  readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("plugin.py")).replace(/^file:\/\//, ""))
+  property var sceneOptions: ({fullscreen:"pause", battery:"continue", post:"default", shadows:"default", volumetrics:"default", msaa:"default"})
+  property string renderFps: "30"
+  property string previewMode: "always"
+  property string renderQuality: "full"
+  property bool catalogOpen: false
+  property string missingDependencies: ""
+  property string activeId: ""
+  property string applyMessage: ""
+  property string applyId: ""
+  property string applyStage: ""
+  property string applyProgress: ""
+  property int cacheLimit: 0
+  property double cacheBytes: 0
+  property string cacheSize: "0 B"
+  property int cacheFiles: 0
+  property bool cacheActive: false
+  property string cacheMessage: ""
+  property string cacheFreed: ""
+  property bool cacheClearing: false
+  property bool cacheRefreshPending: false
+  property bool listFailed: false
+  property bool listRefreshPending: false
+  property bool listRefreshInFlight: false
+  property string listError: "libraryError"
+  property var wallpapers: []
+  property var groups: []
+  property bool groupsFailed: false
+  property var favorites: []
+  property bool favoritesOnly: false
+  property bool personalOnly: false
+  property bool historyOnly: false
+  property var historyIds: []
+  property bool online: true
+  property var results: []
+  property int page: 1
+  property string searchTerm: ""
+  property string typeFilter: "all"
+  property string ratingFilter: "all"
+  property string genreFilter: "all"
+  property string resolutionFilter: "all"
+  property string catalogSort: "week"
+  property bool catalogFailed: false
+  property bool catalogPartial: false
+  property bool openedStore: false
+  property string downloadId: ""
+  property string downloadProgress: ""
+  property string downloadMessage: ""
+  property bool downloadFailed: false
+  property bool downloadNeedsSignin: false
+  property string steamSessionStamp: ""
+  readonly property var catalogRows: results.map(item => {
+    const local = wallpapers.find(entry => entry.workshopId === item.workshopId)
+    return { workshopId: item.workshopId, title: item.title, thumb: item.thumb,
+      remote: true, downloaded: !!local, file: local ? local.file : "", kind: local ? local.kind : "" }
+  })
+
+  function close() { catalogOpen = false }
+
+  function openCatalog() {
+    catalogOpen = true
+    updateGroups([])
+    if (!favoritesProc.running) {
+      favoritesProc.command = ["python", root.script, "favorites"]
+      favoritesProc.running = true
+    }
+    optionsReadProc.running = true
+    settingsReadProc.running = true
+    dependenciesProc.running = true
+    refreshLibrary()
+    refreshCache()
+    steamSessionProc.running = true
+    statusProc.running = true
+    if (online && !results.length) browse(searchTerm, page)
+  }
+
+  function updateGroups(args) {
+    if (groupsProc.running) return
+    groupsFailed = false
+    groupsProc.command = ["python", script, "collections"].concat(args)
+    groupsProc.running = true
+  }
+
+  function refreshLibrary() {
+    if (listRefreshInFlight || listProc.running) listRefreshPending = true
+    else {
+      listRefreshInFlight = true
+      listProc.running = true
+    }
+  }
+
+  function run(action, id) {
+    if (applyProc.running) return
+    applyMessage = ""
+    applyStage = ""
+    applyProgress = ""
+    applyId = id || ""
+    applyProc.command = ["python", script, action]
+    if (id) applyProc.command = ["python", script, action, id]
+    applyProc.running = true
+  }
+
+  function cancelApply() {
+    if (!applyProc.running || applyStage !== "converting") return
+    applyProc.running = false
+    applyStage = ""
+    applyProgress = ""
+    applyMessage = "cancelled"
+  }
+
+  function formatBytes(value) {
+    if (!value || value <= 0) return "0 B"
+    const units = ["B", "KiB", "MiB", "GiB", "TiB"]
+    let amount = Number(value)
+    let unit = 0
+    while (amount >= 1024 && unit < units.length - 1) {
+      amount /= 1024
+      unit++
+    }
+    return amount.toFixed(unit === 0 || amount >= 10 ? 0 : 1) + " " + units[unit]
+  }
+
+  function refreshCache() {
+    if (cacheProc.running) {
+      cacheRefreshPending = true
+      return
+    }
+    cacheClearing = false
+    cacheProc.command = ["python", root.script, "video-cache"]
+    cacheProc.running = true
+  }
+
+  function clearCache() {
+    if (cacheProc.running || applyProc.running) return
+    cacheClearing = true
+    cacheMessage = ""
+    cacheProc.command = ["python", root.script, "video-cache", "clean"]
+    cacheProc.running = true
+  }
+
+  function browse(query, targetPage) {
+    if (catalogProc.running) return
+    searchTerm = query.trim()
+    page = targetPage
+    results = []
+    openedStore = false
+    catalogFailed = false
+    catalogPartial = false
+    catalogProc.command = ["python", script, "catalog", searchTerm, String(page), typeFilter, ratingFilter, genreFilter, resolutionFilter, catalogSort]
+    catalogProc.running = true
+  }
+
+  function showCatalog(value) {
+    if (online === value) return
+    online = value
+    openedStore = false
+    if (online && !results.length) browse(searchTerm, page)
+    if (!online) refreshLibrary()
+  }
+
+  Components.DownloadQueue {
+    id: downloadQueue
+    onStartRequested: itemId => root.startDownload(itemId)
+  }
+
+  function startDownload(id) {
+    openedStore = false
+    downloadFailed = false
+    downloadNeedsSignin = false
+    downloadId = id
+    downloadProgress = ""
+    downloadMessage = "checkingLicense"
+    downloadProc.command = ["python", script, "download", id]
+    downloadProc.running = true
+  }
+
+  function signIntoSteam() {
+    Quickshell.execDetached((omarchy ? ["omarchy", "launch", "terminal", "-e"] : [Quickshell.env("TERMINAL") || "xterm", "-e"]).concat(["python", script, "steam-signin"]))
+    close()
+  }
+
+  function openSteam(id) {
+    if (!/^[0-9]{1,20}$/.test(id)) return
+    Quickshell.execDetached(["steam", "steam://url/CommunityFilePage/" + id])
+    openedStore = true
+    close()
+  }
+
+  Components.PluginStrings { id: widgetStrings }
+
+  Components.CatalogWindow {
+    id: catalog
+    title: root.standalone ? "Linux Live Wallpaper Manager" : "Steam Workshop Wallpaper"
+    translations: widgetStrings
+    onLanguageRequested: function(language) {
+      languageProc.command = ["python", root.script, "language", language]
+      languageProc.running = true
+    }
+    groups: root.groups
+    groupsBusy: groupsProc.running
+    groupsFailed: root.groupsFailed
+    onGroupsRequested: args => root.updateGroups(args)
+    previewMode: root.previewMode
+    onPreviewModeRequested: function(mode) {
+      previewProc.command = ["python", root.script, "preview-mode", mode]
+      previewProc.running = true
+    }
+    settingsBusy: languageProc.running || previewProc.running || optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
+    sceneOptions: root.sceneOptions
+    renderFps: root.renderFps
+    renderQuality: root.renderQuality
+    visible: root.catalogOpen
+    ownerScreen: root.ownerScreen
+    online: root.online
+    typeFilter: root.typeFilter
+    ratingFilter: root.ratingFilter
+    genreFilter: root.genreFilter
+    resolutionFilter: root.resolutionFilter
+    catalogSort: root.catalogSort
+    favorites: root.favorites
+    favoritesOnly: root.favoritesOnly
+    personalOnly: root.personalOnly
+    videoBusy: videoProc.running
+    historyOnly: root.historyOnly
+    historyIds: root.historyIds
+    favoritesBusy: favoritesProc.running
+    wallpapers: root.wallpapers
+    catalogRows: root.catalogRows
+    page: root.page
+    activeId: root.activeId
+    applying: applyProc.running
+    applyId: root.applyId
+    applyStage: root.applyStage
+    applyProgress: root.applyProgress
+    cacheLimit: root.cacheLimit
+    cacheOverLimit: root.cacheLimit > 0 && root.cacheBytes > root.cacheLimit * 1024 * 1024
+    cacheSize: root.cacheSize
+    cacheFiles: root.cacheFiles
+    cacheActive: root.cacheActive
+    cacheMessage: root.cacheMessage
+    cacheFreed: root.cacheFreed
+    cacheBusy: cacheProc.running
+    downloading: downloadQueue.running
+    jobs: downloadQueue.jobs
+    queuePaused: downloadQueue.paused
+    onRetryRequested: downloadQueue.retry()
+    onClearWaitingRequested: downloadQueue.clearWaiting()
+    onRemoveJobRequested: function(itemId) {
+      if (itemId === root.downloadId && downloadQueue.paused) {
+        root.downloadMessage = ""
+        root.downloadNeedsSignin = false
+        root.downloadFailed = false
+        root.downloadId = ""
+      }
+      downloadQueue.remove(itemId)
+    }
+    downloadId: root.downloadId
+    downloadProgress: root.downloadProgress
+    downloadMessage: root.downloadMessage
+    downloadFailed: root.downloadFailed
+    downloadNeedsSignin: root.downloadNeedsSignin
+    libraryBusy: listProc.running
+    libraryFailed: root.listFailed
+    catalogBusy: catalogProc.running
+    catalogPartial: root.catalogPartial
+    missingDependencies: root.missingDependencies
+    statusMessage: root.applyMessage || root.cacheMessage || (applyProc.running
+      ? (root.applyStage === "converting" ? "converting" : "switching")
+      : root.openedStore ? "subscribe" : root.online
+      ? (catalogProc.running ? "catalogLoading" : root.catalogFailed ? "catalogError" : !root.results.length ? "noResults" : "")
+      : (listProc.running ? "loading" : root.listFailed ? root.listError : !root.wallpapers.length ? "empty" : ""))
+    statusWarning: root.applyMessage !== "" ||
+      (root.cacheMessage !== "" && root.cacheMessage !== "cacheCleared" && root.cacheMessage !== "cacheAlreadyEmpty") ||
+      (root.online ? root.catalogFailed : root.listFailed)
+
+    onVisibleChanged: {
+      if (!visible) root.close()
+    }
+    onSceneOptionsRequested: function(options) {
+      optionsSaveProc.command = ["python", root.script, "scene-options", JSON.stringify(options)]
+      optionsSaveProc.running = true
+    }
+    onRenderSettingsRequested: function(fps, quality) {
+      settingsSaveProc.command = ["python", root.script, "render-settings", fps, quality]
+      settingsSaveProc.running = true
+    }
+    onCloseRequested: root.close()
+    onCancelRequested: root.cancelApply()
+    onClearCacheRequested: root.clearCache()
+    onCacheLimitRequested: function(limit) {
+      cacheProc.command = ["python", root.script, "video-cache", "limit", String(limit)]
+      cacheProc.running = true
+    }
+    onPersonalTabRequested: {
+      root.personalOnly = true
+      root.historyOnly = false
+      root.favoritesOnly = false
+      root.showCatalog(false)
+    }
+    onVideoRequested: function(action, value) {
+      if (videoProc.running) return
+      root.applyMessage = ""
+      if (action === "optimize") {
+        catalog.optimizedId = ""
+        catalog.optimizationMessage = "optimizing"
+      }
+      videoProc.command = ["python", root.script, action, value]
+      videoProc.running = true
+    }
+    onTabRequested: function(online) {
+      root.personalOnly = false
+      root.historyOnly = false
+      root.favoritesOnly = false
+      root.showCatalog(online)
+    }
+    onHistoryTabRequested: {
+      root.personalOnly = false
+      root.favoritesOnly = false
+      root.historyOnly = true
+      root.showCatalog(false)
+    }
+    onFavoritesTabRequested: {
+      root.personalOnly = false
+      root.historyOnly = false
+      root.favoritesOnly = true
+      root.showCatalog(false)
+    }
+    onFavoriteRequested: function(id) {
+      if (favoritesProc.running) return
+      favoritesProc.command = ["python", root.script, "favorites", root.favorites.includes(id) ? "remove" : "add", id]
+      favoritesProc.running = true
+    }
+    onSearchRequested: function(query) {
+      catalog.resetScroll()
+      root.browse(query, 1)
+    }
+    onPageRequested: function(page) {
+      catalog.resetScroll()
+      root.browse(root.searchTerm, page)
+    }
+    onFiltersRequested: function(kind, rating) {
+      root.typeFilter = kind
+      root.ratingFilter = rating
+      catalog.resetScroll()
+      if (root.online) root.browse(root.searchTerm, 1)
+    }
+    onExtraFiltersRequested: function(genre, resolution) {
+      root.genreFilter = genre
+      root.resolutionFilter = resolution
+      catalog.resetScroll()
+      if (root.online) root.browse(root.searchTerm, 1)
+    }
+    onSortRequested: function(sort) {
+      root.catalogSort = sort
+      catalog.resetScroll()
+      root.browse(root.searchTerm, 1)
+    }
+    onRefreshRequested: {
+      catalog.resetScroll()
+      root.refreshLibrary()
+      if (root.online) root.browse(root.searchTerm, root.page)
+    }
+    onItemRequested: function(id, local) {
+      if (local) root.run("apply", id)
+      else {
+        const match = root.results.find(item => item.workshopId === id)
+        downloadQueue.enqueue(id, match ? match.title : id)
+      }
+    }
+    onOpenSteamRequested: function(id) { root.openSteam(id) }
+    onSigninRequested: root.signIntoSteam()
+  }
+
+  Process {
+    id: optionsReadProc
+    command: ["python", root.script, "scene-options"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.sceneOptions = JSON.parse(text) }
+        catch (e) { root.applyMessage = "configError" }
+      }
+    }
+    onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
+  }
+
+  Process {
+    id: optionsSaveProc
+    onRunningChanged: if (!running) fullscreenDelay.restart()
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.sceneOptions = JSON.parse(text) }
+        catch (e) { root.applyMessage = "configError" }
+      }
+    }
+    onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
+  }
+
+  Process {
+    id: languageProc
+    running: true
+    command: ["python", root.script, "language"]
+    stdout: StdioCollector { id: languageOut }
+    onExited: function(code) {
+      const language = languageOut.text.trim()
+      if (code === 0 && ["system", "en", "ru"].includes(language)) widgetStrings.preference = language
+      else root.applyMessage = "configError"
+    }
+  }
+
+  Process {
+    id: previewProc
+    running: true
+    command: ["python", root.script, "preview-mode"]
+    stdout: StdioCollector { id: previewOut }
+    onExited: function(code) {
+      const mode = previewOut.text.trim()
+      if (code === 0 && ["always", "hover", "off"].includes(mode)) root.previewMode = mode
+      else root.applyMessage = "configError"
+    }
+  }
+
+  Process {
+    id: settingsReadProc
+    command: ["python", root.script, "render-settings"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { const data = JSON.parse(text); root.renderFps = String(data.fps); root.renderQuality = data.quality }
+        catch (e) { root.applyMessage = "configError" }
+      }
+    }
+  }
+
+  Process {
+    id: settingsSaveProc
+    onExited: function(code) {
+      if (code !== 0) root.applyMessage = "configError"
+      else {
+        root.renderFps = command[3]
+        root.renderQuality = command[4]
+      }
+    }
+  }
+
+  Process {
+    id: cacheProc
+    stdout: StdioCollector { id: cacheOut }
+    onExited: function(code) {
+      const clearing = root.cacheClearing
+      root.cacheClearing = false
+      if (code !== 0) {
+        root.cacheMessage = code === 8 ? "cacheBusy" : "cacheError"
+      } else {
+        let data
+        try {
+          data = JSON.parse(cacheOut.text)
+          root.cacheLimit = Number(data.limitMiB) || 0
+          root.cacheBytes = Number(data.bytes) || 0
+          root.cacheFiles = Number(data.files) || 0
+          root.cacheActive = !!data.active
+          root.cacheSize = root.formatBytes(root.cacheBytes)
+          if (clearing) {
+            root.cacheFreed = root.formatBytes(Number(data.freedBytes) || 0)
+            root.cacheMessage = (Number(data.freedFiles) || 0) > 0 ? "cacheCleared" : "cacheAlreadyEmpty"
+          } else {
+            root.cacheMessage = ""
+          }
+        } catch (_) {
+          root.cacheMessage = "cacheError"
+        }
+      }
+      if (root.cacheRefreshPending) {
+        root.cacheRefreshPending = false
+        root.refreshCache()
+      }
+    }
+  }
+
+  Process {
+    id: favoritesProc
+    stdout: StdioCollector { id: favoritesOut }
+    onExited: function(code) {
+      if (code !== 0) {
+        root.applyMessage = "favoritesError"
+        return
+      }
+      try { root.favorites = JSON.parse(favoritesOut.text) }
+      catch (_) { root.applyMessage = "favoritesError" }
+    }
+  }
+
+  Process {
+    id: dependenciesProc
+    command: ["/bin/sh", "-c", 'if command -v python >/dev/null 2>&1; then exec python "$1" dependencies; else printf "%s\\n" python; fi', "steam-wallpaper", root.script]
+    stdout: StdioCollector {
+      onStreamFinished: root.missingDependencies = text.trim().split(/\s+/).filter(Boolean).join(", ")
+    }
+  }
+
+  Process {
+    id: groupsProc
+    stdout: StdioCollector { id: groupsOut }
+    onExited: function(code) {
+      root.groupsFailed = code !== 0
+      if (code !== 0) return
+      try { root.groups = JSON.parse(groupsOut.text) }
+      catch (_) { root.groupsFailed = true }
+    }
+  }
+
+  Process {
+    id: videoProc
+    stdout: StdioCollector { id: videoResult }
+    onExited: function(code) {
+      if (command[2] === "optimize") {
+        catalog.optimizedId = code === 0 ? videoResult.text.trim() : ""
+        catalog.optimizationMessage = code === 0 ? "optimizedReady" : code === 2 ? "noEmbeddedVideo" : "optimizationFailed"
+        if (code === 0) root.refreshLibrary()
+        return
+      }
+      if (code !== 0) {
+        root.applyMessage = command[2] === "import-video" ? "importFailed" : "removeFailed"
+        return
+      }
+      if (command[2] === "remove-video") {
+        root.updateGroups([])
+        root.favorites = root.favorites.filter(item => item !== command[3])
+        root.historyIds = root.historyIds.filter(item => item !== command[3])
+      }
+      root.refreshLibrary()
+    }
+  }
+
+  Process {
+    id: listProc
+    command: ["python", root.script, "list"]
+    stdout: StdioCollector { id: listOut }
+    onExited: function(code) {
+      root.listRefreshInFlight = false
+      root.listFailed = code !== 0
+      root.listError = code === 9 ? "configError" : "libraryError"
+      if (!root.listFailed) {
+        try {
+          root.wallpapers = JSON.parse(listOut.text)
+        } catch (_) {
+          root.listFailed = true
+        }
+      }
+      if (root.listRefreshPending) {
+        root.listRefreshPending = false
+        listRefreshTimer.restart()
+      }
+    }
+  }
+
+  Timer {
+    id: listRefreshTimer
+    interval: 50
+    onTriggered: root.refreshLibrary()
+  }
+
+  Process {
+    id: catalogProc
+    stdout: StdioCollector { id: catalogOut }
+    stderr: StdioCollector { id: catalogErr }
+    onExited: function(code) {
+      root.catalogFailed = code !== 0
+      if (root.catalogFailed) return
+      root.catalogPartial = catalogErr.text.split(/\r?\n/).includes("CATALOG_PARTIAL")
+      try {
+        root.results = JSON.parse(catalogOut.text)
+      } catch (_) {
+        root.catalogFailed = true
+      }
+    }
+  }
+
+  Process {
+    id: steamSessionProc
+    running: true
+    command: ["python", root.script, "steam-session"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const stamp = text.trim()
+        if (stamp && stamp !== root.steamSessionStamp && root.downloadNeedsSignin) {
+          root.downloadNeedsSignin = false
+          root.downloadFailed = false
+          root.downloadMessage = "licenseReady"
+        }
+        root.steamSessionStamp = stamp
+      }
+    }
+  }
+
+  Process {
+    id: downloadProc
+    stdout: SplitParser {
+      onRead: function(line) {
+        if (line === "license-verified") root.downloadMessage = "downloading"
+        else if (/^progress:(?:[0-9]{1,2}|unknown)$/.test(line))
+          root.downloadProgress = line.slice(9) === "unknown" ? "" : line.slice(9)
+      }
+    }
+    onExited: function(code) {
+      const messages = ["downloadedOk", "downloadError", "unsupported", "signinNeeded", "noLicense", "steamcmdMissing", "downloadError", "downloadError", "steamcmdBusy", "configError"]
+      root.downloadProgress = ""
+      root.downloadFailed = code !== 0
+      root.downloadNeedsSignin = code === 3 || code === 4
+      root.downloadMessage = messages[code] || "downloadError"
+      downloadQueue.finish(code)
+      if (code === 0 || code === 2) root.refreshLibrary()
+      if (!root.catalogOpen)
+        Quickshell.execDetached([root.omarchy ? "omarchy-notification-send" : "notify-send", "Steam Workshop", widgetStrings.t(root.downloadMessage)])
+    }
+  }
+
+  Process {
+    id: fullscreenProc
+    command: ["python", root.script, "fullscreen-sync"]
+    onExited: function(code) {
+      if (code === 8) fullscreenDelay.restart()
+      else if (code !== 0) root.applyMessage = "fullscreenError"
+      else if (root.applyMessage === "fullscreenError") root.applyMessage = ""
+    }
+  }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event && ["fullscreen", "workspace", "workspacev2", "movewindowv2", "monitorremoved", "monitoradded"].includes(event.name))
+        fullscreenDelay.restart()
+    }
+  }
+
+  Timer {
+    id: fullscreenDelay
+    interval: 650
+    running: true
+    onTriggered: {
+      if (fullscreenProc.running || applyProc.running) restart()
+      else fullscreenProc.running = true
+    }
+  }
+
+  Process {
+    id: resourceProc
+    command: ["python", root.script, "resources"]
+    stdout: StdioCollector { id: resourceOutput }
+    onExited: function(code) {
+      try {
+        catalog.resources = code === 0 && root.catalogOpen ? JSON.parse(resourceOutput.text) : {}
+      } catch (_) { catalog.resources = {} }
+    }
+  }
+
+  Timer {
+    running: root.catalogOpen
+    interval: 5000
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: if (!resourceProc.running) resourceProc.running = true
+    onRunningChanged: if (!running) catalog.resources = {}
+  }
+
+  Process {
+    id: statusProc
+    running: true
+    command: ["python", root.script, "status", "--json"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          const status = JSON.parse(text)
+          root.activeId = status.active
+          if (root.historyIds.join(",") !== status.history.join(","))
+            root.historyIds = status.history
+        } catch (_) {
+          root.activeId = ""
+        }
+      }
+    }
+    onExited: function(code) {
+      if (code !== 0) root.activeId = ""
+    }
+  }
+
+  Timer {
+    interval: 10000
+    repeat: true
+    running: root.activeId !== ""
+    onTriggered: {
+      if (!statusProc.running && !applyProc.running) statusProc.running = true
+    }
+  }
+
+  Process {
+    id: applyProc
+    stdout: SplitParser {
+      onRead: function(line) {
+        if (line === "video-stage:converting") root.applyStage = "converting"
+        else if (line === "video-stage:done") root.applyStage = ""
+        else if (/^video-progress:(?:[0-9]{1,3}|unknown)$/.test(line))
+          root.applyProgress = line.slice(15) === "unknown" ? "" : line.slice(15)
+      }
+    }
+    onExited: function(code) {
+      root.applyStage = ""
+      root.applyProgress = ""
+      root.applyId = ""
+      fullscreenDelay.restart()
+      root.applyMessage = code === 0 ? "" : code === 2 ? "unsupported"
+        : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError"
+        : code === 10 ? "rendererOptionsUnsupported" : code === 11 ? "cancelled"
+        : code === 12 ? "videoTimeout" : code === 13 ? "favoritesEmpty" : "error"
+      statusProc.running = true
+      root.refreshCache()
+      if (root.applyMessage && !root.catalogOpen)
+        Quickshell.execDetached([root.omarchy ? "omarchy-notification-send" : "notify-send", "Steam Workshop", widgetStrings.t(root.applyMessage)])
+    }
+  }
+
+  Process {
+    id: backgroundWatcher
+    running: root.omarchy
+    command: ["inotifywait", "-qm", "-e", "moved_to,create", "--format", "%f", root.backgroundDir]
+    stdout: SplitParser {
+      onRead: function(filename) {
+        if (filename === "background" && !applyProc.running) {
+          statusProc.running = true
+          if (!fullscreenProc.running) fullscreenDelay.restart()
+        }
+      }
+    }
+  }
+
+  Timer {
+    interval: 30000
+    repeat: true
+    running: root.omarchy
+    onTriggered: {
+      if (!backgroundWatcher.running) {
+        backgroundWatcher.running = true
+        if (!statusProc.running && !applyProc.running) statusProc.running = true
+      }
+    }
+  }
+}

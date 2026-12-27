@@ -1046,7 +1046,6 @@ FloatingWindow {
       tooltipText: overlay.tooltipText
       enabled: overlay.enabled
       bordered: false
-      background: "transparent"
       foreground: Commons.Color.foreground
       onClicked: overlay.clicked()
     }
