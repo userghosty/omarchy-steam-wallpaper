@@ -1,6 +1,10 @@
 """Persistent FPS and resolution overrides keyed by library ID."""
 
-from core.wallpaper.state import WALLPAPER_ID, read_state, save_state, state_lock
+from core.wallpaper import options
+from core.wallpaper.state import (
+    PROFILE_FILES, PROFILE_JOURNAL, WALLPAPER_ID, CacheBusy, read_state,
+    recover_profile, save_state, state_lock,
+)
 
 
 def parse(fps, quality):
@@ -37,10 +41,16 @@ def update(state, key, args):
         save_state(state / "render-overrides.json", values)
 
 
+def snapshot(state):
+    path = state / "render-settings.json"
+    values = read_state(path)
+    return {"fps": values.get("fps", 30), "quality": values.get("quality", "full"),
+            "configured": path.exists(), "before": values.get("beforeProfile"),
+            "options": options.load(state / "scene-options.json")}
+
+
 def save_playback(state, data):
     """Save profile and scene fields together, preserving video passthrough on reset."""
-    from core.wallpaper import options
-
     scene = options.validate(data["options"])
     render = parse(data["fps"], data["quality"])
     before = data.get("before")
@@ -55,16 +65,20 @@ def save_playback(state, data):
     with state_lock(state):
         path = state / "render-settings.json"
         scene_path = state / "scene-options.json"
-        old = read_state(scene_path) if scene_path.exists() else None
-        save_state(scene_path, scene)
+        if "expected" in data and data["expected"] != snapshot(state):
+            raise CacheBusy()
+        journal = state / PROFILE_JOURNAL
+        old = {name: read_state(state / name) if (state / name).exists() else None
+               for name in PROFILE_FILES}
+        pending = {scene_path.name: scene, path.name: render if data["configured"] else None}
+        save_state(journal, {"old": old, "pending": pending})
         try:
+            save_state(scene_path, scene)
             if data["configured"]:
                 save_state(path, render)
             else:
                 path.unlink(missing_ok=True)
+            journal.unlink()
         except OSError:
-            if old is None:
-                scene_path.unlink(missing_ok=True)
-            else:
-                save_state(scene_path, old)
+            recover_profile(state)
             raise

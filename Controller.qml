@@ -14,6 +14,7 @@ Item {
   readonly property string python: Quickshell.env("LWM_PYTHON") || "python"
   readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("plugin.py")).replace(/^file:\/\//, ""))
   property var sceneOptions: ({fullscreen:"pause", battery:"continue", post:"default", shadows:"default", volumetrics:"default", msaa:"default"})
+  property var profileSnapshot: null
   property var profileBefore: null
   property bool renderConfigured: false
   property string renderFps: "30"
@@ -71,6 +72,58 @@ Item {
       renderSettings: local?.renderSettings, remote: true, downloaded: !!local, file: local ? local.file : "", kind: local ? local.kind : "" }
   })
 
+  readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state")
+    + (omarchy ? "/omarchy/kaba4ok.live-wallpaper/" : "/linux-live-wallpaper/")
+
+  // Read authoritative CLI results after atomic replacements by another controller.
+  component SharedState: FileView {
+    id: shared
+    required property string filename
+    required property var refresh
+    path: root.stateDir + filename
+    watchChanges: true
+    printErrors: false
+    onFileChanged: {
+      reload()
+      debounce.restart()
+    }
+    property Timer debounce: Timer {
+      interval: 180
+      onTriggered: if (!shared.refresh()) restart()
+    }
+  }
+
+  function reread(proc, action) {
+    if (proc.running) return false
+    proc.command = [root.python, root.script, action]
+    proc.running = true
+    return true
+  }
+
+  SharedState {
+    filename: "playlist.json"
+    refresh: () => root.reread(playlistProc, "playlist")
+  }
+  SharedState {
+    filename: "schedule.json"
+    refresh: () => root.reread(scheduleProc, "schedule")
+  }
+  SharedState {
+    filename: "playback.json"
+    refresh: () => {
+      if (applyProc.running || statusProc.running || catalog.benchmarkSwitching) return false
+      statusProc.running = true
+      return true
+    }
+  }
+  SharedState {
+    filename: "download-queue.json"
+    refresh: () => {
+      if (!downloadQueue.running) queueStorage.request([])
+      return true
+    }
+  }
+
   function close() {
     catalogOpen = false
     if (!setup.initial) setup.hide()
@@ -89,7 +142,6 @@ Item {
       favoritesProc.command = [root.python, root.script, "favorites"]
       favoritesProc.running = true
     }
-    optionsReadProc.running = true
     settingsReadProc.running = true
     dependenciesProc.running = true
     refreshLibrary()
@@ -245,7 +297,9 @@ Item {
     id: queueStorage
     script: root.script
     onLoaded: data => {
-      if (root.downloadMessage === "queueWaiting" && data.jobs[0]?.itemId !== root.downloadId) {
+      if ((root.downloadMessage === "queueWaiting" || downloadQueue.paused) && data.jobs[0]?.itemId !== root.downloadId) {
+        root.downloadFailed = false
+        root.downloadNeedsSignin = false
         root.downloadMessage = ""
         root.downloadId = ""
         root.refreshLibrary()
@@ -380,7 +434,7 @@ Item {
       previewProc.command = [root.python, root.script, "preview-mode", mode]
       previewProc.running = true
     }
-    settingsBusy: scrollProc.running || languageProc.running || previewProc.running || optionsReadProc.running || settingsReadProc.running || settingsSaveProc.running
+    settingsBusy: scrollProc.running || languageProc.running || previewProc.running || !root.profileSnapshot || settingsReadProc.running || settingsSaveProc.running
     sceneOptions: root.sceneOptions
     profileBefore: root.profileBefore
     renderConfigured: root.renderConfigured
@@ -451,7 +505,7 @@ Item {
       if (!visible) root.close()
     }
     onPlaybackRequested: data => {
-      settingsSaveProc.command = [root.python, root.script, "save-playback", JSON.stringify(data)]
+      settingsSaveProc.command = [root.python, root.script, "save-playback", JSON.stringify(Object.assign({}, data, {expected: root.profileSnapshot}))]
       settingsSaveProc.running = true
     }
     onCloseRequested: root.close()
@@ -539,18 +593,6 @@ Item {
   }
 
   Process {
-    id: optionsReadProc
-    command: [root.python, root.script, "scene-options"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try { root.sceneOptions = JSON.parse(text) }
-        catch (e) { root.applyMessage = "configError" }
-      }
-    }
-    onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
-  }
-
-  Process {
     id: languageProc
     running: true
     command: [root.python, root.script, "language"]
@@ -586,13 +628,26 @@ Item {
     }
   }
 
+  Timer {
+    id: profileRetry
+    interval: 800
+    onTriggered: if (root.catalogOpen && !settingsSaveProc.running) settingsReadProc.running = true
+  }
+
   Process {
     id: settingsReadProc
-    command: [root.python, root.script, "render-settings"]
+    onExited: code => {
+      if (code === 8) profileRetry.restart()
+      else if (code !== 0) root.applyMessage = "configError"
+    }
+    command: [root.python, root.script, "render-settings", "--profile"]
     stdout: StdioCollector {
       onStreamFinished: {
+        if (!text.trim()) return
         try {
           const data = JSON.parse(text)
+          root.profileSnapshot = data
+          root.sceneOptions = data.options
           root.renderFps = String(data.fps)
           root.renderQuality = data.quality
           root.renderConfigured = !!data.configured
@@ -606,9 +661,12 @@ Item {
   Process {
     id: settingsSaveProc
     onExited: function(code) {
-      if (code !== 0) root.applyMessage = "configError"
-      else {
+      if (code !== 0) {
+        root.applyMessage = "configError"
+        settingsReadProc.running = true
+      } else {
         const data = JSON.parse(command[3])
+        settingsReadProc.running = true
         root.renderConfigured = data.configured
         root.renderFps = data.fps
         root.renderQuality = data.quality
@@ -939,7 +997,7 @@ Item {
   Process {
     id: backgroundWatcher
     running: root.omarchy
-    command: ["inotifywait", "-qm", "-e", "moved_to,create", "--format", "%f", root.backgroundDir]
+    command: [root.python, decodeURIComponent(String(Qt.resolvedUrl("core/background_watch.py")).replace(/^file:\/\//, "")), root.backgroundDir]
     stdout: SplitParser {
       onRead: function(filename) {
         if (filename === "background" && !applyProc.running && !catalog.benchmarkSwitching) {

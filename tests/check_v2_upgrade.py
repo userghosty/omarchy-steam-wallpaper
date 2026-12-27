@@ -8,6 +8,26 @@ import tempfile
 from pathlib import Path
 
 
+def interrupt_profile(env, state):
+    journal = state / ".playback-profile.pending"
+    crash = """
+import os
+from core.paths import state_dir
+from core.wallpaper import render_settings
+save = render_settings.save_state
+def interrupt(path, data):
+    save(path, data)
+    if path.name == "scene-options.json":
+        os._exit(77)
+render_settings.save_state = interrupt
+render_settings.save_playback(state_dir(), dict(options=dict(fullscreen="pause"),
+                              configured=True, fps="15", quality="half"))
+"""
+    result = subprocess.run([sys.executable, "-c", crash], cwd=Path(__file__).resolve().parents[1], env=env, timeout=5)
+    if result.returncode != 77 or not journal.is_file():
+        raise AssertionError("Profile interruption was not reached")
+
+
 def check(stable, home):
     launcher = Path(__file__).resolve().parents[1] / "linux-live-wallpaper"
     env = {"HOME": str(home), "PATH": os.defpath, "LANG": "C.UTF-8",
@@ -65,6 +85,18 @@ def check(stable, home):
         raise AssertionError("Override not visible to v2")
     if len(json.loads(run(stable, "download-queue"))["jobs"]) != 2:
         raise AssertionError("Queue not visible to v2")
+    # Simulate downgrade before the new controller could recover its journal.
+    old = {name: json.loads((state / name).read_text())
+           for name in ("scene-options.json", "render-settings.json")}
+    journal = state / ".playback-profile.pending"
+    interrupt_profile(env, state)
+    run(stable, "render-settings", "60", "quarter")
+    run(launcher, "render-settings")
+    if journal.exists() or json.loads(run(stable, "render-settings"))["fps"] != 60:
+        raise AssertionError("Recovery overwrote a profile edited by v2 after downgrade")
+    if json.loads(run(stable, "scene-options")) != old["scene-options.json"]:
+        raise AssertionError("Interrupted scene settings were not restored")
+    compare()
     print(f"Two-way v2 check passed across {len(original)} fixture files")
 
 

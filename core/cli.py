@@ -1,7 +1,7 @@
 """Command interface used by the Omarchy widget."""
 
 from core.files import lock_file
-from core.desktop import legacy
+from core.desktop import legacy, profile
 from core.errors import ExitCode
 
 import os
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from core.wallpaper import local, playback as backend, render_settings
 from core.wallpaper.desktop import BackgroundDisabled, DesktopUnavailable, PlaybackFailed, WallpaperMissing
-from core.wallpaper.state import CacheBusy, WALLPAPER_ID, state_lock
+from core.wallpaper.state import PROFILE_JOURNAL, CacheBusy, WALLPAPER_ID, state_lock
 from core.wallpaper.renderer import UnsupportedRendererOptions
 from core.wallpaper.video import ConversionCancelled
 from core.steam import library
@@ -26,8 +26,22 @@ from core.paths import config_file, state_dir
 
 def main():
     action = sys.argv[1] if len(sys.argv) > 1 else ""
+    renderer_actions = {"apply", "toggle", "status", "fullscreen-sync", "playlist-tick",
+                        "schedule-tick", "theme-tick", "monitor-layout-apply",
+                        "benchmark-tune", "benchmark-compare"}
+    if (action in renderer_actions or action in backend.FAVORITE_ACTIONS) and profile() != "offline":
+        from core.hyprland import renderer_access
+        with renderer_access(legacy()):
+            return dispatch(action)
+    return dispatch(action)
+
+
+def dispatch(action):
     config = config_file()
     state = state_dir()
+    if (state / PROFILE_JOURNAL).exists() and action in ("scene-options", "render-settings", "status"):
+        with state_lock(state):
+            pass  # Recover an interrupted settings write before reading either file.
     if action == "install-tool":
         from core import installer
         if (len(sys.argv) not in (3, 4) or sys.argv[2] not in installer.PACKAGES
@@ -109,7 +123,11 @@ def main():
     if action == "scene-options":
         from core.wallpaper.options import load, save
         path = state / "scene-options.json"
-        options = save(path, json.loads(sys.argv[2])) if len(sys.argv) > 2 else load(path)
+        if len(sys.argv) > 2:
+            with state_lock(state):
+                options = save(path, json.loads(sys.argv[2]))
+        else:
+            options = load(path)
         print(json.dumps(options))
         return ExitCode.SUCCESS
     if action == "thumbnail" and len(sys.argv) == 3:
@@ -154,6 +172,10 @@ def main():
     if action == "save-playback" and len(sys.argv) == 3:
         render_settings.save_playback(state, json.loads(sys.argv[2]))
         return ExitCode.SUCCESS
+    if action == "render-settings" and sys.argv[2:] == ["--profile"]:
+        with state_lock(state):
+            print(json.dumps(render_settings.snapshot(state)))
+        return ExitCode.SUCCESS
     if action == "render-settings":
         from core.wallpaper.state import read_state, save_state
         path = state / "render-settings.json"
@@ -172,10 +194,10 @@ def main():
         print(json.dumps(result))
         return ExitCode.SUCCESS
     if action == "fullscreen-sync":
-        from core.wallpaper.fullscreen import fullscreen_visible, sync
+        from core.wallpaper.fullscreen import sync
         player = backend.Wallpaper(load_settings(config))
         if player.unit:
-            sync(player, fullscreen_visible())
+            sync(player)
         return ExitCode.SUCCESS
     if action == "benchmark":
         from core.wallpaper.benchmark import measure

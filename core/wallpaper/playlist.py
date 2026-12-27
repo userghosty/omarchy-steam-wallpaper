@@ -1,5 +1,6 @@
 """Rotate a collection without interrupting fullscreen or manual backgrounds."""
 import random
+import time
 
 from core.wallpaper import automation, collections
 from core.wallpaper.desktop import WallpaperMissing
@@ -32,6 +33,11 @@ def tick(player):
         if (not data or read_state(player.state / "schedule.json").get("enabled")
                 or automation.layout_active(player) or automation.theme_pending(player.state)):
             return 0
+        # A second controller may fire just after the first released the lock.
+        now = time.time()
+        elapsed = now - data.get("lastRotation", 0)
+        if "lastRotation" in data and 0 <= elapsed < data["minutes"] * 60:
+            return 0
         if fullscreen_visible() or read_state(player.state / "fullscreen.json"):
             return 0
         guard = automation.apply_guard(player, fullscreen_visible)
@@ -55,7 +61,7 @@ def tick(player):
                 code = player.apply(key, guard=guard)
                 if code:
                     return code
-                data["start"] = False
+                data.update(start=False, lastRotation=now)
                 save_state(player.state / "playlist.json", data)
                 return 0
         if active in ids and data.get("start"):

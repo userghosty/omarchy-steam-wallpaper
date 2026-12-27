@@ -27,6 +27,7 @@ def state_lock(state):
         except BlockingIOError as error:
             raise CacheBusy() from error
         try:
+            recover_profile(state)
             yield
         finally:
             fcntl.flock(lock, fcntl.LOCK_UN)
@@ -60,6 +61,35 @@ def save_state(path, state):
     finally:
         if os.path.exists(pending):
             os.unlink(pending)
+
+
+PROFILE_FILES = ("scene-options.json", "render-settings.json")
+PROFILE_JOURNAL = ".playback-profile.pending"
+
+
+def recover_profile(state):
+    """Undo an interrupted two-file write while holding the playback lock."""
+    journal = state / PROFILE_JOURNAL
+    if not journal.exists():
+        return
+    record = read_state(journal)
+    if not isinstance(record, dict) or any(
+        not isinstance(record.get(key), dict) or set(record[key]) != set(PROFILE_FILES)
+        for key in ("old", "pending")
+    ):
+        raise ValueError("Invalid pending playback profile")
+    for name in PROFILE_FILES:
+        path = state / name
+        old = record["old"][name]
+        current = read_state(path) if path.exists() else None
+        # A downgraded v2 client may already have saved a newer value.
+        if current == old or current != record["pending"][name]:
+            continue
+        if old is None:
+            path.unlink(missing_ok=True)
+        else:
+            save_state(path, old)
+    journal.unlink()
 
 
 def read_fullscreen(path):

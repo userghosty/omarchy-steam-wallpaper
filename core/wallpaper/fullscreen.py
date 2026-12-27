@@ -95,8 +95,24 @@ def resume(player, marker, saved, state):
     marker.unlink(missing_ok=True)
 
 
-def sync(player, fullscreen):
+def finish_transition(player, marker, saved):
+    """Repeat an idempotent operation if its controller died before acknowledgement."""
+    if saved.get("paused"):
+        player.desktop.pause(True)
+    elif saved.get("override"):
+        subprocess.run(["owe", "always-animate", "on"], check=True, timeout=4)
+    elif legacy():
+        release_parked_renderer(Path(saved["poster"]))
+    elif saved["playback"]["kind"] == "scene":
+        player.stop_scene()
+    saved.pop("pending", None)
+    save_state(marker, saved)
+
+
+def sync(player, fullscreen=None):
     with state_lock(player.state):
+        if fullscreen is None:
+            fullscreen = fullscreen_visible()
         mode = load(player.state / "scene-options.json")["fullscreen"]
         marker = player.state / "fullscreen.json"
         saved = read_fullscreen(marker)
@@ -106,24 +122,24 @@ def sync(player, fullscreen):
         if saved:
             if fullscreen and saved["mode"] == mode and same_selection(saved["playback"], state):
                 if player.current() == saved["poster"]:
+                    if saved.get("pending"):
+                        finish_transition(player, marker, saved)
                     return
             resume(player, marker, saved, state)
         if not fullscreen or not player.active():
             return
         target = state["target"]
         if mode == "pause" and not legacy() and state["kind"] == "video":
-            save_state(marker, dict(mode=mode, playback=state, poster=target, paused=True))
-            try:
-                player.desktop.pause(True)
-            except Exception:
-                marker.unlink(missing_ok=True)
-                raise
+            saved = dict(mode=mode, playback=state, poster=target, paused=True, pending=True)
+            save_state(marker, saved)
+            finish_transition(player, marker, saved)
         elif mode == "continue" and legacy() and state["kind"] == "video":
             info = json.loads(subprocess.check_output(["owe", "status"], timeout=4))
             if info.get("always_animate") or info.get("manual_pause"):
                 return
-            save_state(marker, dict(mode=mode, playback=state, poster=target, override=True))
-            subprocess.run(["owe", "always-animate", "on"], check=True, timeout=4)
+            saved = dict(mode=mode, playback=state, poster=target, override=True, pending=True)
+            save_state(marker, saved)
+            finish_transition(player, marker, saved)
         elif mode == "game":
             poster = player.state / "game-frame.png"
             if state["kind"] == "scene":
@@ -137,7 +153,8 @@ def sync(player, fullscreen):
                     pending.replace(poster)
             if player.current() != target or not poster.is_file():
                 return
-            save_state(marker, dict(mode=mode, playback=state, poster=str(poster)))
+            saved = dict(mode=mode, playback=state, poster=str(poster), pending=True)
+            save_state(marker, saved)
             try:
                 if legacy():
                     if state["kind"] == "scene":
@@ -157,7 +174,4 @@ def sync(player, fullscreen):
                     if not legacy() and state["kind"] == "video":
                         player.set_background(target)
                 raise
-            if not legacy() and state["kind"] == "scene":
-                player.stop_scene()
-            if legacy():
-                release_parked_renderer(poster)
+            finish_transition(player, marker, saved)

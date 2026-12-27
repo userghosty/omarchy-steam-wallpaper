@@ -24,7 +24,7 @@ from core.wallpaper.desktop import (
 )
 from core.wallpaper.recovery import PlaybackRecovery
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer, UnsupportedRendererOptions
-from core.wallpaper.state import WALLPAPER_ID, read_fullscreen, read_favorites, read_state, same_selection, save_state
+from core.wallpaper.state import WALLPAPER_ID, read_fullscreen, read_favorites, read_state, recover_profile, same_selection, save_state
 from core.wallpaper.verification import PlaybackVerification, STILL_SUFFIXES, THEME_CLIP_SUFFIXES
 from core.wallpaper.video import prepare_video, video_settings
 
@@ -399,6 +399,7 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 return ExitCode.FAILURE
+            recover_profile(self.state)
             self.check_session()
             if action in FAVORITE_ACTIONS:
                 return self.switch_favorite(action)

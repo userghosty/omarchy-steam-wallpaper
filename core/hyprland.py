@@ -1,11 +1,16 @@
 """Own only the media and scene services of this Hyprland session."""
 
+import fcntl
 import hashlib
 import json
 import os
 import re
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
+
+from core.files import lock_file
+from core.wallpaper.state import CacheBusy
 
 
 def outputs():
@@ -100,3 +105,48 @@ class Hyprland:
             raise RuntimeError("No video process")
         subprocess.run(["qs", "ipc", "--pid", pid, "call", "video", "pause", str(value).lower()],
                        timeout=4, check=True)
+
+
+def peer_active(omarchy, desktop):
+    """Check only the other profile's renderer, never an arbitrary user wallpaper."""
+    from core.constants import SCENE_UNIT
+    from core.wallpaper.state import read_state
+
+    base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    if omarchy:
+        return (base / "linux-live-wallpaper").is_dir() and (
+            desktop.media_active() or active(desktop.unit))
+    folder = base / "omarchy/kaba4ok.live-wallpaper"
+    if not folder.is_dir():
+        return False
+    current = Path.home() / ".local/state/omarchy/current/background"
+    playback = read_state(folder / "playback.json")
+    if current.exists():
+        target = str(current.resolve())
+        if playback.get("kind") == "video" and playback.get("target") == target:
+            return True
+        marker = read_state(folder / "fullscreen.json")
+        if marker.get("mode") == "game" and marker.get("poster") == target:
+            return True
+    return active(SCENE_UNIT)
+
+@contextmanager
+def renderer_access(omarchy):
+    """Share a profile's existing lock policy but exclude competing desktop adapters."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime or not os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or not os.getenv("WAYLAND_DISPLAY"):
+        yield
+        return
+    desktop = Hyprland()
+    prefix = Path(runtime) / ("linux-live-wallpaper-" + desktop.session)
+    own, peer = ("omarchy", "standalone") if omarchy else ("standalone", "omarchy")
+    with lock_file(prefix.with_suffix("." + own)) as lease:
+        try:
+            fcntl.flock(lease, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            with lock_file(prefix.with_suffix("." + peer)) as probe:
+                fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise CacheBusy() from error
+        if peer_active(omarchy, desktop):
+            raise CacheBusy()
+        yield
