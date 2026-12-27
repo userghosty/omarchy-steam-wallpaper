@@ -12,7 +12,7 @@ from core.desktop import adapter, legacy
 from core.files import lock_file
 from core.paths import current_background
 from core.wallpaper import collections
-from core.wallpaper.state import read_favorites, read_fullscreen, read_state, save_state
+from core.wallpaper.state import read_favorites, read_fullscreen, read_state, same_selection, save_state
 from core.wallpaper.video import LOCAL_INPUT, state_lock
 
 LOCAL_ID = re.compile(r"local-[a-f0-9]{64}")
@@ -94,7 +94,7 @@ def remove_video(state, key):
             background = current_background()
             marker_path = state / "fullscreen.json"
             marker = read_fullscreen(marker_path)
-            suspended = marker.get("playback") == playback
+            suspended = same_selection(marker.get("playback"), playback)
             desktop = adapter()
             if not legacy() and desktop.unit:
                 desktop.check_owner(playback)

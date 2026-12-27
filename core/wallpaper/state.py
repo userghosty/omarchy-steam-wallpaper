@@ -47,3 +47,12 @@ def read_fullscreen(path):
     )):
         raise ValueError("Invalid fullscreen state")
     return saved
+
+
+def same_selection(saved, current):
+    """History can change while a wallpaper is parked for fullscreen."""
+    if not saved:
+        return False
+    return {k: v for k, v in saved.items() if k != "history"} == {
+        k: v for k, v in current.items() if k != "history"
+    }

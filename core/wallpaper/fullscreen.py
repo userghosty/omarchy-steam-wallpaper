@@ -10,7 +10,7 @@ from pathlib import Path
 
 from core.desktop import legacy
 from core.wallpaper.options import load
-from core.wallpaper.state import read_fullscreen, save_state
+from core.wallpaper.state import read_fullscreen, same_selection, save_state
 from core.wallpaper.video import LOCAL_INPUT, state_lock
 
 
@@ -61,11 +61,11 @@ def release_parked_renderer(poster):
 
 def resume(player, marker, saved, state):
     if saved.get("paused"):
-        if saved["playback"] == state and player.current() == saved["poster"]:
+        if same_selection(saved["playback"], state) and player.current() == saved["poster"]:
             player.desktop.pause(False)
     elif saved.get("override") and legacy():
         subprocess.run(["owe", "always-animate", "off"], check=True, timeout=4)
-    elif (player.current() == saved["poster"] and saved["playback"] == state):
+    elif (player.current() == saved["poster"] and same_selection(saved["playback"], state)):
         if state["kind"] == "video":
             target = str(player.restore_target(state["target"]))
             if player.current() == saved["poster"]:
@@ -86,7 +86,7 @@ def sync(player, fullscreen):
         if not legacy() and state.get("session", player.desktop.session) != player.desktop.session:
             return
         if saved:
-            if fullscreen and saved["mode"] == mode and saved["playback"] == state:
+            if fullscreen and saved["mode"] == mode and same_selection(saved["playback"], state):
                 if player.current() == saved["poster"]:
                     return
             resume(player, marker, saved, state)
