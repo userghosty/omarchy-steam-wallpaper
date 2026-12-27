@@ -39,8 +39,11 @@ class Hyprland:
         if any(active(f"linux-live-wallpaper-{kind}-{previous}.service") for kind in ("media", "scene")):
             raise RuntimeError("Wallpaper is active in another Hyprland session")
 
+    def media_active(self):
+        return active(self.media)
+
     def current(self, player):
-        if player.background.is_symlink() and active(self.media):
+        if player.background.is_symlink() and self.media_active():
             return str(player.background.resolve())
         return "@scene" if player.scene_active() else ""
 
@@ -52,7 +55,7 @@ class Hyprland:
         return "@scene"
 
     def stop_media(self, player):
-        if active(self.media):
+        if self.media_active():
             subprocess.run(["systemctl", "--user", "stop", self.media], check=True, timeout=10)
         if player.background.is_symlink():
             player.background.unlink()

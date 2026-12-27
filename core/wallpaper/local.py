@@ -8,10 +8,11 @@ import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from core.desktop import adapter, legacy
 from core.files import lock_file
 from core.paths import current_background
 from core.wallpaper import collections
-from core.wallpaper.state import read_favorites, read_state, save_state
+from core.wallpaper.state import read_favorites, read_fullscreen, read_state, save_state
 from core.wallpaper.video import LOCAL_INPUT, state_lock
 
 LOCAL_ID = re.compile(r"local-[a-f0-9]{64}")
@@ -84,16 +85,28 @@ def remove_video(state, key):
         raise ValueError("Invalid local ID")
     with state_lock(state):
         playback = read_state(state / "playback.json")
-        background = current_background()
-        if (playback.get("id") == key and background.exists()
-                and playback.get("target") == str(background.resolve())):
-            raise ValueError("Select another wallpaper before removing this one")
         folder = state / "videos"
         if folder.is_symlink():
             raise ValueError("Refusing a linked video library")
-        marker = read_state(state / "fullscreen.json")
-        if playback.get("id") == key and marker.get("playback") == playback:
-            raise ValueError("Wallpaper is temporarily suspended")
+        if not isinstance(playback, dict):
+            raise ValueError("Invalid playback state")
+        if playback.get("id") == key:
+            background = current_background()
+            marker_path = state / "fullscreen.json"
+            marker = read_fullscreen(marker_path)
+            suspended = marker.get("playback") == playback
+            desktop = adapter()
+            if not legacy() and desktop.unit:
+                desktop.check_owner(playback)
+                if desktop.media_active():
+                    raise ValueError("Select another wallpaper before removing this one")
+                # A dead service can leave a stale current link and pause marker.
+                if background.is_symlink():
+                    background.unlink()
+                if suspended:
+                    marker_path.unlink(missing_ok=True)
+            elif suspended or (background.exists() and playback.get("target") == str(background.resolve())):
+                raise ValueError("Select another wallpaper before removing this one")
         reference = folder / (key + ".json")
         if not reference.is_file():
             raise ValueError("Video not found")

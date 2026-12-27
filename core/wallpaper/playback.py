@@ -16,7 +16,7 @@ from core.steam import library
 from core.paths import current_background, state_dir
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer
 from core.wallpaper import local
-from core.wallpaper.state import WALLPAPER_ID, read_favorites, read_state, save_state
+from core.wallpaper.state import WALLPAPER_ID, read_favorites, read_fullscreen, read_state, save_state
 from core.wallpaper.video import enforce_cache_limit, prepare_video
 
 
@@ -180,8 +180,10 @@ class Wallpaper(SceneRenderer):
         state = self.read_playback()
         if not legacy() and self.unit and not item_id:
             marker = self.state / "fullscreen.json"
-            saved = read_state(marker)
-            if saved and saved.get("playback") == state and self.current() == saved.get("poster"):
+            read_fullscreen(marker)
+            # A crash can leave an owned renderer between startup and state commit.
+            if self.desktop.media_active() or self.scene_active():
+                self.stop_scene()
                 self.desktop.stop_media(self)
                 marker.unlink(missing_ok=True)
                 return ExitCode.SUCCESS

@@ -36,3 +36,14 @@ def save_state(path, state):
     finally:
         if os.path.exists(pending):
             os.unlink(pending)
+
+
+def read_fullscreen(path):
+    saved = read_state(path)
+    if not isinstance(saved, dict) or (saved and (
+        saved.get("mode") not in ("pause", "game", "continue")
+        or not isinstance(saved.get("poster"), str)
+        or not isinstance(saved.get("playback"), dict)
+    )):
+        raise ValueError("Invalid fullscreen state")
+    return saved

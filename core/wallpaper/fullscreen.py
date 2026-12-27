@@ -10,7 +10,7 @@ from pathlib import Path
 
 from core.desktop import legacy
 from core.wallpaper.options import load
-from core.wallpaper.state import read_state, save_state
+from core.wallpaper.state import read_fullscreen, save_state
 from core.wallpaper.video import LOCAL_INPUT, state_lock
 
 
@@ -81,12 +81,10 @@ def sync(player, fullscreen):
     with state_lock(player.state):
         mode = load(player.state / "scene-options.json")["fullscreen"]
         marker = player.state / "fullscreen.json"
-        saved = read_state(marker)
+        saved = read_fullscreen(marker)
         state = player.read_playback()
         if not legacy() and state.get("session", player.desktop.session) != player.desktop.session:
             return
-        if not isinstance(saved, dict) or (saved and not {"mode", "poster", "playback"} <= saved.keys()):
-            raise ValueError("Invalid fullscreen state")
         if saved:
             if fullscreen and saved["mode"] == mode and saved["playback"] == state:
                 if player.current() == saved["poster"]:
