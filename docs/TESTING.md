@@ -202,3 +202,5 @@ Use an isolated compositor with its own Wayland display and Hyprland signature, 
 Before a release, check a clean Hyprland machine without Omarchy packages, a fresh and upgraded Omarchy plugin, desktop menu discovery, real sign-in and queue processing, visual quality, physical display changes, battery behavior and prolonged operation. Repeat the failure checks with the user manager unavailable and with a renderer lacking advanced flags. No release compatibility claim follows from the nested tests.
 
 For the independent review of the original 131 cases, post-fix measurements, known gaps and the opt-in nested compositor regression, see the [standalone audit](STANDALONE-AUDIT.md).
+
+For the renderer comparison, diagnostic sources and memory measurements, see [Standalone video performance](../PERFORMANCE-STANDALONE.md).
