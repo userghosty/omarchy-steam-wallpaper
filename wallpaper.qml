@@ -54,7 +54,11 @@ ShellRoot {
         fillMode: VideoOutput.PreserveAspectCrop
         Connections {
           target: output.videoSink
-          function onVideoFrameChanged() { surface.ready = true }
+          function onVideoFrameChanged() {
+            if (surface.ready) return
+            surface.ready = true
+            if (root.paused) player.pause()
+          }
         }
       }
       MediaPlayer {
