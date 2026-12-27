@@ -81,6 +81,14 @@ class StandaloneTests(unittest.TestCase):
             self.assertEqual([call.args for call in pause.call_args_list], [(True,), (False,)])
             run.assert_not_called()
 
+    def test_second_session_cannot_replace_live_selection(self):
+        save_state(self.player.playback, {"session": "a" * 16})
+        with patch.object(hyprland, "active", return_value=True), patch("subprocess.run") as run:
+            with self.assertRaisesRegex(RuntimeError, "another Hyprland"):
+                self.player.run("apply", "123")
+            fullscreen.sync(self.player, False)
+            run.assert_not_called()
+
     def test_lock_contention(self):
         with video.state_lock(self.player.state):
             self.assertNotEqual(self.player.run("apply", "123"), 0)

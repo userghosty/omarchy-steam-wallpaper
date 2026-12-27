@@ -83,6 +83,10 @@ def sync(player, fullscreen):
         marker = player.state / "fullscreen.json"
         saved = read_state(marker)
         state = player.read_playback()
+        if not legacy() and state.get("session", player.desktop.session) != player.desktop.session:
+            return
+        if not isinstance(saved, dict) or (saved and not {"mode", "poster", "playback"} <= saved.keys()):
+            raise ValueError("Invalid fullscreen state")
         if saved:
             if fullscreen and saved["mode"] == mode and saved["playback"] == state:
                 if player.current() == saved["poster"]:

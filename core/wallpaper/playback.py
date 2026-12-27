@@ -1,4 +1,4 @@
-"""Python helpers for the wallpaper widget's gradual migration."""
+"""Coordinate wallpaper transitions, history and rollback under a shared lock."""
 
 from core.files import lock_file
 from core.errors import ExitCode
@@ -9,9 +9,9 @@ import os
 import random
 import subprocess
 import sys
-from core.desktop import adapter, legacy
 from pathlib import Path
 
+from core.desktop import adapter, legacy
 from core.steam import library
 from core.paths import current_background, state_dir
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer
@@ -61,7 +61,7 @@ class Wallpaper(SceneRenderer):
 
     def active(self):
         state = self.read_playback()
-        if state.get("target") != self.current() or not state.get("target"):
+        if not state.get("target") or state["target"] != self.current():
             return ""
         if state.get("kind") == "scene" and not self.scene_active():
             return ""
@@ -225,6 +225,8 @@ class Wallpaper(SceneRenderer):
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 return ExitCode.FAILURE
+            if not legacy() and self.unit:
+                self.desktop.check_owner(self.read_playback())
             if action in FAVORITE_ACTIONS:
                 return self.switch_favorite(action)
             return self.apply(item_id) if action == "apply" else self.toggle()

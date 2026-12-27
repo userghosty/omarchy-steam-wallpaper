@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -29,6 +30,15 @@ class Hyprland:
         self.unit = f"linux-live-wallpaper-scene-{self.session}.service"
         self.media = f"linux-live-wallpaper-media-{self.session}.service"
 
+    def check_owner(self, state):
+        previous = state.get("session")
+        if not previous or previous == self.session:
+            return
+        if not isinstance(previous, str) or not re.fullmatch("[a-f0-9]{16}", previous):
+            raise ValueError("Invalid playback session")
+        if any(active(f"linux-live-wallpaper-{kind}-{previous}.service") for kind in ("media", "scene")):
+            raise RuntimeError("Wallpaper is active in another Hyprland session")
+
     def current(self, player):
         if player.background.is_symlink() and active(self.media):
             return str(player.background.resolve())
@@ -44,7 +54,10 @@ class Hyprland:
     def stop_media(self, player):
         if active(self.media):
             subprocess.run(["systemctl", "--user", "stop", self.media], check=True, timeout=10)
-        player.background.unlink(missing_ok=True)
+        if player.background.is_symlink():
+            player.background.unlink()
+        elif player.background.exists():
+            raise ValueError("Expected a wallpaper link")
 
     def set_background(self, player, path):
         if not path or path == "@scene":
