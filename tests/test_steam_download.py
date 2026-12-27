@@ -3,6 +3,9 @@ import fcntl
 import io
 import json
 import os
+import signal
+import sys
+import time
 import subprocess
 import tempfile
 import unittest
@@ -101,6 +104,40 @@ esac
             watcher.sample()
             watcher.sample()
         self.assertEqual(out.getvalue(), '')
+
+    def test_terminating_download_reaps_its_subprocess(self):
+        script = """
+import os, sys
+from core.steam.downloads import run_steamcmd
+with open(os.devnull, 'wb') as log:
+    run_steamcmd([sys.executable, '-c', 'import os,time;open("child","w").write(str(os.getpid()));time.sleep(20)'],
+                 sys.argv[1], os.environ, log, 30)
+"""
+        child = self.root / "child"
+        fd = None
+        with subprocess.Popen([sys.executable, "-c", script, str(self.root)],
+                              cwd=Path(__file__).resolve().parents[1]) as proc:
+            try:
+                for _ in range(100):
+                    if child.exists() and child.read_text():
+                        break
+                    time.sleep(0.03)
+                pid = int(child.read_text())
+                fd = os.pidfd_open(pid)
+                proc.terminate()
+                proc.wait(timeout=5)
+                with self.assertRaises(ProcessLookupError):
+                    signal.pidfd_send_signal(fd, 0)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                if fd is not None:
+                    try:
+                        signal.pidfd_send_signal(fd, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    finally:
+                        os.close(fd)
 
     def test_timeout_stops_the_process_group(self):
         with patch("core.steam.downloads.subprocess.Popen") as popen, \

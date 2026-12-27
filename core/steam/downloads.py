@@ -78,26 +78,48 @@ class DownloadProgress:
 
 
 def run_steamcmd(command, state, env, log, timeout, progress=None):
-    process = subprocess.Popen(command, cwd=state, env=env, stdin=subprocess.DEVNULL,
-                               stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    # SteamCMD has its own session. Closing the CLI must not leave it writing
+    # to the library after the download lock has been released.
+    cancelled = False
+
+    def cancel(signum, frame):
+        nonlocal cancelled
+        cancelled = True
+
+    previous = signal.signal(signal.SIGTERM, cancel)
     try:
-        if progress is None:
-            return process.wait(timeout=timeout)
-        deadline = time.monotonic() + timeout
-        while True:
-            try:
-                return process.wait(timeout=min(1, max(0, deadline - time.monotonic())))
-            except subprocess.TimeoutExpired:
-                if time.monotonic() >= deadline:
-                    raise
-                progress.sample()
-    except subprocess.TimeoutExpired:
+        process = subprocess.Popen(command, cwd=state, env=env, stdin=subprocess.DEVNULL,
+                                   stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        completed = False
         try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        process.wait()
+            deadline = time.monotonic() + timeout
+            while not cancelled:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                try:
+                    result = process.wait(timeout=min(1, remaining))
+                    completed = True
+                    if cancelled:
+                        break
+                    return result
+                except subprocess.TimeoutExpired:
+                    if remaining <= 1 or cancelled:
+                        break
+                    if progress is not None:
+                        progress.sample()
+        finally:
+            if not completed:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+        if cancelled:
+            raise SystemExit(128 + signal.SIGTERM)
         return None
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 def verify_license(steamcmd, user, state, env):
