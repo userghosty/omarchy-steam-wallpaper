@@ -11,12 +11,14 @@ Window {
   title: root.strings.t("settings") + " · Steam Workshop Wallpaper"
   modality: Qt.WindowModal
   color: Commons.Color.background
-  width: Math.min(Commons.Style.space(700), Screen.width - 40)
-  height: Math.min(Commons.Style.space(700), Screen.height - 80)
-  minimumWidth: width
-  maximumWidth: width
-  minimumHeight: height
-  maximumHeight: height
+  readonly property int preferredWidth: Math.min(Commons.Style.space(700), Screen.width - 40)
+  readonly property int preferredHeight: Math.min(Commons.Style.space(700), Screen.height - 80)
+  width: preferredWidth
+  minimumWidth: preferredWidth
+  maximumWidth: preferredWidth
+  height: preferredHeight
+  minimumHeight: preferredHeight
+  maximumHeight: preferredHeight
 
   readonly property var typeScale: Commons.Style.font
   readonly property var themePalette: Commons.Color.popups
