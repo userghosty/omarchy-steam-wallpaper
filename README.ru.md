@@ -2,6 +2,8 @@
 
 [English](README.md) | Русский
 
+**Автономная версия для тестирования** · Запустите `./linux-live-wallpaper` из этой ветки, чтобы открыть каталог без панели Omarchy. [Установка и ограничения](docs/STANDALONE.md).
+
 Ищите, скачивайте и применяйте обои Wallpaper Engine прямо из панели Omarchy.
 
 [Маркетплейс](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Релизы](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [История версий](CHANGELOG.md)

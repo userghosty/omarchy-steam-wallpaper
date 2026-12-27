@@ -18,10 +18,10 @@ Use the Qt 6 tools on Omarchy to check QML without rewriting source files. The t
   imports=$(mktemp -d)
   ln -s /usr/share/omarchy/shell "$imports/qs"
   trap 'unlink "$imports/qs" && rmdir "$imports"' EXIT
-  for file in BarWidget.qml ui/components/*.qml; do
+  for file in BarWidget.qml Controller.qml ui/components/*.qml; do
     /usr/lib/qt6/bin/qmlformat "$file" >/dev/null
   done
-  /usr/lib/qt6/bin/qmllint -I "$imports" BarWidget.qml ui/components/*.qml
+  /usr/lib/qt6/bin/qmllint -I "$imports" BarWidget.qml Controller.qml ui/components/*.qml
 )
 ```
 
@@ -167,3 +167,36 @@ verify the values after reopening the catalog. Check that the selected tab
 and search text survive closing Settings. Use Reapply on an active card to
 test the new values. Clearing unused cache files is an immediate action
 independent of Save and Cancel.
+
+## Standalone preview
+
+Baseline at b6d840d was 120 passing tests. The standalone branch passed 131, including the Qt Quick wrapper and an offscreen Quickshell launch from a temporary copy. The latter waits for a CLI action, invokes the launcher a second time and shuts down through IPC. It skips if qs or an XDG runtime directory is unavailable. Python compilation, plugin validation, desktop-file-validate and QML formatting checks passed. The project declares no Python type checker.
+
+Include Controller.qml when running the plugin lint command above. Lint the standalone modules separately from the Omarchy modules.
+
+```sh
+desktop-file-validate linux-live-wallpaper.desktop
+(
+  set -e
+  imports=$(mktemp -d)
+  ln -s "$PWD" "$imports/qs"
+  trap 'unlink "$imports/qs" && rmdir "$imports"' EXIT
+  for file in shell.qml wallpaper.qml Commons/*.qml Ui/*.qml; do
+    /usr/lib/qt6/bin/qmlformat "$file" >/dev/null
+  done
+  /usr/lib/qt6/bin/qmllint -i Commons/qmldir -i Ui/qmldir -I "$imports" \
+    shell.qml wallpaper.qml Commons/*.qml Ui/*.qml Controller.qml ui/components/*.qml
+)
+```
+
+The local linter reports `Type PanelWindow is not creatable` for wallpaper.qml. Quickshell instantiated the surfaces during the following live checks. Keep the runtime test when updating Qt or Quickshell.
+
+### Observations and reproduction
+
+Use an isolated compositor with its own Wayland display and Hyprland signature, temporary HOME, XDG_STATE_HOME and XDG_CONFIG_HOME, and `LWM_DESKTOP=hyprland`. Ensure the display and signature belong to the test process before starting any renderer. Use an existing user systemd manager. For the scene check, point XDG_DATA_HOME at a Steam library containing the test scene and assets.
+
+- Nested Hyprland 0.57.2 on an Omarchy host, empty compositor config, no Omarchy bar inside the nested session. Generated a two-second 320×180 MP4 at 15 FPS with FFmpeg. Imported, applied, checked JSON status, issued pause/resume IPC and toggled off. Adding a virtual output produced one linux-live-wallpaper layer on each output. Removing it kept the video active.
+- Ran the standalone catalog, enabled Gaming mode and opened mpv fullscreen. The current link switched to game-frame.png and returned to the prepared video after mpv exited. With Workshop scene 1910162117, the link switched to scene-frame.png and the original scene became active again. Repeated the scene cycle with WAYLAND-1 and a headless output. The resource command reported one renderer. Checked that no test units remained active afterwards.
+- An isolated Quickshell config with Omarchy shell modules loaded BarWidget.qml. This covers component creation, not a full plugin upgrade. A separate two-output headless Sway fixture used simulated hyprctl replies to exercise media startup and shutdown only.
+
+Before a release, check a clean Hyprland machine without Omarchy packages, a fresh and upgraded Omarchy plugin, desktop menu discovery, real sign-in and queue processing, visual quality, physical display changes, battery behavior and prolonged operation. Repeat the failure checks with the user manager unavailable and with a renderer lacking advanced flags. No release compatibility claim follows from the nested tests.

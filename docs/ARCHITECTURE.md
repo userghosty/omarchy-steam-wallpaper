@@ -1,11 +1,44 @@
-# Architecture
+# Architecture and migration audit
 
-Omarchy loads `BarWidget.qml` through `manifest.json`. The widget invokes `plugin.py`, a thin entry point for `core.cli`. Commands retain their existing exit codes and output formats; catalog and library commands return JSON, and downloads emit `license-verified` after the license check.
+```mermaid
+flowchart TD
+    Bar[Omarchy BarWidget] --> C[Controller.qml]
+    App[Standalone shell.qml + IPC] --> C
+    C <--> UI[Catalog, settings, queue and previews]
+    C --> CLI[plugin.py / core.cli]
+    Terminal[linux-live-wallpaper] --> CLI
+    Terminal --> App
+    CLI --> Steam[Steam discovery, catalog and downloads]
+    CLI --> Media[Personal media, optimization and cache]
+    CLI --> P[Wallpaper transaction and fullscreen sync]
+    P --> O[Omarchy theme and OWE]
+    P --> H[Hyprland adapter]
+    P --> S[SceneRenderer]
+    H --> V[systemd user unit / wallpaper.qml]
+    S --> R[systemd user unit / linux-wallpaperengine]
+```
 
-- `core/config.py`, `core/paths.py`, `core/constants.py` and `core/errors.py` hold shared configuration, paths, identifiers and exit codes.
-- `core/steam/` reads the catalog and local libraries and manages SteamCMD authentication and downloads.
-- `core/wallpaper/` controls playback, the scene renderer and persistent state. Playback coordinates rollback when an operation fails. `video.py` creates and reuses transcoded video copies for the selected FPS and quality; the original Steam files are unchanged. Copies are stored in the plugin state directory. The optional limit in `cache-limit.json` is enforced under the playback lock after a successful switch or a limit change. Manual and automatic cleanup protect current, restore and imported files.
-- `ui/components/CatalogWindow.qml` displays the catalog and local library in a Quickshell window. It sends search, download and apply requests to `BarWidget.qml`, which owns the command processes and stays on the bar.
-- `tests/` contains isolated Python tests. External systems are simulated where possible.
+## Audit of b6d840d and migration decisions
 
-The interface to Omarchy and the paths under the user state directory remain unchanged. The renderer, SteamCMD and Omarchy are separate programs; this repository does not bundle them.
+| Existing dependency | Isolation and remaining constraints |
+| --- | --- |
+| Manifest, plugin installation, bar geometry, gestures, screen and lifetime | Keep plugin ID and BarWidget. Controller owns CLI processes, queue and window state. The independent ShellRoot supplies a screen and IPC. |
+| qs.Ui, qs.Commons, translation watchers, palette, font and formatting | Quickshell resolves these modules relative to the host. The standalone config supplies local implementations. The widget uses the shell's modules. Preview and queue stay shared. |
+| Config, state, SteamCMD directory, thumbnails and current background symlink | core.paths selects storage by profile. Favorites, collections, history and downloaded items follow that state root. Omarchy keeps its original paths. |
+| Theme setter, observed link, static fallback, inotifywait, terminal and notifications | core.desktop owns the setter and fallback. Controller gates the directory watcher and commands. Standalone stops its own layer to reveal the previous desktop. |
+| OWE status, always-animate, owed.service, procfs, pidfd | Restricted to Omarchy fullscreen handling. Standalone addresses its own media unit and Quickshell PID. |
+| Hyprland monitors, clients, layers, raw events, Wayland session variables | Shared by both desktop profiles. Monitor names feed scene arguments. Fullscreen events are debounced and retried on lock contention. Resource reporting recognizes layer namespaces and optionally NVIDIA pmon. |
+| User systemd services, renderer flags, Steam assets and first-frame checks | The plugin retains its unit name. Standalone scopes services to the Hyprland signature. Scene startup requires a screenshot and stable polls. Video requires a first-frame signal on all surfaces. |
+
+## State transitions
+
+1. Validate media and scene flags before stopping the previous scene. FFmpeg prepares local media under the playback lock. Imported sources stay outside manager ownership.
+2. Start the selected renderer. Commit playback, history and scene settings using atomic replacement after readiness. On failure, attempt to restore the previous media and saved scene configuration.
+3. Protect playback targets, restore paths, current links and imported references during cache cleanup. Independent locks serialize SteamCMD, collections and favorites. The UI queue is in memory.
+4. Save the playback snapshot before a fullscreen transition. Restore only if the poster and snapshot still match. Standalone generations distinguish repeated applications of the same ID. Omarchy status also reconciles external theme changes.
+
+## Next release gates
+
+The first five migration steps cover the original CLI contract, host selection, standalone UI, Hyprland playback and isolated regression tests. Before release, repeat the matrix on clean installations and verify package layout, desktop PATH, codecs, fonts, suspend/resume and competing wallpaper services. Scene hotplug and independent session automation without the resident controller remain open.
+
+A future desktop port must supply background ownership, output discovery, window events, resource accounting and safe restoration. Isolate the Hyprland-specific Quickshell event source and scene flags for that port. Offline library access alone cannot establish desktop playback compatibility.

@@ -2,6 +2,8 @@
 
 English | [Русский](README.ru.md)
 
+**Standalone preview** · Run `./linux-live-wallpaper` from this branch to open the catalog without the Omarchy bar. See [installation and test limits](docs/STANDALONE.md).
+
 Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 
 [Marketplace](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Releases](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [Changelog](CHANGELOG.md)

@@ -1,6 +1,10 @@
 # Development handoff
 
-## Current state
+## Standalone branch
+
+See [standalone setup](STANDALONE.md) and [migration audit](ARCHITECTURE.md). The shared controller now owns the queue.
+
+## Original plugin state
 
 Version 1.8.0 includes hover and full-screen previews, local collections, a sequential download queue, a settings window and an optional video cache limit. The queue lives in the widget and resets when the shell restarts. The plugin runs as an Omarchy bar widget and opens a separate Workshop catalog window on right-click. Left-click toggles the selected wallpaper and the previous background.
 
