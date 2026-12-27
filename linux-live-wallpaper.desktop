@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Linux Live Wallpaper Manager
+Exec=linux-live-wallpaper
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;DesktopSettings;
