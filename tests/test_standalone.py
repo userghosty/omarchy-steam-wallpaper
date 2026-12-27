@@ -29,6 +29,66 @@ class StandaloneTests(unittest.TestCase):
         self.source.touch()
         self.player.item = lambda key: {"kind": "video", "file": str(self.source)}
 
+    def test_scene_preset_properties_and_gaming_resume_on_hyprland(self):
+        player = self.player
+        state = player.state
+        save_state(state / "scene-options.json", {"fullscreen": "game"})
+        save_state(state / "render-overrides.json", {"123": {"fps": 15, "quality": "half"}})
+        save_state(state / "scene-properties.json", {"123": {"speed": "2"}})
+        poster = state / "scene-frame.png"
+        poster.touch()
+        player.item = lambda key: {"kind": "scene", "dir": "/scene"}
+        player.scene_tools = lambda: ("renderer", "assets")
+        current = ""
+        starts = []
+
+        def start(path, renderer, assets, config):
+            starts.append(config)
+
+        def background(value):
+            nonlocal current
+            current = str(value)
+
+        player.current = lambda: current
+        player.set_background = background
+        player.start_scene = start
+        player.validate_scene_options = lambda *args: None
+        player.scene_active = lambda: current == "@scene"
+        player.stop_scene = lambda: None
+        with patch("subprocess.run", side_effect=AssertionError("unexpected external service")):
+            self.assertEqual(player.run("apply", "123"), 0)
+            self.assertEqual(player.active(), "123")
+            self.assertEqual(starts[0]["properties"], {"speed": "2"})
+            self.assertEqual((starts[0]["fps"], starts[0]["quality"]), (15, "half"))
+            fullscreen.sync(player, True)
+            self.assertEqual(current, str(poster))
+            fullscreen.sync(player, False)
+            self.assertEqual(current, "@scene")
+            self.assertEqual(starts, [starts[0], starts[0]])
+            self.assertEqual(player.active(), "123")
+
+    def test_layout_uses_filtered_outputs_and_checks_session_before_changes(self):
+        from core.wallpaper import monitor_layout
+        player = self.player
+        player.item = lambda key: {"kind": "scene", "dir": "/scene/" + key}
+        save_state(player.playback, {"session": "a" * 16})
+        with patch.object(hyprland, "outputs", return_value=["A", "B"]), \
+             patch.object(hyprland, "active", return_value=True):
+            self.assertEqual(monitor_layout.settings(player)["monitors"], ["A", "B"])
+            with self.assertRaisesRegex(RuntimeError, "another Hyprland"):
+                monitor_layout.apply(player, {"A": "123", "B": "456"})
+        self.assertFalse((player.state / "monitor-layout.json").exists())
+
+    def test_cache_cleanup_keeps_non_media_and_external_links(self):
+        cache = self.player.state / "video-cache"
+        cache.mkdir()
+        (cache / "note.txt").write_text("keep")
+        (cache / "link.mp4").symlink_to(self.source)
+        (cache / "unused.mp4").touch()
+        self.assertEqual(video.clean_cache(self.player.state)["freedFiles"], 1)
+        self.assertTrue((cache / "link.mp4").is_symlink())
+        self.assertEqual((cache / "note.txt").read_text(), "keep")
+
     def test_isolated_library_without_desktop_tools(self):
         launcher = Path(__file__).resolve().parents[1] / "linux-live-wallpaper"
         result = subprocess.run([sys.executable, launcher, "list"], check=True, capture_output=True,
