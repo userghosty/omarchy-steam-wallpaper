@@ -23,3 +23,14 @@ class OmarchyContract(unittest.TestCase):
             setter.chmod(0o700)
             player.set_background(player.static_background(""))
             self.assertEqual(player.current(), str(image))
+
+
+class Profiles(unittest.TestCase):
+    def test_isolated_paths_and_session_detection(self):
+        from core import desktop, paths
+        with patch.dict(os.environ, {"PATH": "", "HOME": "/tmp", "LWM_DESKTOP": "offline"}, clear=True):
+            self.assertEqual(desktop.detect(), "offline")
+            self.assertNotIn("omarchy", str(paths.state_dir()))
+            self.assertNotIn("omarchy", str(paths.config_file()))
+            os.environ.update(WAYLAND_DISPLAY="test", HYPRLAND_INSTANCE_SIGNATURE="test")
+            self.assertEqual(desktop.detect(), "hyprland")

@@ -1,5 +1,6 @@
 """Command interface used by the Omarchy widget."""
 
+from core.desktop import legacy
 from core.errors import ExitCode
 
 import os
@@ -105,7 +106,7 @@ def main():
         print(json.dumps(info))
         return ExitCode.SUCCESS
     if action == "dependencies":
-        for program in ("python", "curl", "inotifywait"):
+        for program in (("python", "curl", "inotifywait") if legacy() else ("python", "curl")):
             if not shutil.which(program):
                 print(program)
         return ExitCode.SUCCESS

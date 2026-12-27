@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from core.paths import storage
 from core.steam.catalog import THUMB_HOSTS
 
 MAX_IMAGE = 8 * 1024 * 1024
@@ -37,7 +38,7 @@ def fetch(url):
     parsed = urlsplit(url)
     if parsed.scheme != "https" or parsed.netloc not in THUMB_HOSTS or len(url) > 1024:
         raise ValueError("Invalid thumbnail URL")
-    folder = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "omarchy/kaba4ok.live-wallpaper/thumbnails"
+    folder = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / storage() / "thumbnails"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = folder / (hashlib.sha256(url.encode()).hexdigest() + ".thumb")
     if target.is_file() and not target.is_symlink():

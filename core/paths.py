@@ -5,16 +5,25 @@ import shutil
 from pathlib import Path
 
 
+from core.desktop import legacy
+
+
+def storage():
+    return "omarchy/kaba4ok.live-wallpaper" if legacy() else "linux-live-wallpaper"
+
+
 def config_file():
-    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "omarchy/steam-wallpaper.json"
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / ("omarchy/steam-wallpaper.json" if legacy() else "linux-live-wallpaper/config.json")
 
 
 def state_dir():
-    return Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "omarchy/kaba4ok.live-wallpaper"
+    return Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / storage()
 
 
 def current_background():
-    return Path.home() / ".local/state/omarchy/current/background"
+    if legacy():
+        return Path.home() / ".local/state/omarchy/current/background"
+    return state_dir() / "current"
 
 
 def find_tool(settings, key, executable):

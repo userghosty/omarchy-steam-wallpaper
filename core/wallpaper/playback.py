@@ -8,7 +8,7 @@ import os
 import random
 import subprocess
 import sys
-import time
+from core.desktop import adapter
 from pathlib import Path
 
 from core.steam import library
@@ -33,13 +33,15 @@ def history_ids(state):
 class Wallpaper(SceneRenderer):
 
     def __init__(self, settings):
+        self.desktop = adapter()
+        self.unit = self.desktop.unit
         self.settings = settings
         self.state = state_dir()
         self.background = current_background()
         self.playback = self.state / "playback.json"
 
     def current(self):
-        return str(self.background.resolve()) if self.background.exists() else ""
+        return self.desktop.current(self)
 
     def read_playback(self):
         return read_state(self.playback)
@@ -62,29 +64,10 @@ class Wallpaper(SceneRenderer):
         return state.get("id", "")
 
     def set_background(self, path):
-        target = str(Path(path).resolve(strict=True))
-        if self.current() == target:
-            return
-        subprocess.run(["omarchy", "theme", "bg", "set", target], check=True, timeout=12)
-        for _ in range(50):
-            if self.current() == target:
-                return
-            time.sleep(0.1)
-        raise RuntimeError("Background did not change")
+        self.desktop.set_background(self, path)
 
     def static_background(self, current):
-        def image(path):
-            return bool(path) and Path(path).suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"} and Path(path).is_file()
-        if image(current):
-            return current
-        fallback = self.settings.get("fallback", "")
-        if isinstance(fallback, str) and Path(fallback).is_absolute() and image(fallback):
-            return fallback
-        backgrounds = self.background.parent / "theme/backgrounds"
-        for path in sorted(backgrounds.glob("*")):
-            if image(str(path)):
-                return str(path)
-        raise RuntimeError("No static background available")
+        return self.desktop.static_background(self, current)
 
     def item(self, item_id):
         if local.LOCAL_ID.fullmatch(item_id):
@@ -203,7 +186,7 @@ class Wallpaper(SceneRenderer):
     def run(self, action, item_id=""):
         if action == "status":
             state = self.read_playback()
-            if state.get("target") and state["target"] != self.current() and self.state.is_dir():
+            if self.unit and state.get("target") and state["target"] != self.current() and self.state.is_dir():
                 with (self.state / "lock").open("w") as lock:
                     try:
                         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -4,6 +4,7 @@ from core.errors import ExitCode
 
 import fcntl
 import os
+from core.desktop import notification
 import re
 import subprocess
 import sys
@@ -45,7 +46,7 @@ def signin(config_path):
             (state / "steam-user").write_text(user + "\n")
             print("\nWallpaper Engine license verified. Return to the catalog and press Download.")
             try:
-                subprocess.run(["omarchy-notification-send", "Steam Workshop", "Wallpaper Engine license verified"], check=False)
+                subprocess.run([notification(), "Steam Workshop", "Wallpaper Engine license verified"], check=False)
             except OSError:
                 pass
         elif code == 4:
