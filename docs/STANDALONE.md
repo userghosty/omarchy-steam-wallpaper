@@ -17,15 +17,22 @@ Closing the window keeps the queue and fullscreen event handler alive. Launch ag
 
 ## Desktop entry
 
-From the checkout, install a user launcher and menu entry. The graphical session must include `$HOME/.local/bin` on PATH. The link command refuses to overwrite an existing launcher.
+From the checkout, install a user launcher and menu entry. The graphical session must include `$HOME/.local/bin` on PATH. Both links refuse to overwrite existing files. Run the commands from the same checkout when uninstalling.
 
 ```sh
 mkdir -p "$HOME/.local/bin" "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-ln -s "$PWD/linux-live-wallpaper" "$HOME/.local/bin/linux-live-wallpaper"
-install -m 644 linux-live-wallpaper.desktop "${XDG_DATA_HOME:-$HOME/.local/share}/applications/"
+ln -sT "$PWD/linux-live-wallpaper" "$HOME/.local/bin/linux-live-wallpaper"
+ln -sT "$PWD/linux-live-wallpaper.desktop" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/linux-live-wallpaper.desktop"
 ```
 
-To uninstall, stop playback, quit the manager and remove only the link and desktop entry you installed. The checkout and personal data are independent of these shortcuts.
+To uninstall, stop playback and quit the manager. These checks remove only links pointing at this checkout. A desktop file copied using earlier instructions requires separate inspection. The checkout, cache and personal data remain untouched.
+
+```sh
+launcher="$HOME/.local/bin/linux-live-wallpaper"
+entry="${XDG_DATA_HOME:-$HOME/.local/share}/applications/linux-live-wallpaper.desktop"
+if [ "$(readlink "$launcher")" = "$PWD/linux-live-wallpaper" ]; then unlink "$launcher"; fi
+if [ "$(readlink "$entry")" = "$PWD/linux-live-wallpaper.desktop" ]; then unlink "$entry"; fi
+```
 
 ## Profiles and data
 
