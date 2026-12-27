@@ -8,7 +8,7 @@ import os
 import random
 import subprocess
 import sys
-from core.desktop import adapter
+from core.desktop import adapter, legacy
 from pathlib import Path
 
 from core.steam import library
@@ -44,7 +44,10 @@ class Wallpaper(SceneRenderer):
         return self.desktop.current(self)
 
     def read_playback(self):
-        return read_state(self.playback)
+        state = read_state(self.playback)
+        if not isinstance(state, dict):
+            raise ValueError("Invalid playback state")
+        return state
 
     def previous_scene_config(self, state):
         config = state.get("scene")
@@ -107,7 +110,7 @@ class Wallpaper(SceneRenderer):
         previous_id = self.active()
         saved = self.read_playback()
         old = saved if previous_id else {}
-        restore = old.get("restore", current)
+        restore = old.get("restore", current) if legacy() else ""
         if not Path(restore).is_file():
             restore = self.static_background(current)
         config = None
@@ -127,6 +130,9 @@ class Wallpaper(SceneRenderer):
             state = {"id": item_id, "kind": kind, "target": self.current(), "restore": restore}
             if not state["target"]:
                 raise RuntimeError("Wallpaper stopped before commit")
+            if not legacy():
+                state["session"] = self.desktop.session
+                state["generation"] = os.urandom(16).hex()
             if config is not None:
                 state["scene"] = config
             history = [key for key in history_ids(saved) if key != item_id]
@@ -171,6 +177,13 @@ class Wallpaper(SceneRenderer):
     def toggle(self):
         item_id = self.active()
         state = self.read_playback()
+        if not legacy() and self.unit and not item_id:
+            marker = self.state / "fullscreen.json"
+            saved = read_state(marker)
+            if saved and saved.get("playback") == state and self.current() == saved.get("poster"):
+                self.desktop.stop_media(self)
+                marker.unlink(missing_ok=True)
+                return ExitCode.SUCCESS
         if not item_id:
             return self.apply(state["id"]) if state.get("id") else ExitCode.NO_SELECTION
         current = self.current()
@@ -192,7 +205,7 @@ class Wallpaper(SceneRenderer):
     def run(self, action, item_id=""):
         if action == "status":
             state = self.read_playback()
-            if self.unit and state.get("target") and state["target"] != self.current() and self.state.is_dir():
+            if legacy() and state.get("target") and state["target"] != self.current() and self.state.is_dir():
                 with (self.state / "lock").open("w") as lock:
                     try:
                         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

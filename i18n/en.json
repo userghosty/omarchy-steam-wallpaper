@@ -1,4 +1,5 @@
 {
+  "togglePlayback": "Toggle playback",
   "tooltip": "Left click — toggle · Middle click — random favorite · Right click — catalog · Scroll — cycle favorites",
   "openSteam": "Open Steam",
   "refresh": "Refresh",

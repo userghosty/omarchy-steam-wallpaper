@@ -204,6 +204,8 @@ Item {
   Components.CatalogWindow {
     id: catalog
     title: root.standalone ? "Linux Live Wallpaper Manager" : "Steam Workshop Wallpaper"
+    standalone: root.standalone
+    onToggleRequested: root.run("toggle", "")
     translations: widgetStrings
     onLanguageRequested: function(language) {
       languageProc.command = ["python", root.script, "language", language]
@@ -632,14 +634,17 @@ Item {
     onExited: function(code) {
       if (code === 8) fullscreenDelay.restart()
       else if (code !== 0) root.applyMessage = "fullscreenError"
-      else if (root.applyMessage === "fullscreenError") root.applyMessage = ""
+      else {
+        if (root.applyMessage === "fullscreenError") root.applyMessage = ""
+        if (root.standalone && !statusProc.running) statusProc.running = true
+      }
     }
   }
 
   Connections {
     target: Hyprland
     function onRawEvent(event) {
-      if (event && ["fullscreen", "workspace", "workspacev2", "movewindowv2", "monitorremoved", "monitoradded"].includes(event.name))
+      if (event && ["fullscreen", "workspace", "workspacev2", "movewindowv2", "monitorremoved", "monitoradded", "activespecial", "closewindow", "openwindow"].includes(event.name))
         fullscreenDelay.restart()
     }
   }

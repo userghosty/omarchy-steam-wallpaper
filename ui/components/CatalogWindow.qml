@@ -142,6 +142,8 @@ FloatingWindow {
 
   signal sceneOptionsRequested(var options)
   signal renderSettingsRequested(string fps, string quality)
+  property bool standalone: false
+  signal toggleRequested()
   signal closeRequested()
   signal cancelRequested()
   signal cacheLimitRequested(int limit)
@@ -311,6 +313,14 @@ FloatingWindow {
           elide: Text.ElideRight
           font.pixelSize: root.typeScale.heading
           font.bold: true
+        }
+
+        Button {
+          visible: root.standalone
+          text: root.translations.t("togglePlayback")
+          enabled: !root.applying
+          bordered: true
+          onClicked: root.toggleRequested()
         }
 
         Button {
