@@ -1,6 +1,6 @@
-# Private snapshot. Generate standalone.tar.gz as documented in docs/BETA.md.
+# Private snapshot. Generate standalone.tar.gz as documented in docs/V2-INTEGRATION.md.
 pkgname=linux-live-wallpaper
-pkgver=r116.g1b84181
+pkgver=2.0.0.r156.g4b4b52b
 pkgrel=1
 pkgdesc='Standalone Workshop catalog and live wallpapers for Hyprland'
 arch=('any')
@@ -15,7 +15,7 @@ optdepends=('steamcmd: Workshop downloads'
             'inotify-tools: watch background changes on Omarchy')
 checkdepends=('desktop-file-utils')
 source=('standalone.tar.gz')
-sha256sums=('ce5b1bad77c8b04b4beb5e2a64bf12cb5190f86f0e39315940f068d23b704084')
+sha256sums=('d860dd70a95ff0f89dfec31f4605d74c5e22274662bc2ae4268ab323f9b7bed7')
 
 check() {
     cd "$srcdir/$pkgname"
