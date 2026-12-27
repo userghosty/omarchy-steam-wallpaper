@@ -1,4 +1,5 @@
 # Omarchy 2.0 integration review · 2026-12-28
+> The later [controller audit](CONTROLLER-AUDIT.md) supersedes the concurrency findings and private package instructions below.
 
 ## Result
 
