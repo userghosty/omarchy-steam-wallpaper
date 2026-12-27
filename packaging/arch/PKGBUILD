@@ -1,0 +1,36 @@
+# Private snapshot. Generate standalone.tar.gz as documented in docs/BETA.md.
+pkgname=linux-live-wallpaper
+pkgver=r116.g1b84181
+pkgrel=1
+pkgdesc='Standalone Workshop catalog and live wallpapers for Hyprland'
+arch=('any')
+url='https://github.com/userghosty/omarchy-steam-wallpaper'
+license=('MIT')
+depends=('python>=3.9' 'curl' 'quickshell' 'qt6-declarative' 'qt6-wayland'
+         'qt6-multimedia' 'qt6-multimedia-ffmpeg' 'ffmpeg' 'systemd' 'hyprland')
+optdepends=('steamcmd: Workshop downloads'
+            'steam: open Workshop links'
+            'linux-wallpaperengine: scenes with licensed assets'
+            'libnotify: desktop notifications'
+            'inotify-tools: watch background changes on Omarchy')
+checkdepends=('desktop-file-utils')
+source=('standalone.tar.gz')
+sha256sums=('ce5b1bad77c8b04b4beb5e2a64bf12cb5190f86f0e39315940f068d23b704084')
+
+check() {
+    cd "$srcdir/$pkgname"
+    desktop-file-validate linux-live-wallpaper.desktop
+    python -m compileall -q core plugin.py linux-live-wallpaper
+}
+
+package() {
+    cd "$srcdir/$pkgname"
+    local dest="$pkgdir/usr/lib/$pkgname"
+    install -Dm755 linux-live-wallpaper "$dest/linux-live-wallpaper"
+    install -Dm644 -t "$dest" plugin.py Controller.qml shell.qml wallpaper.qml
+    find Commons Ui ui core i18n -type f ! -name '*.pyc' -exec install -Dm644 '{}' "$dest/{}" \;
+    install -d "$pkgdir/usr/bin"
+    ln -s "/usr/lib/$pkgname/linux-live-wallpaper" "$pkgdir/usr/bin/$pkgname"
+    install -Dm644 -t "$pkgdir/usr/share/applications" linux-live-wallpaper.desktop
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE
+}
