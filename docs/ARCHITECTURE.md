@@ -34,7 +34,7 @@ flowchart TD
 
 1. Validate media and scene flags before stopping the previous scene. FFmpeg prepares local media under the playback lock. Imported sources stay outside manager ownership.
 2. Start the selected renderer. Commit playback, history and scene settings using atomic replacement after readiness. On failure, attempt to restore the previous media and saved scene configuration.
-3. Protect playback targets, restore paths, current links and imported references during cache cleanup. Independent locks serialize SteamCMD, collections and favorites. The UI queue is in memory.
+3. Protect playback targets, restore paths, current links and imported references during cache cleanup. Independent locks serialize SteamCMD, collections and favorites. The persistent Workshop FIFO uses its own lock. The SteamCMD child inherits the download lock.
 4. Save the playback snapshot before a fullscreen transition. Restore only if the poster and snapshot still match. Standalone generations distinguish repeated applications of the same ID. Omarchy status also reconciles external theme changes.
 
 ## Next release gates
@@ -42,6 +42,9 @@ flowchart TD
 The first five migration steps cover the original CLI contract, host selection, standalone UI, Hyprland playback and isolated regression tests. Before release, repeat the matrix on clean installations and verify package layout, desktop PATH, codecs, fonts, suspend/resume and competing wallpaper services. Scene hotplug and independent session automation without the resident controller remain open.
 
 A future desktop port must supply background ownership, output discovery, window events, resource accounting and safe restoration. Isolate the Hyprland-specific Quickshell event source and scene flags for that port. Offline library access alone cannot establish desktop playback compatibility.
+
+## Integrated components
+
 - `core/config.py`, `core/paths.py`, `core/constants.py` and `core/errors.py` hold shared configuration, paths, identifiers and exit codes.
 - `core/steam/` reads the catalog and local libraries and manages SteamCMD authentication and downloads.
 - `core/wallpaper/` controls playback, the scene renderer and persistent state. `desktop.py` is a thin adapter over Omarchy shell IPC, OWE status/render status and Hyprland monitor/layer queries; it does not own those services. Playback coordinates rollback when an operation fails and verifies real state before reporting success or saving playback state. Verification checks the background link target, every active monitor's Hyprland layers, OWE readiness for videos, native theme intro/loop clips for animated theme stills, and the scene service plus renderer layer (`linux-wallpaperengine`, or `desktop` from the portable release). `video.py` creates and reuses transcoded video copies for the selected FPS and quality; the original Steam files are unchanged. Copies are stored in the plugin state directory. `cache.py` measures usage and manages eviction. `state.py` provides the shared non-blocking lock for cache, exports, local video and fullscreen operations. The optional limit in `cache-limit.json` is enforced under the playback lock after a successful switch or a limit change. Manual and automatic cleanup protect current, restore and imported files.
@@ -55,8 +58,9 @@ A future desktop port must supply background ownership, output discovery, window
 The interface to Omarchy and the paths under the user state directory remain unchanged. The renderer, SteamCMD and Omarchy are separate programs; this repository does not bundle them.
 
 Fullscreen policy uses Hyprland events, a 250 ms debounce and a fresh snapshot
-of monitors and clients. Global actions require a mapped, non-hidden fullscreen
-client (mode 2) on every visible independent output. A special workspace takes
+of monitors and clients. Omarchy requires a mapped, non-hidden fullscreen
+client (mode 2) on every visible independent output. Standalone Hyprland
+reacts when any such output is covered. A special workspace takes
 precedence over the regular one. Native pause remains under OWE and the scene
 renderer; their per-output decisions are independent of this global guard.
 A failed snapshot does not clear a saved game poster. The bar coalesces changes

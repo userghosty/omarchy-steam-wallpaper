@@ -11,9 +11,9 @@ Use Python 3.9+, Quickshell (`qs`), Qt 6 Quick Controls, Dialogs and Multimedia 
 ./linux-live-wallpaper
 ```
 
-The initial tab is local. Open **My wallpapers → Add video**, choose an MP4, MKV or WebM, and apply it. **Toggle playback** releases the manager's layer or starts the last selection again. A different animated background service may keep consuming resources underneath. The manager does not stop it.
+The default launcher tab is local. A saved setup choice takes precedence. Open **My wallpapers → Add video**, choose an MP4, MKV or WebM, and apply it. **Toggle playback** releases the manager's layer or starts the last selection again. A different animated background service may keep consuming resources underneath. The manager does not stop it.
 
-Closing the window keeps the queue and fullscreen event handler alive. Launch again to reopen it. Use `./linux-live-wallpaper --quit` to exit the catalog process. Toggle playback off first if you also want to stop rendering. Quitting discards pending queue entries. Running CLI commands alone does not start the resident event handler.
+Closing the window keeps the queue and fullscreen event handler alive. Launch again to reopen it. Use `./linux-live-wallpaper --quit` to exit the catalog process. Toggle playback off first if you also want to stop rendering. Queue entries persist in download-queue.json. Reopen the manager to resume pending work. Running CLI commands alone does not start the resident event handler.
 
 ## Desktop entry
 
@@ -52,7 +52,7 @@ Workshop browsing uses curl. Downloads require SteamCMD and a valid Wallpaper En
 
 ## Current boundaries
 
-- One selection spans the outputs. Video follows Quickshell screens. Scenes use the output list at startup. Reapply a scene after monitor changes.
-- Fullscreen on any visible workspace affects all outputs. Video pause uses Quickshell IPC. Gaming replaces video or a prepared scene with a still and restores it on exit. Reapply scenes after changing quality or fullscreen settings. Battery controls apply to scenes.
+- A single selection spans the outputs by default. Per-output Workshop assignments use the scene renderer. Video follows Quickshell screens. Scenes use the output list at startup. Reapply a scene after monitor changes.
+- In standalone Hyprland, fullscreen on any visible output affects all outputs. The Omarchy profile waits for all visible independent outputs. Video pause uses Quickshell IPC. Gaming replaces video or a prepared scene with a still and restores it on exit. Reapply scenes after changing quality or fullscreen settings. Battery controls apply to scenes.
 - The standalone profile shares history across sessions and rejects playback changes while another session owns an active renderer. It does not automatically start after login. Reopen the catalog and toggle to restart a stopped selection.
 - Tests used nested Hyprland on an Omarchy host. Clean distribution installs, physical multi-GPU setups, KDE Plasma and GNOME remain unverified. See [test evidence](TESTING.md#standalone-preview).
