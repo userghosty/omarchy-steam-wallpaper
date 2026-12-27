@@ -10,7 +10,8 @@ Item {
   property bool standalone: false
   readonly property bool omarchy: !standalone || Quickshell.env("LWM_DESKTOP") === "omarchy"
   readonly property string tooltip: widgetStrings.t(applyMessage || "tooltip")
-  readonly property string backgroundDir: Quickshell.env("HOME") + "/.local/state/omarchy/current"
+  readonly property string backgroundDir: !omarchy ? "" : Quickshell.env("HOME") + "/.local/state/omarchy/current"
+  readonly property string python: Quickshell.env("LWM_PYTHON") || "python"
   readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("plugin.py")).replace(/^file:\/\//, ""))
   property var sceneOptions: ({fullscreen:"pause", battery:"continue", post:"default", shadows:"default", volumetrics:"default", msaa:"default"})
   property string renderFps: "30"
@@ -74,7 +75,7 @@ Item {
     catalogOpen = true
     updateGroups([])
     if (!favoritesProc.running) {
-      favoritesProc.command = ["python", root.script, "favorites"]
+      favoritesProc.command = [root.python, root.script, "favorites"]
       favoritesProc.running = true
     }
     optionsReadProc.running = true
@@ -90,7 +91,7 @@ Item {
   function updateGroups(args) {
     if (groupsProc.running) return
     groupsFailed = false
-    groupsProc.command = ["python", script, "collections"].concat(args)
+    groupsProc.command = [root.python, script, "collections"].concat(args)
     groupsProc.running = true
   }
 
@@ -108,8 +109,8 @@ Item {
     applyStage = ""
     applyProgress = ""
     applyId = id || ""
-    applyProc.command = ["python", script, action]
-    if (id) applyProc.command = ["python", script, action, id]
+    applyProc.command = [root.python, script, action]
+    if (id) applyProc.command = [root.python, script, action, id]
     applyProc.running = true
   }
 
@@ -139,7 +140,7 @@ Item {
       return
     }
     cacheClearing = false
-    cacheProc.command = ["python", root.script, "video-cache"]
+    cacheProc.command = [root.python, root.script, "video-cache"]
     cacheProc.running = true
   }
 
@@ -147,7 +148,7 @@ Item {
     if (cacheProc.running || applyProc.running) return
     cacheClearing = true
     cacheMessage = ""
-    cacheProc.command = ["python", root.script, "video-cache", "clean"]
+    cacheProc.command = [root.python, root.script, "video-cache", "clean"]
     cacheProc.running = true
   }
 
@@ -159,7 +160,7 @@ Item {
     openedStore = false
     catalogFailed = false
     catalogPartial = false
-    catalogProc.command = ["python", script, "catalog", searchTerm, String(page), typeFilter, ratingFilter, genreFilter, resolutionFilter, catalogSort]
+    catalogProc.command = [root.python, script, "catalog", searchTerm, String(page), typeFilter, ratingFilter, genreFilter, resolutionFilter, catalogSort]
     catalogProc.running = true
   }
 
@@ -183,12 +184,12 @@ Item {
     downloadId = id
     downloadProgress = ""
     downloadMessage = "checkingLicense"
-    downloadProc.command = ["python", script, "download", id]
+    downloadProc.command = [root.python, script, "download", id]
     downloadProc.running = true
   }
 
   function signIntoSteam() {
-    Quickshell.execDetached((omarchy ? ["omarchy", "launch", "terminal", "-e"] : [Quickshell.env("TERMINAL") || "xterm", "-e"]).concat(["python", script, "steam-signin"]))
+    Quickshell.execDetached((omarchy ? ["omarchy", "launch", "terminal", "-e"] : [Quickshell.env("TERMINAL") || "xterm", "-e"]).concat([root.python, script, "steam-signin"]))
     close()
   }
 
@@ -208,7 +209,7 @@ Item {
     onToggleRequested: root.run("toggle", "")
     translations: widgetStrings
     onLanguageRequested: function(language) {
-      languageProc.command = ["python", root.script, "language", language]
+      languageProc.command = [root.python, root.script, "language", language]
       languageProc.running = true
     }
     groups: root.groups
@@ -217,7 +218,7 @@ Item {
     onGroupsRequested: args => root.updateGroups(args)
     previewMode: root.previewMode
     onPreviewModeRequested: function(mode) {
-      previewProc.command = ["python", root.script, "preview-mode", mode]
+      previewProc.command = [root.python, root.script, "preview-mode", mode]
       previewProc.running = true
     }
     settingsBusy: languageProc.running || previewProc.running || optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
@@ -292,18 +293,18 @@ Item {
       if (!visible) root.close()
     }
     onSceneOptionsRequested: function(options) {
-      optionsSaveProc.command = ["python", root.script, "scene-options", JSON.stringify(options)]
+      optionsSaveProc.command = [root.python, root.script, "scene-options", JSON.stringify(options)]
       optionsSaveProc.running = true
     }
     onRenderSettingsRequested: function(fps, quality) {
-      settingsSaveProc.command = ["python", root.script, "render-settings", fps, quality]
+      settingsSaveProc.command = [root.python, root.script, "render-settings", fps, quality]
       settingsSaveProc.running = true
     }
     onCloseRequested: root.close()
     onCancelRequested: root.cancelApply()
     onClearCacheRequested: root.clearCache()
     onCacheLimitRequested: function(limit) {
-      cacheProc.command = ["python", root.script, "video-cache", "limit", String(limit)]
+      cacheProc.command = [root.python, root.script, "video-cache", "limit", String(limit)]
       cacheProc.running = true
     }
     onPersonalTabRequested: {
@@ -319,7 +320,7 @@ Item {
         catalog.optimizedId = ""
         catalog.optimizationMessage = "optimizing"
       }
-      videoProc.command = ["python", root.script, action, value]
+      videoProc.command = [root.python, root.script, action, value]
       videoProc.running = true
     }
     onTabRequested: function(online) {
@@ -342,7 +343,7 @@ Item {
     }
     onFavoriteRequested: function(id) {
       if (favoritesProc.running) return
-      favoritesProc.command = ["python", root.script, "favorites", root.favorites.includes(id) ? "remove" : "add", id]
+      favoritesProc.command = [root.python, root.script, "favorites", root.favorites.includes(id) ? "remove" : "add", id]
       favoritesProc.running = true
     }
     onSearchRequested: function(query) {
@@ -388,7 +389,7 @@ Item {
 
   Process {
     id: optionsReadProc
-    command: ["python", root.script, "scene-options"]
+    command: [root.python, root.script, "scene-options"]
     stdout: StdioCollector {
       onStreamFinished: {
         try { root.sceneOptions = JSON.parse(text) }
@@ -413,7 +414,7 @@ Item {
   Process {
     id: languageProc
     running: true
-    command: ["python", root.script, "language"]
+    command: [root.python, root.script, "language"]
     stdout: StdioCollector { id: languageOut }
     onExited: function(code) {
       const language = languageOut.text.trim()
@@ -425,7 +426,7 @@ Item {
   Process {
     id: previewProc
     running: true
-    command: ["python", root.script, "preview-mode"]
+    command: [root.python, root.script, "preview-mode"]
     stdout: StdioCollector { id: previewOut }
     onExited: function(code) {
       const mode = previewOut.text.trim()
@@ -436,7 +437,7 @@ Item {
 
   Process {
     id: settingsReadProc
-    command: ["python", root.script, "render-settings"]
+    command: [root.python, root.script, "render-settings"]
     stdout: StdioCollector {
       onStreamFinished: {
         try { const data = JSON.parse(text); root.renderFps = String(data.fps); root.renderQuality = data.quality }
@@ -505,7 +506,7 @@ Item {
 
   Process {
     id: dependenciesProc
-    command: ["/bin/sh", "-c", 'if command -v python >/dev/null 2>&1; then exec python "$1" dependencies; else printf "%s\\n" python; fi', "steam-wallpaper", root.script]
+    command: root.standalone ? [root.python, root.script, "dependencies"] : ["/bin/sh", "-c", 'if command -v python >/dev/null 2>&1; then exec python "$1" dependencies; else printf "%s\\n" python; fi', "steam-wallpaper", root.script]
     stdout: StdioCollector {
       onStreamFinished: root.missingDependencies = text.trim().split(/\s+/).filter(Boolean).join(", ")
     }
@@ -547,7 +548,7 @@ Item {
 
   Process {
     id: listProc
-    command: ["python", root.script, "list"]
+    command: [root.python, root.script, "list"]
     stdout: StdioCollector { id: listOut }
     onExited: function(code) {
       root.listRefreshInFlight = false
@@ -592,7 +593,7 @@ Item {
   Process {
     id: steamSessionProc
     running: true
-    command: ["python", root.script, "steam-session"]
+    command: [root.python, root.script, "steam-session"]
     stdout: StdioCollector {
       onStreamFinished: {
         const stamp = text.trim()
@@ -630,7 +631,7 @@ Item {
 
   Process {
     id: fullscreenProc
-    command: ["python", root.script, "fullscreen-sync"]
+    command: [root.python, root.script, "fullscreen-sync"]
     onExited: function(code) {
       if (code === 8) fullscreenDelay.restart()
       else if (code !== 0) root.applyMessage = "fullscreenError"
@@ -661,7 +662,7 @@ Item {
 
   Process {
     id: resourceProc
-    command: ["python", root.script, "resources"]
+    command: [root.python, root.script, "resources"]
     stdout: StdioCollector { id: resourceOutput }
     onExited: function(code) {
       try {
@@ -682,7 +683,7 @@ Item {
   Process {
     id: statusProc
     running: true
-    command: ["python", root.script, "status", "--json"]
+    command: [root.python, root.script, "status", "--json"]
     stdout: StdioCollector {
       onStreamFinished: {
         try {

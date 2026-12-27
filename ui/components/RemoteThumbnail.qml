@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import Quickshell.Io
 
 Item {
@@ -23,7 +24,7 @@ Item {
     interval: 100
     running: root.inView && !!root.address && !root.cached && !root.failed && !fetch.running
     onTriggered: {
-      fetch.command = ["python", root.script, "thumbnail", root.address]
+      fetch.command = [Quickshell.env("LWM_PYTHON") || "python", root.script, "thumbnail", root.address]
       fetch.running = true
     }
   }
@@ -32,7 +33,7 @@ Item {
     id: fetch
     stdout: StdioCollector { id: result }
     onExited: function(code) {
-      if (command[3] !== root.address) return
+      if (command[command.length - 1] !== root.address) return
       if (code === 0 && result.text.trim().startsWith("file://")) root.cached = result.text.trim()
       else root.failed = true
     }

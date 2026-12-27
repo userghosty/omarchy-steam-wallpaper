@@ -109,7 +109,7 @@ def main():
         print(json.dumps(info))
         return ExitCode.SUCCESS
     if action == "dependencies":
-        for program in (("python", "curl", "inotifywait") if legacy() else ("python", "curl")):
+        for program in (("python", "curl", "inotifywait") if legacy() else ("curl",)):
             if not shutil.which(program):
                 print(program)
         return ExitCode.SUCCESS
