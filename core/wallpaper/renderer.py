@@ -1,6 +1,5 @@
 """Manage the external scene renderer and its readiness checks."""
 
-from core.hyprland import active, outputs
 import os
 import re
 import subprocess
@@ -8,6 +7,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from core.files import write_bytes
+from core.hyprland import active, outputs
 from core.paths import find_tool, state_dir
 from core.wallpaper.state import read_state
 from core.wallpaper.options import load as load_scene_options, arguments as scene_arguments, validate as validate_options
@@ -106,7 +107,7 @@ class SceneRenderer:
                 extra_args.remove("--pause-on-battery")
                 control_file = state_dir() / "renderer-control"
                 control_file.parent.mkdir(parents=True, exist_ok=True)
-                control_file.write_text("fps-battery=off\n", encoding="utf-8")
+                write_bytes(control_file, b"fps-battery=off\n")
                 cmd.extend(["--control-file", str(control_file)])
             cmd.extend(extra_args)
             if quality != "full":
@@ -131,9 +132,9 @@ class SceneRenderer:
                     if stable_polls >= self.startup_stable_polls:
                         if config["options"]["fullscreen"] == "game":
                             destination = state_dir() / "scene-frame.png"
-                            destination.write_bytes(Path(frame).read_bytes())
+                            write_bytes(destination, Path(frame).read_bytes())
                         if battery_pause:
-                            control_file.write_text("fps-battery=0\n", encoding="utf-8")
+                            write_bytes(control_file, b"fps-battery=0\n")
                             subprocess.run(["systemctl", "--user", "kill", "--kill-whom=main", "--signal=USR1", self.unit], check=True, timeout=12)
                         return
                     time.sleep(self.startup_interval)

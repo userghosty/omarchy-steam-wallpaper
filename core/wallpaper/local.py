@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from core.files import lock_file
 from core.paths import current_background
 from core.wallpaper import collections
 from core.wallpaper.state import read_favorites, read_state, save_state
@@ -31,6 +32,8 @@ def import_video(state, value):
         raise ValueError("Unsupported video")
     key = reference_id(source)
     folder = state / "videos"
+    if folder.is_symlink():
+        raise ValueError("Refusing a linked video library")
     folder.mkdir(parents=True, exist_ok=True)
     # Qt cannot apply the input restrictions. Only expose generated media to it.
     with tempfile.TemporaryDirectory(dir=folder) as temp:
@@ -86,11 +89,16 @@ def remove_video(state, key):
                 and playback.get("target") == str(background.resolve())):
             raise ValueError("Select another wallpaper before removing this one")
         folder = state / "videos"
+        if folder.is_symlink():
+            raise ValueError("Refusing a linked video library")
+        marker = read_state(state / "fullscreen.json")
+        if playback.get("id") == key and marker.get("playback") == playback:
+            raise ValueError("Wallpaper is temporarily suspended")
         reference = folder / (key + ".json")
         if not reference.is_file():
             raise ValueError("Video not found")
         collections.update(state, ["discard", key])
-        with (state / "favorites.lock").open("w") as lock:
+        with lock_file(state / "favorites.lock") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             path = state / "favorites.json"
             favorites = read_favorites(path)

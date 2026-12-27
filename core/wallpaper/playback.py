@@ -1,5 +1,6 @@
 """Python helpers for the wallpaper widget's gradual migration."""
 
+from core.files import lock_file
 from core.errors import ExitCode
 
 import fcntl
@@ -206,7 +207,7 @@ class Wallpaper(SceneRenderer):
         if action == "status":
             state = self.read_playback()
             if legacy() and state.get("target") and state["target"] != self.current() and self.state.is_dir():
-                with (self.state / "lock").open("w") as lock:
+                with lock_file(self.state / "lock") as lock:
                     try:
                         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                         if self.read_playback().get("target") != self.current():
@@ -219,7 +220,7 @@ class Wallpaper(SceneRenderer):
                 print(self.active(), end="")
             return ExitCode.SUCCESS
         self.state.mkdir(parents=True, exist_ok=True)
-        with (self.state / "lock").open("w") as lock:
+        with lock_file(self.state / "lock") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:

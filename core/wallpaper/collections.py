@@ -2,6 +2,7 @@
 
 import fcntl
 
+from core.files import lock_file
 from core.wallpaper.state import WALLPAPER_ID, read_state, save_state
 
 
@@ -13,7 +14,7 @@ def valid_name(name):
 def update(state, args):
     state.mkdir(parents=True, exist_ok=True)
     path = state / "collections.json"
-    with (state / "collections.lock").open("w") as lock:
+    with lock_file(state / "collections.lock") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         groups = read_state(path)
         if not isinstance(groups, dict) or not all(

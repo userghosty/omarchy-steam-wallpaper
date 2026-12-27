@@ -1,15 +1,16 @@
 """Interactive SteamCMD login, using the terminal for credentials."""
 
+from core.files import lock_file, write_bytes
 from core.errors import ExitCode
 
 import fcntl
 import os
-from core.desktop import notification
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+from core.desktop import notification
 from core.config import load_settings
 from core.paths import find_tool, state_dir
 from core.steam.downloads import verify_license
@@ -20,7 +21,7 @@ def signin(config_path):
     state = state_dir()
     os.umask(0o077)
     state.mkdir(parents=True, exist_ok=True)
-    with (state / "download.lock").open("w") as lock:
+    with lock_file(state / "download.lock") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -43,7 +44,7 @@ def signin(config_path):
         except subprocess.TimeoutExpired:
             code = ExitCode.SIGN_IN_REQUIRED
         if code == 0:
-            (state / "steam-user").write_text(user + "\n")
+            write_bytes(state / "steam-user", (user + "\n").encode())
             print("\nWallpaper Engine license verified. Return to the catalog and press Download.")
             try:
                 subprocess.run([notification(), "Steam Workshop", "Wallpaper Engine license verified"], check=False)

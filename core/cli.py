@@ -1,5 +1,6 @@
 """Command interface used by the Omarchy widget."""
 
+from core.files import lock_file
 from core.desktop import legacy
 from core.errors import ExitCode
 
@@ -35,7 +36,7 @@ def main():
         from core.wallpaper.state import read_favorites, save_state
         path = state / "favorites.json"
         state.mkdir(parents=True, exist_ok=True)
-        with (state / "favorites.lock").open("w") as lock:
+        with lock_file(state / "favorites.lock") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             favorites = read_favorites(path)
             if len(sys.argv) > 2:

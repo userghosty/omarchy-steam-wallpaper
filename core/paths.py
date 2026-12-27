@@ -4,7 +4,6 @@ import os
 import shutil
 from pathlib import Path
 
-
 from core.desktop import legacy
 
 
@@ -13,11 +12,12 @@ def storage():
 
 
 def config_file():
-    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / ("omarchy/steam-wallpaper.json" if legacy() else "linux-live-wallpaper/config.json")
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return base / ("omarchy/steam-wallpaper.json" if legacy() else "linux-live-wallpaper/config.json")
 
 
 def state_dir():
-    return Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / storage()
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / storage()
 
 
 def current_background():

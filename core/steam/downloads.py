@@ -1,5 +1,6 @@
 """Download one Workshop item using an existing SteamCMD session."""
 
+from core.files import lock_file
 from core.errors import ExitCode
 
 import fcntl
@@ -119,7 +120,7 @@ def download(config_path, item_id):
     state = state_dir()
     os.umask(0o077)
     state.mkdir(parents=True, exist_ok=True)
-    with (state / "download.lock").open("w") as lock:
+    with lock_file(state / "download.lock") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

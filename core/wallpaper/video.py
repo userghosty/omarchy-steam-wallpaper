@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from fractions import Fraction
 from pathlib import Path
 
+from core.files import lock_file
 from core.paths import current_background
 from core.wallpaper.state import read_state, save_state
 
@@ -155,14 +156,17 @@ def run_ffmpeg(command, duration, context):
 
 
 def cache_dir(state):
-    return Path(state) / "video-cache"
+    path = Path(state) / "video-cache"
+    if path.is_symlink():
+        raise ValueError("Refusing a linked video cache")
+    return path
 
 
 def cache_files(state):
     cache = cache_dir(state)
     if not cache.is_dir():
         return []
-    return sorted(path for path in cache.iterdir() if path.is_file())
+    return sorted(path for path in cache.iterdir() if not path.is_symlink() and path.is_file())
 
 
 def resolved_path(path):
@@ -266,7 +270,7 @@ def cache_info(state):
 def state_lock(state):
     state = Path(state)
     state.mkdir(parents=True, exist_ok=True)
-    with (state / "lock").open("w") as lock:
+    with lock_file(state / "lock") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
@@ -283,7 +287,7 @@ def clean_cache(state):
         freed_bytes = 0
         freed_files = 0
         for path in cache_files(state):
-            if path in protected:
+            if path in protected or path.suffix.lower() not in {".mp4", ".mkv"}:
                 continue
             try:
                 size = path.stat().st_size

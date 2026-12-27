@@ -1,0 +1,100 @@
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from core import hyprland
+from core.files import lock_file, write_bytes
+from core.wallpaper import fullscreen, video
+from core.wallpaper.playback import Wallpaper
+from core.wallpaper.state import save_state
+
+
+class StandaloneTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        env = patch.dict(os.environ, HOME=temp.name, XDG_STATE_HOME=temp.name,
+                         XDG_CONFIG_HOME=temp.name, LWM_DESKTOP="hyprland",
+                         HYPRLAND_INSTANCE_SIGNATURE="fake", WAYLAND_DISPLAY="wayland-fake")
+        env.start()
+        self.addCleanup(env.stop)
+        self.player = Wallpaper({})
+        self.player.state.mkdir()
+        self.source = self.root / "foo #1.mp4"
+        self.source.touch()
+        self.player.item = lambda key: {"kind": "video", "file": str(self.source)}
+
+    def test_isolated_library_without_desktop_tools(self):
+        launcher = Path(__file__).resolve().parents[1] / "linux-live-wallpaper"
+        result = subprocess.run([sys.executable, launcher, "list"], check=True, capture_output=True,
+                                env={"HOME": str(self.root), "PATH": ""})
+        self.assertEqual(result.stdout.strip(), b"[]")
+
+    def test_two_outputs_ignore_disabled_and_mirrored(self):
+        data = b'[{"name":"A"},{"name":"B"},{"name":"C","disabled":true},{"name":"D","mirrorOf":"A"}]'
+        with patch("subprocess.check_output", return_value=data):
+            self.assertEqual(hyprland.outputs(), ["A", "B"])
+
+    def test_failed_service_query_is_not_inactive(self):
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 1)):
+            with self.assertRaises(RuntimeError):
+                hyprland.active("test.service")
+
+    def test_apply_toggle_and_rollback_without_a_theme(self):
+        units = set()
+        commands = []
+
+        def run(cmd, **kwargs):
+            commands.append(cmd)
+            if cmd[0] == "systemd-run":
+                units.add(cmd[cmd.index("--unit") + 1])
+            elif cmd[:3] == ["systemctl", "--user", "stop"]:
+                units.remove(cmd[-1])
+            else:
+                self.assertEqual(cmd[:3], ["systemctl", "--user", "is-active"])
+            return subprocess.CompletedProcess(cmd, 0 if cmd[-1] in units else 4)
+
+        with patch("subprocess.run", side_effect=run), patch.object(hyprland, "outputs", return_value=["A"]):
+            self.assertEqual(self.player.run("apply", "123"), 0)
+            self.assertEqual(self.player.active(), "123")
+            self.assertIn("--setenv=LWM_SOURCE=" + self.source.as_uri(), next(c for c in commands if c[0] == "systemd-run"))
+            self.assertEqual(units, {self.player.desktop.media})
+            with patch("core.wallpaper.playback.save_state", side_effect=OSError("disk")):
+                with self.assertRaises(OSError):
+                    self.player.run("apply", "456")
+            self.assertEqual(self.player.active(), "123")
+            self.assertEqual(self.player.run("toggle"), 0)
+            self.assertFalse(units)
+            self.assertFalse(self.player.background.is_symlink())
+
+    def test_pause_resume_once_and_no_owe(self):
+        save_state(self.player.playback, {"target": str(self.source), "kind": "video", "id": "123"})
+        with patch.object(self.player, "current", return_value=str(self.source)), \
+             patch.object(self.player.desktop, "pause") as pause, patch("subprocess.run") as run:
+            for visible in (True, True, False, False):
+                fullscreen.sync(self.player, visible)
+            self.assertEqual([call.args for call in pause.call_args_list], [(True,), (False,)])
+            run.assert_not_called()
+
+    def test_lock_contention(self):
+        with video.state_lock(self.player.state):
+            self.assertNotEqual(self.player.run("apply", "123"), 0)
+            with self.assertRaises(video.CacheBusy):
+                fullscreen.sync(self.player, False)
+
+    def test_linked_lock_cache_and_control_file(self):
+        path = self.player.state / "lock"
+        path.symlink_to(self.source)
+        with self.assertRaises(OSError):
+            lock_file(path)
+        write_bytes(path, b"control")
+        self.assertEqual(self.source.read_bytes(), b"")
+        (self.player.state / "video-cache").symlink_to(self.root)
+        with self.assertRaises(ValueError):
+            video.clean_cache(self.player.state)
+        self.assertTrue(self.source.exists())

@@ -10,11 +10,11 @@ from core.constants import SCENE_UNIT
 
 
 def detect():
+    if not os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or not os.getenv("WAYLAND_DISPLAY"):
+        return "offline"
     if shutil.which("omarchy") and (Path.home() / ".local/state/omarchy/current").is_dir():
         return "omarchy"
-    if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") and os.getenv("WAYLAND_DISPLAY"):
-        return "hyprland"
-    return "offline"
+    return "hyprland"
 
 
 def profile():
