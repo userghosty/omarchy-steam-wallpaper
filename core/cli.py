@@ -12,10 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from core.wallpaper import local, playback as backend
+from core.wallpaper import local, playback as backend, render_settings
 from core.wallpaper.state import WALLPAPER_ID
 from core.wallpaper.renderer import UnsupportedRendererOptions
-from core.wallpaper.video import CacheBusy, ConversionCancelled
+from core.wallpaper.video import CacheBusy, ConversionCancelled, state_lock
 from core.steam import library
 from core.steam import catalog
 from core.steam import downloads as steam_download
@@ -75,17 +75,24 @@ def main():
             save_state(path, {"mode": mode})
         print(mode)
         return ExitCode.SUCCESS
+    if action == "wallpaper-settings" and len(sys.argv) in (4, 5):
+        render_settings.update(state, sys.argv[2], sys.argv[3:])
+        return ExitCode.SUCCESS
     if action == "render-settings":
         from core.wallpaper.state import read_state, save_state
         path = state / "render-settings.json"
         if len(sys.argv) > 2:
-            fps, quality = sys.argv[2:4]
-            if fps not in {"15", "30", "60", "120"} or quality not in {"full", "half", "quarter"}:
-                raise ValueError("Invalid rendering settings")
-            state.mkdir(parents=True, exist_ok=True)
-            save_state(path, {"fps": int(fps), "quality": quality})
+            if len(sys.argv) != 4:
+                raise ValueError("Expected FPS and quality")
+            settings = render_settings.parse(*sys.argv[2:4])
+            with state_lock(state):
+                save_state(path, {**read_state(path), **settings})
         settings = read_state(path)
-        print(json.dumps({"fps": settings.get("fps", 30), "quality": settings.get("quality", "full")}))
+        result = {"fps": settings.get("fps", 30), "quality": settings.get("quality", "full"),
+                  "configured": path.exists()}
+        if "beforeProfile" in settings:
+            result["before"] = settings["beforeProfile"]
+        print(json.dumps(result))
         return ExitCode.SUCCESS
     if action == "fullscreen-sync":
         from core.wallpaper.fullscreen import fullscreen_visible, sync
@@ -131,6 +138,11 @@ def main():
         for item in local.items(state):
             item["file"] = item.pop("previewFile")
             rows.append(item)
+        presets = render_settings.overrides(state)
+        for row in rows:
+            key = row["workshopId"]
+            if key in presets:
+                row["renderSettings"] = presets[key]
         print(json.dumps(rows))
         return ExitCode.SUCCESS
     if action in {"import-video", "remove-video"} and len(sys.argv) == 3:

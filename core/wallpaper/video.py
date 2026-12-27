@@ -302,12 +302,13 @@ def clean_cache(state):
     return info
 
 
-def prepare_video(source, state, *, personal=False):
+def prepare_video(source, state, *, personal=False, settings=None):
     settings_file = state / "render-settings.json"
-    passthrough = not settings_file.exists()
+    passthrough = settings is None and not settings_file.exists()
     if passthrough and not personal:
         return source
-    settings = read_state(settings_file)
+    if settings is None:
+        settings = read_state(settings_file)
     fps = settings.get("fps", 30)
     quality = settings.get("quality", "full")
     if fps not in (15, 30, 60, 120) or quality not in ("full", "half", "quarter"):

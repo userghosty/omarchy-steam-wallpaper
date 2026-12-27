@@ -1,4 +1,8 @@
 {
+  "wallpaperSettings": "Wallpaper settings",
+  "wallpaperSettingsHint": "These settings only affect this wallpaper. Reapply it to see the changes.",
+  "useGlobalSettings": "Use global settings",
+  "wallpaperSaveFailed": "Could not save settings. Try again.",
   "togglePlayback": "Toggle playback",
   "tooltip": "Left click — toggle · Middle click — random favorite · Right click — catalog · Scroll — cycle favorites",
   "openSteam": "Open Steam",

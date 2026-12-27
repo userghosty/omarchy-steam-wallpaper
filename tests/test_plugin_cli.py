@@ -43,6 +43,56 @@ esac
         return subprocess.run([sys.executable, str(PLUGIN), *args], env=self.env,
                               input=input_text, capture_output=True, text=True, timeout=10)
 
+    def test_v2_profile_round_trip_preserves_other_data(self):
+        state = self.root / "state/omarchy/kaba4ok.live-wallpaper"
+        state.mkdir(parents=True)
+        other = "local-" + "a" * 64
+        preset = {"fps": 15, "quality": "half"}
+        before = {"configured": False, "fps": 30, "quality": "full",
+                  "fullscreen": "pause", "battery": "continue"}
+        files = {
+            "render-overrides": {"123": preset, other: {"fps": 60, "quality": "quarter"}},
+            "render-settings": {"fps": 30, "quality": "full", "beforeProfile": before},
+            "favorites": ["123", other],
+            "collections": {"Test": ["123", other]},
+            "playback": {"history": ["123", other]},
+        }
+        for name in ("download-queue", "playlist", "monitor-layout", "schedule", "scene-properties",
+                     "theme-bindings", "setup", "names", "scene-options", "scroll-speed", "cache-limit"):
+            files[name] = {"sentinel": name}
+        for name, value in files.items():
+            (state / (name + ".json")).write_text(json.dumps(value))
+        snapshot = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        self.assertEqual(json.loads(self.run_plugin("list").stdout)[0]["renderSettings"], preset)
+        self.assertEqual(json.loads(self.run_plugin("favorites").stdout), files["favorites"])
+        self.assertEqual(json.loads(self.run_plugin("collections").stdout),
+                         [{"name": "Test", "ids": ["123", other]}])
+        self.assertEqual(json.loads(self.run_plugin("status", "--json").stdout)["history"],
+                         files["playback"]["history"])
+        self.assertEqual(json.loads(self.run_plugin("render-settings").stdout)["before"], before)
+        self.assertNotEqual(self.run_plugin("wallpaper-settings", "123", "45", "half").returncode, 0)
+        self.assertTrue(all(p.read_bytes() == data for p, data in snapshot.items()))
+        overrides = state / "render-overrides.json"
+        for args in [("60", "quarter"), ("reset",)]:
+            self.assertEqual(self.run_plugin("wallpaper-settings", "123", *args).returncode, 0)
+            values = json.loads(overrides.read_text())
+            self.assertEqual(values[other], files["render-overrides"][other])
+            self.assertEqual(values.get("123"), None if args == ("reset",) else values[other])
+        self.assertEqual(self.run_plugin("render-settings", "60", "full").returncode, 0)
+        global_path = state / "render-settings.json"
+        self.assertEqual(json.loads(global_path.read_text())["beforeProfile"], before)
+        for path, data in snapshot.items():
+            if path not in (overrides, global_path):
+                self.assertEqual(path.read_bytes(), data, path)
+
+    def test_v2_invalid_overrides_are_not_overwritten(self):
+        path = self.root / "state/omarchy/kaba4ok.live-wallpaper/render-overrides.json"
+        path.parent.mkdir(parents=True)
+        for invalid in ("[]", "{"):
+            path.write_text(invalid)
+            self.assertNotEqual(self.run_plugin("wallpaper-settings", "123", "reset").returncode, 0)
+            self.assertEqual(path.read_text(), invalid)
+
     def test_status_json_includes_history_and_preserves_plain_status(self):
         self.assertEqual(self.run_plugin("status").stdout, "")
         result = self.run_plugin("status", "--json")

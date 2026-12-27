@@ -1,4 +1,5 @@
 # Standalone public beta review · 2026-12-28
+> Follow-up: [v2 compatibility fix and integration plan](V2-INTEGRATION.md). The package results below describe the original snapshot.
 
 **Hold the public beta.** The private Hyprland snapshot is suitable for more isolated testing. Do not advertise an Omarchy 2.0 upgrade. Both local development refs pointed to 1b84181c0558b9de1bf1eaa15bb131cf1399f630 at checkout. Only committed standalone files were used. The remote did not advertise feature/standalone.
 

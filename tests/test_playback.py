@@ -25,6 +25,29 @@ class PlaybackTests(unittest.TestCase):
         self.wallpaper.stop_scene = lambda: None
         self.wallpaper.item = lambda item_id: {"kind": "video", "file": str(self.video)}
 
+    def test_v2_scene_override_preserves_scene_options(self):
+        self.wallpaper.state.mkdir()
+        (self.wallpaper.state / "render-overrides.json").write_text('{"123":{"fps":60,"quality":"half"}}')
+        self.wallpaper.item = lambda key: {"kind": "scene", "dir": "/scene"}
+        self.wallpaper.scene_tools = lambda: ("renderer", "assets")
+        config = {"fps": 30, "quality": "full", "options": {"fullscreen": "game"}}
+        self.wallpaper.scene_config = lambda: config
+        with patch.object(self.wallpaper, "validate_scene_options"), patch.object(self.wallpaper, "start_scene"):
+            self.assertEqual(self.wallpaper.run("apply", "123"), 0)
+        self.assertEqual(json.loads(self.wallpaper.playback.read_text())["scene"],
+                         {"fps": 60, "quality": "half", "options": {"fullscreen": "game"}})
+        self.assertEqual(config["fps"], 30)
+
+    def test_v2_video_overrides_are_scoped_to_library_id(self):
+        self.wallpaper.state.mkdir()
+        local = "local-" + "a" * 64
+        values = {local: {"fps": 15, "quality": "half"}, "123": {"fps": 60, "quality": "full"}}
+        (self.wallpaper.state / "render-overrides.json").write_text(json.dumps(values))
+        with patch.object(backend, "prepare_video", return_value=str(self.video)) as prepare:
+            for key in (local, "123", "456"):
+                self.assertEqual(self.wallpaper.run("apply", key), 0)
+                self.assertEqual(prepare.call_args.kwargs.get("settings"), values.get(key))
+
     def test_cache_limit_after_apply_keeps_oversized_active_copy(self):
         cache = self.wallpaper.state / "video-cache"
         cache.mkdir(parents=True)

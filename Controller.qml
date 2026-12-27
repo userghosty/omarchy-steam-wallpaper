@@ -66,7 +66,7 @@ Item {
   readonly property var catalogRows: results.map(item => {
     const local = wallpapers.find(entry => entry.workshopId === item.workshopId)
     return { workshopId: item.workshopId, title: item.title, thumb: item.thumb,
-      remote: true, downloaded: !!local, file: local ? local.file : "", kind: local ? local.kind : "" }
+      renderSettings: local?.renderSettings, remote: true, downloaded: !!local, file: local ? local.file : "", kind: local ? local.kind : "" }
   })
 
   function close() { catalogOpen = false }
@@ -204,6 +204,9 @@ Item {
 
   Components.CatalogWindow {
     id: catalog
+    pluginScript: root.script
+    python: root.python
+    onLibraryMetadataChanged: root.refreshLibrary()
     title: root.standalone ? "Linux Live Wallpaper Manager" : "Steam Workshop Wallpaper"
     standalone: root.standalone
     onToggleRequested: root.run("toggle", "")

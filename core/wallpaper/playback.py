@@ -14,6 +14,7 @@ from pathlib import Path
 from core.desktop import adapter, legacy
 from core.steam import library
 from core.paths import current_background, state_dir
+from core.wallpaper import render_settings
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer
 from core.wallpaper import local
 from core.wallpaper.state import WALLPAPER_ID, read_favorites, read_fullscreen, read_state, save_state
@@ -82,13 +83,20 @@ class Wallpaper(SceneRenderer):
             raise RuntimeError("Wallpaper not found")
         return found[0]
 
+    def prepare_item_video(self, path, key):
+        personal = bool(local.LOCAL_ID.fullmatch(key))
+        preset = render_settings.get(self.state, key)
+        if preset is None:
+            return prepare_video(path, self.state, personal=personal)
+        return prepare_video(path, self.state, personal=personal, settings=preset)
+
     def restore_target(self, path):
         if not path or path == "@scene":
             return path
         # Older versions stored the imported source as the desktop background.
         key = local.reference_id(Path(path))
         if (self.state / "videos" / (key + ".json")).is_file():
-            return prepare_video(path, self.state, personal=True)
+            return self.prepare_item_video(path, key)
         return path
 
     def restore_previous(self, current, previous_id, previous_kind, config=None):
@@ -118,10 +126,13 @@ class Wallpaper(SceneRenderer):
         if kind == "scene":
             renderer, assets = self.scene_tools()
             config = self.scene_config()
+            preset = render_settings.get(self.state, item_id)
+            if preset:
+                config = {**config, **preset}
             self.validate_scene_options(renderer, config)
             target = self.desktop.scene_target(self, current)
         else:
-            target = prepare_video(item["file"], self.state, personal=bool(local.LOCAL_ID.fullmatch(item_id)))
+            target = self.prepare_item_video(item["file"], item_id)
         self.state.mkdir(parents=True, exist_ok=True)
         self.stop_scene()
         try:

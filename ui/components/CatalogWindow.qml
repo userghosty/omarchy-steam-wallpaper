@@ -35,6 +35,7 @@ FloatingWindow {
     if (!visible) {
       viewer.hide()
       settings.hide()
+      wallpaperSettings.hide()
       collectionsPanel.visible = false
     }
   }
@@ -227,6 +228,18 @@ FloatingWindow {
       root.filtersRequested("all", root.ratingFilter)
       root.videoRequested("import-video", selectedFile.toString())
     }
+  }
+
+  required property string pluginScript
+  required property string python
+  signal libraryMetadataChanged()
+
+  WallpaperSettingsWindow {
+    id: wallpaperSettings
+    strings: root.translations
+    script: root.pluginScript
+    python: root.python
+    onSaved: root.libraryMetadataChanged()
   }
 
   SettingsWindow {
@@ -679,7 +692,7 @@ FloatingWindow {
                   anchors.fill: parent
                   mode: root.previewMode
                   remote: !!card.modelData.remote
-                  paused: !root.visible || collectionsPanel.visible || viewer.visible || settings.visible || gallery.moving
+                  paused: !root.visible || collectionsPanel.visible || viewer.visible || wallpaperSettings.visible || settings.visible || gallery.moving
                     || card.y + card.height <= gallery.contentY || card.y >= gallery.contentY + gallery.height
                   videoUrl: card.modelData.kind === "video" && card.modelData.file && !card.modelData.missing
                     ? Commons.Util.fileUrl(card.modelData.file) : ""
@@ -723,18 +736,27 @@ FloatingWindow {
 
                 RowLayout {
                   id: sceneActions
-                  visible: !root.online && card.local && card.modelData.kind === "scene"
+                  visible: card.local && ["scene", "video"].includes(card.modelData.kind)
                   anchors.top: parent.top
                   anchors.right: parent.right
                   anchors.margins: Commons.Style.space(8)
                   spacing: Commons.Style.space(6)
                   z: 2
                   OverlayButton {
+                    text: card.modelData.renderSettings ? card.modelData.renderSettings.fps + " FPS" : "⚙"
+                    tooltipText: root.translations.t("wallpaperSettings")
+                    Accessible.name: tooltipText
+                    enabled: !root.settingsBusy && !root.applying && !card.modelData.missing
+                    onClicked: wallpaperSettings.open(card.modelData, root.renderFps, root.renderQuality)
+                  }
+                  OverlayButton {
+                    visible: !root.online && card.modelData.kind === "scene"
                     text: root.translations.t("optimize")
                     enabled: !root.videoBusy && !root.applying
                     onClicked: root.videoRequested("optimize", card.itemId)
                   }
                   OverlayButton {
+                    visible: !root.online && card.modelData.kind === "scene"
                     text: "ⓘ"
                     tooltipText: root.translations.t("optimizeHelp")
                     enabled: !root.videoBusy
