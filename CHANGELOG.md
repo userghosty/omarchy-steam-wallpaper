@@ -1,7 +1,49 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
 
+- Recheck fullscreen mode, theme generation and manual background changes before applying prepared automatic wallpapers.
+- Enforce schedule, theme-binding and monitor-layout priority in the backend, including when the UI has stale state.
+- Back off repeated automatic playback failures and avoid duplicate error notifications.
+- Resume Workshop downloads when staged files remain, even if the content directory already contains a nonempty package.
+- Cover interrupted downloader recovery, first-run background queries and legacy 1.8 settings with regression tests.
+
+- Verified real SteamCMD download recovery, isolated plugin installation and upgrade from 1.8.0.
+
+All features introduced in 2.0.0-beta.1 are included. Multi-monitor layouts remain experimental.
+
+## 2.0.0-beta.1
+
+### Performance and customization
+
+- Monitor wallpaper CPU, RAM, GPU and VRAM, including device-wide GPU usage where process-level readings are unavailable.
+- Run 15-second benchmarks, try reversible FPS and quality recommendations, and compare scene performance with a recorded or extracted video.
+- Record scenes, trim recordings and export loop crossfades while preserving original media.
+- Save per-wallpaper FPS and quality, edit renderer-supported author-defined scene properties, and choose Gaming, Balanced, Performance or Battery profiles with a reversible No profile mode.
+- Rotate collections with a sequential or random playlist, schedule daily wallpaper changes, and bind wallpapers to Omarchy themes.
+- Assign Workshop scenes and Workshop videos to individual monitors using linux-wallpaperengine. This feature is experimental and uses shared render settings.
+- Persist the Workshop download queue, pause state and ordering across shell restarts; skip installed items and wait for an existing SteamCMD operation.
+- Detect disabled Omarchy Background service before switching to a scene, and preserve working video playback when the service is disabled.
+
+### Setup, playback and reliability
+
+- Preview and confirm per-user SteamCMD and portable scene renderer installs. Verify archives before extraction and preserve configured paths.
+
+- Choose the starting tab and check required tools in the first-run wizard. Existing users can reopen it from the catalog header.
+
+- Check tool availability by feature from Settings or with `python plugin.py dependencies --json`.
+
+- Retry unconfirmed playback every 30 seconds when the saved wallpaper is still selected. Avoid restarting scenes during a monitor query outage and respect a manual switch during scene lookup.
+- Bound renderer IPC calls, close probe pipes after cancellation and reap video conversions when their progress channel closes. Keep the stall deadline after FFmpeg closes stdout.
+
+- Show scene export storage separately in Settings and confirm cleanup of unchanged plugin copies removed from the library.
+
+- Bound scene capture to 30 minutes and each frame to 45 seconds, including writes to a stalled FFmpeg pipe. Stop capture process groups on cancellation or failure.
+- Keep existing recordings, extracted videos and cuts when exporting again with identical settings. New copies get numbered filenames and can be imported separately.
+
+- Confirm the requested still, video or scene is actually playing on every monitor before reporting success or saving state; roll back to the previous wallpaper after a failed switch and recover after a shell restart or temporary Omarchy/OWE outage.
+- Reconcile manual external background changes without overwriting them, keep native Omarchy theme intro/loop playback working, and show translated errors for playback, missing Omarchy and missing wallpaper sources.
+- Use a plain backdrop copy for scene wallpapers so native theme intros do not conflict with the scene renderer, and recognize the portable renderer's `desktop` layer namespace.
 - Restrict FFprobe and FFmpeg to local video inputs on playback and import. Use generated clips for personal previews and video-only cache files for playback.
 - Animate visible Workshop GIFs before download. Choose automatic, hover-only or static thumbnails in Settings.
 - Refine the catalog and settings windows: readable overlay buttons on any preview, a separate title row and larger footer buttons on cards, hover feedback, an active wallpaper badge and accent border, clearer active tabs and grouped filters, resource usage chips, and settings sections with explanations for FPS, quality, gaming mode and the video cache.

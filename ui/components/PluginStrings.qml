@@ -12,6 +12,14 @@ QtObject {
   }
   readonly property var russian: systemStrings.parseCatalog(russianFile.text)
 
+  function toolName(name) {
+    if (name === "assets") return t("diagAssets")
+    if (name === "sequence") return t("diagSequence")
+    if (name === "probeFailed") return t("diagProbe")
+    if (name === "inotifywait") return "inotifywait (inotify-tools)"
+    return name
+  }
+
   function t(key) {
     if (preference === "system") return systemStrings.t(key)
     if (preference === "ru" && typeof russian[key] === "string") return russian[key]

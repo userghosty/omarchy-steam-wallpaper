@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from core.wallpaper import playback as backend
+from fake_desktop import FakeDesktop
 
 
 class PlaybackTests(unittest.TestCase):
@@ -17,13 +18,42 @@ class PlaybackTests(unittest.TestCase):
         self.original.touch()
         self.video.touch()
         self.current = str(self.original)
-        self.wallpaper = backend.Wallpaper({})
+        self.fake = FakeDesktop()
+        self.wallpaper = backend.Wallpaper({}, desktop=self.fake)
         self.wallpaper.state = self.root / "state"
         self.wallpaper.playback = self.wallpaper.state / "playback.json"
         self.wallpaper.current = lambda: self.current
-        self.wallpaper.set_background = lambda path: setattr(self, "current", str(path))
-        self.wallpaper.stop_scene = lambda: None
+        self.wallpaper.set_background = self.set_background
+        self.wallpaper.scene_active = lambda: self.fake.scene_service
+        self.wallpaper.stop_scene = self.stop_scene
         self.wallpaper.item = lambda item_id: {"kind": "video", "file": str(self.video)}
+        for name in ("poll_interval", "video_timeout", "transition_timeout",
+                     "layer_timeout", "reconcile_timeout", "background_timeout"):
+            setattr(self.wallpaper, name, 0)
+
+    def set_background(self, path):
+        self.current = str(path)
+        self.fake.set_media(self.current)
+
+    def stop_scene(self):
+        self.fake.stop_scene()
+
+    def test_benchmark_trial_rejects_stale_results_and_restores_passthrough(self):
+        from core.wallpaper import benchmark
+        player = self.wallpaper
+        player.run("apply", "123")
+        stamp = benchmark.revision(player)
+        settings = player.state / "render-settings.json"
+        settings.write_text('{"fps": 60, "quality": "full"}')
+        with patch.object(backend, "prepare_video", return_value=str(self.video)) as prepare:
+            self.assertEqual(benchmark.tune(player, stamp, ["30", "half"]), 0)
+            self.assertEqual(prepare.call_args.kwargs["settings"], {"fps": 30, "quality": "half"})
+            self.assertEqual(player.read_playback()["beforeTune"], {})
+            self.assertNotEqual(benchmark.tune(player, "stale", ["undo"]), 0)
+            self.assertEqual(benchmark.tune(player, benchmark.revision(player), ["undo"]), 0)
+            self.assertEqual(prepare.call_args.kwargs["settings"], {})
+            self.assertNotIn("beforeTune", player.read_playback())
+        self.assertEqual(json.loads(settings.read_text())["fps"], 60)
 
     def test_v2_scene_override_preserves_scene_options(self):
         self.wallpaper.state.mkdir()
@@ -32,7 +62,7 @@ class PlaybackTests(unittest.TestCase):
         self.wallpaper.scene_tools = lambda: ("renderer", "assets")
         config = {"fps": 30, "quality": "full", "options": {"fullscreen": "game"}}
         self.wallpaper.scene_config = lambda: config
-        with patch.object(self.wallpaper, "validate_scene_options"), patch.object(self.wallpaper, "start_scene"):
+        with patch.object(self.wallpaper, "validate_scene_options"), patch.object(self.wallpaper, "start_scene", side_effect=lambda *args: self.fake.start_scene()):
             self.assertEqual(self.wallpaper.run("apply", "123"), 0)
         self.assertEqual(json.loads(self.wallpaper.playback.read_text())["scene"],
                          {"fps": 60, "quality": "half", "options": {"fullscreen": "game"}})
@@ -46,7 +76,7 @@ class PlaybackTests(unittest.TestCase):
         with patch.object(backend, "prepare_video", return_value=str(self.video)) as prepare:
             for key in (local, "123", "456"):
                 self.assertEqual(self.wallpaper.run("apply", key), 0)
-                self.assertEqual(prepare.call_args.kwargs.get("settings"), values.get(key))
+                self.assertEqual(prepare.call_args.kwargs["settings"], values.get(key, {}))
 
     def test_cache_limit_after_apply_keeps_oversized_active_copy(self):
         cache = self.wallpaper.state / "video-cache"
@@ -154,14 +184,20 @@ class PlaybackTests(unittest.TestCase):
         self.wallpaper.item = lambda item_id: {"kind": "scene", "dir": f"/scene/{item_id}"}
         self.wallpaper.scene_tools = lambda: ("renderer", "assets")
         self.wallpaper.scene_config = lambda value=None: current_config if value is None else value
+
+        def start(path, renderer, assets, config=None):
+            if path == "/scene/2":
+                raise RuntimeError("startup failed")
+            self.fake.start_scene()
+
         with patch.object(self.wallpaper, "validate_scene_options") as validate, \
-             patch.object(self.wallpaper, "start_scene", side_effect=[RuntimeError("startup failed"), None]) as start:
+             patch.object(self.wallpaper, "start_scene", side_effect=start) as start_mock:
             with self.assertRaises(RuntimeError):
                 self.wallpaper.run("apply", "2")
         validate.assert_called_once_with("renderer", current_config)
-        self.assertEqual(start.call_count, 2)
-        self.assertEqual(start.call_args_list[0].args, ("/scene/2", "renderer", "assets", current_config))
-        self.assertEqual(start.call_args_list[1].args, ("/scene/1", "renderer", "assets", previous_config))
+        self.assertEqual(start_mock.call_count, 2)
+        self.assertEqual(start_mock.call_args_list[0].args, ("/scene/2", "renderer", "assets", current_config))
+        self.assertEqual(start_mock.call_args_list[1].args, ("/scene/1", "renderer", "assets", previous_config))
         self.assertEqual(self.current, str(self.original))
         self.assertEqual(json.loads(self.wallpaper.playback.read_text()), previous)
 
@@ -180,6 +216,7 @@ class PlaybackTests(unittest.TestCase):
             starts.append((path, renderer, assets, self.wallpaper.scene_config(config)))
             if len(starts) == 1:
                 raise RuntimeError("startup failed")
+            self.fake.start_scene()
 
         with patch.object(self.wallpaper, "validate_scene_options"), \
              patch.object(self.wallpaper, "start_scene", side_effect=start):
@@ -209,6 +246,7 @@ class PlaybackTests(unittest.TestCase):
             starts.append((path, renderer, assets, current_config if config is None else config))
             if len(starts) == 1:
                 raise RuntimeError("startup failed")
+            self.fake.start_scene()
 
         with patch.object(self.wallpaper, "validate_scene_options"), \
              patch.object(self.wallpaper, "start_scene", side_effect=start):
@@ -223,7 +261,7 @@ class PlaybackTests(unittest.TestCase):
         config = {"fps": 30, "quality": "half", "options": {"msaa": "x2"}}
         self.wallpaper.scene_config = lambda value=None: config if value is None else value
         with patch.object(self.wallpaper, "validate_scene_options") as validate, \
-             patch.object(self.wallpaper, "start_scene") as start:
+             patch.object(self.wallpaper, "start_scene", side_effect=lambda *args: self.fake.start_scene()) as start:
             self.assertEqual(self.wallpaper.run("apply", "123"), 0)
         validate.assert_called_once_with("renderer", config)
         start.assert_called_once_with("/scene/123", "renderer", "assets", config)

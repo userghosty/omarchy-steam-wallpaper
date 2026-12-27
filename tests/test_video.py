@@ -9,7 +9,9 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
-from core.wallpaper.video import CacheBusy, ConversionCancelled, cache_info, clean_cache, prepare_video
+from core.wallpaper.cache import cache_info, clean_cache, enforce_cache_limit, set_cache_limit
+from core.wallpaper.state import CacheBusy
+from core.wallpaper.video import ConversionCancelled, prepare_video
 
 
 class FakeProcess:
@@ -161,7 +163,7 @@ class VideoCacheTests(unittest.TestCase):
         self.state.mkdir()
         self.cache = self.state / "video-cache"
         self.cache.mkdir()
-        background = patch("core.wallpaper.video.current_background", return_value=root / "background")
+        background = patch("core.wallpaper.cache.current_background", return_value=root / "background")
         self.background = background.start()
         self.addCleanup(background.stop)
 
@@ -233,7 +235,6 @@ class VideoCacheTests(unittest.TestCase):
         self.assertEqual(info["freedFiles"], 2)
 
     def test_limit_protects_imported_copy_and_skips_unlimited_cache(self):
-        from core.wallpaper.video import enforce_cache_limit, set_cache_limit
         source = self.add("a" * 64 + ".mp4", 1)
         with source.open("r+b") as file:
             file.truncate(513 * 1024 * 1024)

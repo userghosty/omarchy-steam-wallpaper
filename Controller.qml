@@ -14,30 +14,32 @@ Item {
   readonly property string python: Quickshell.env("LWM_PYTHON") || "python"
   readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("plugin.py")).replace(/^file:\/\//, ""))
   property var sceneOptions: ({fullscreen:"pause", battery:"continue", post:"default", shadows:"default", volumetrics:"default", msaa:"default"})
+  property var profileBefore: null
+  property bool renderConfigured: false
   property string renderFps: "30"
   property string previewMode: "always"
+  property string mouseScroll: "1"
+  property string touchpadScroll: "1"
   property string renderQuality: "full"
   property bool catalogOpen: false
+  property var diagnostics: ({})
   property string missingDependencies: ""
+  property bool monitorLayoutActive: false
   property string activeId: ""
+  property bool recoveryPending: false
   property string applyMessage: ""
   property string applyId: ""
   property string applyStage: ""
   property string applyProgress: ""
-  property int cacheLimit: 0
-  property double cacheBytes: 0
-  property string cacheSize: "0 B"
-  property int cacheFiles: 0
-  property bool cacheActive: false
-  property string cacheMessage: ""
-  property string cacheFreed: ""
-  property bool cacheClearing: false
-  property bool cacheRefreshPending: false
   property bool listFailed: false
   property bool listRefreshPending: false
   property bool listRefreshInFlight: false
   property string listError: "libraryError"
   property var wallpapers: []
+  property var automaticFailures: ({})
+  property var themeBinding: ({})
+  property var schedule: ({})
+  property var playlist: ({})
   property var groups: []
   property bool groupsFailed: false
   property var favorites: []
@@ -65,11 +67,20 @@ Item {
   property string steamSessionStamp: ""
   readonly property var catalogRows: results.map(item => {
     const local = wallpapers.find(entry => entry.workshopId === item.workshopId)
-    return { workshopId: item.workshopId, title: item.title, thumb: item.thumb,
+    return { workshopId: item.workshopId, title: local ? local.title : item.title, originalTitle: local ? local.originalTitle : "", thumb: item.thumb,
       renderSettings: local?.renderSettings, remote: true, downloaded: !!local, file: local ? local.file : "", kind: local ? local.kind : "" }
   })
 
-  function close() { catalogOpen = false }
+  function close() {
+    catalogOpen = false
+    if (!setup.initial) setup.hide()
+  }
+
+  function checkTools() {
+    if (diagnosticProc.running) return
+    diagnostics = ({})
+    diagnosticProc.running = true
+  }
 
   function openCatalog() {
     catalogOpen = true
@@ -82,7 +93,7 @@ Item {
     settingsReadProc.running = true
     dependenciesProc.running = true
     refreshLibrary()
-    refreshCache()
+    videoStorage.refreshCache()
     steamSessionProc.running = true
     statusProc.running = true
     if (online && !results.length) browse(searchTerm, page)
@@ -103,8 +114,91 @@ Item {
     }
   }
 
+  Process {
+    id: themeBindingProc
+    running: root.omarchy
+    command: [root.python, root.script, "theme-bindings"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.themeBinding = JSON.parse(text) }
+        catch (_) { root.applyMessage = "configError" }
+      }
+    }
+    onExited: code => { if (code !== 0) root.applyMessage = "configError" }
+  }
+  Timer {
+    interval: 5000
+    running: root.omarchy
+    repeat: true
+    onTriggered: {
+      if (themeBindingProc.running || applyProc.running || fullscreenProc.running || catalog.benchmarkSwitching || videoProc.running) return
+      if (root.themeBinding.pending) root.run("theme-tick", "")
+      else {
+        themeBindingProc.command = [root.python, root.script, "theme-bindings"]
+        themeBindingProc.running = true
+      }
+    }
+  }
+  Process {
+    id: scheduleProc
+    running: true
+    command: [root.python, root.script, "schedule"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.schedule = JSON.parse(text) }
+        catch (_) { root.applyMessage = "configError" }
+      }
+    }
+    onExited: code => { if (code !== 0) root.applyMessage = "configError" }
+  }
+  Timer {
+    interval: 15000
+    running: !!root.schedule.enabled
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: {
+      if (root.scheduleDue() && !root.monitorLayoutActive && !root.themeBinding.pending && !applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running && !scheduleProc.running)
+        root.run("schedule-tick", "")
+    }
+  }
+  function scheduleDue() {
+    const times = Object.keys(schedule.entries || {}).sort()
+    if (!times.length) return false
+    const now = new Date()
+    const eligible = times.filter(time => time <= Qt.formatDateTime(now, "HH:mm"))
+    const time = eligible.length ? eligible[eligible.length - 1] : times[times.length - 1]
+    if (!eligible.length) now.setDate(now.getDate() - 1)
+    return Qt.formatDate(now, "yyyy-MM-dd") + "T" + time !== schedule.last
+  }
+
+  Process {
+    id: playlistProc
+    running: true
+    command: [root.python, root.script, "playlist"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.playlist = JSON.parse(text); if (root.playlist.name && !root.schedule.enabled) playlistTimer.restart() }
+        catch (_) { root.applyMessage = "configError" }
+      }
+    }
+    onExited: code => { if (code !== 0) root.applyMessage = "configError" }
+  }
+
+  Timer {
+    id: playlistTimer
+    interval: root.playlist.start ? 15000 : Math.max(1, root.playlist.minutes || 1) * 60000
+    running: !!root.playlist.name && !root.schedule.enabled
+    repeat: true
+    onTriggered: {
+      if (!root.monitorLayoutActive && !root.themeBinding.pending && !applyProc.running && !fullscreenProc.running && !catalog.benchmarkSwitching && !videoProc.running)
+        root.run("playlist-tick", "")
+    }
+  }
+
   function run(action, id) {
     if (applyProc.running) return
+    if ((automaticFailures[action]?.retryAt || 0) > Date.now()) return
+    if (action !== "playlist-tick" && playlistTimer.running) playlistTimer.restart()
     applyMessage = ""
     applyStage = ""
     applyProgress = ""
@@ -120,36 +214,6 @@ Item {
     applyStage = ""
     applyProgress = ""
     applyMessage = "cancelled"
-  }
-
-  function formatBytes(value) {
-    if (!value || value <= 0) return "0 B"
-    const units = ["B", "KiB", "MiB", "GiB", "TiB"]
-    let amount = Number(value)
-    let unit = 0
-    while (amount >= 1024 && unit < units.length - 1) {
-      amount /= 1024
-      unit++
-    }
-    return amount.toFixed(unit === 0 || amount >= 10 ? 0 : 1) + " " + units[unit]
-  }
-
-  function refreshCache() {
-    if (cacheProc.running) {
-      cacheRefreshPending = true
-      return
-    }
-    cacheClearing = false
-    cacheProc.command = [root.python, root.script, "video-cache"]
-    cacheProc.running = true
-  }
-
-  function clearCache() {
-    if (cacheProc.running || applyProc.running) return
-    cacheClearing = true
-    cacheMessage = ""
-    cacheProc.command = [root.python, root.script, "video-cache", "clean"]
-    cacheProc.running = true
   }
 
   function browse(query, targetPage) {
@@ -172,9 +236,44 @@ Item {
     if (!online) refreshLibrary()
   }
 
+  Components.VideoStorage {
+    id: videoStorage
+    script: root.script
+  }
+
+  Components.QueueStorage {
+    id: queueStorage
+    script: root.script
+    onLoaded: data => {
+      if (root.downloadMessage === "queueWaiting" && data.jobs[0]?.itemId !== root.downloadId) {
+        root.downloadMessage = ""
+        root.downloadId = ""
+        root.refreshLibrary()
+      }
+      downloadQueue.restore(data)
+    }
+    onFailed: {
+      root.downloadFailed = true
+      root.downloadMessage = "queueError"
+    }
+  }
+
   Components.DownloadQueue {
     id: downloadQueue
+    storage: queueStorage
+    onPauseRestored: (itemId, code) => {
+      root.downloadId = itemId
+      root.showDownloadResult(code)
+    }
     onStartRequested: itemId => root.startDownload(itemId)
+  }
+
+  function showDownloadResult(code) {
+    const messages = ["downloadedOk", "downloadError", "unsupported", "signinNeeded", "noLicense", "steamcmdMissing", "downloadError", "downloadError", "queueWaiting", "configError"]
+    downloadProgress = ""
+    downloadFailed = code !== 0 && code !== 8
+    downloadNeedsSignin = code === 3 || code === 4
+    downloadMessage = messages[code] || "downloadError"
   }
 
   function startDownload(id) {
@@ -184,7 +283,7 @@ Item {
     downloadId = id
     downloadProgress = ""
     downloadMessage = "checkingLicense"
-    downloadProc.command = [root.python, script, "download", id]
+    downloadProc.command = [root.python, script, "download-queued", id]
     downloadProc.running = true
   }
 
@@ -202,30 +301,88 @@ Item {
 
   Components.PluginStrings { id: widgetStrings }
 
+  function start() { setup.start() }
+
+  Components.SetupWindow {
+    id: setup
+    script: root.script
+    strings: widgetStrings
+    diagnostics: root.diagnostics
+    checkingTools: diagnosticProc.running
+    transientParent: root.catalogOpen ? catalog.contentItem.Window.window : null
+    onCheckTools: root.checkTools()
+    onChosen: function(tab) {
+      if (tab) {
+        catalog.selection = ""
+        root.personalOnly = tab === "personal"
+        root.favoritesOnly = false
+        root.historyOnly = false
+        root.online = tab === "catalog"
+      }
+      root.openCatalog()
+    }
+  }
+
   Components.CatalogWindow {
     id: catalog
-    pluginScript: root.script
-    python: root.python
-    onLibraryMetadataChanged: root.refreshLibrary()
     title: root.standalone ? "Linux Live Wallpaper Manager" : "Steam Workshop Wallpaper"
     standalone: root.standalone
     onToggleRequested: root.run("toggle", "")
+    onBenchmarkFinished: { statusProc.running = true; root.scheduleFullscreen(); videoStorage.refreshCache() }
     translations: widgetStrings
+    pluginScript: root.script
+    onLibraryMetadataChanged: root.refreshLibrary()
+    onTrimRequested: (key, start, end, fade) => {
+      if (videoProc.running) return
+      catalog.optimizedId = ""
+      catalog.optimizationMessage = "trimming"
+      videoProc.command = [root.python, root.script, "trim-video", key, String(start), String(end), String(fade)]
+      videoProc.running = true
+    }
     onLanguageRequested: function(language) {
       languageProc.command = [root.python, root.script, "language", language]
       languageProc.running = true
+    }
+    monitorLayoutActive: root.monitorLayoutActive
+    onMonitorLayoutRequested: layout => root.run("monitor-layout-apply", JSON.stringify(layout))
+    themeBinding: root.themeBinding
+    themeBindingBusy: themeBindingProc.running
+    onThemeBindingRequested: args => {
+      if (themeBindingProc.running) return
+      themeBindingProc.command = [root.python, root.script, "theme-bindings"].concat(args)
+      themeBindingProc.running = true
+    }
+    schedule: root.schedule
+    onScheduleRequested: args => {
+      if (scheduleProc.running) return
+      scheduleProc.command = [root.python, root.script, "schedule"].concat(args)
+      scheduleProc.running = true
+    }
+    playlist: root.playlist
+    onPlaylistRequested: args => {
+      if (playlistProc.running) return
+      playlistProc.command = [root.python, root.script, "playlist"].concat(args)
+      playlistProc.running = true
     }
     groups: root.groups
     groupsBusy: groupsProc.running
     groupsFailed: root.groupsFailed
     onGroupsRequested: args => root.updateGroups(args)
     previewMode: root.previewMode
+    mouseScroll: root.mouseScroll
+    touchpadScroll: root.touchpadScroll
+    onScrollSettingsRequested: (mouse, touchpad) => {
+      scrollProc.command = [root.python, root.script, "scroll-speed", mouse, touchpad]
+      scrollProc.running = true
+    }
     onPreviewModeRequested: function(mode) {
       previewProc.command = [root.python, root.script, "preview-mode", mode]
       previewProc.running = true
     }
-    settingsBusy: languageProc.running || previewProc.running || optionsReadProc.running || optionsSaveProc.running || settingsReadProc.running || settingsSaveProc.running
+    settingsBusy: scrollProc.running || languageProc.running || previewProc.running || optionsReadProc.running || settingsReadProc.running || settingsSaveProc.running
     sceneOptions: root.sceneOptions
+    profileBefore: root.profileBefore
+    renderConfigured: root.renderConfigured
     renderFps: root.renderFps
     renderQuality: root.renderQuality
     visible: root.catalogOpen
@@ -251,14 +408,7 @@ Item {
     applyId: root.applyId
     applyStage: root.applyStage
     applyProgress: root.applyProgress
-    cacheLimit: root.cacheLimit
-    cacheOverLimit: root.cacheLimit > 0 && root.cacheBytes > root.cacheLimit * 1024 * 1024
-    cacheSize: root.cacheSize
-    cacheFiles: root.cacheFiles
-    cacheActive: root.cacheActive
-    cacheMessage: root.cacheMessage
-    cacheFreed: root.cacheFreed
-    cacheBusy: cacheProc.running
+    storage: videoStorage
     downloading: downloadQueue.running
     jobs: downloadQueue.jobs
     queuePaused: downloadQueue.paused
@@ -282,48 +432,45 @@ Item {
     libraryFailed: root.listFailed
     catalogBusy: catalogProc.running
     catalogPartial: root.catalogPartial
+    diagnostics: root.diagnostics
+    checkingTools: diagnosticProc.running
+    onCheckTools: root.checkTools()
+    onSetupRequested: setup.open(false)
     missingDependencies: root.missingDependencies
-    statusMessage: root.applyMessage || root.cacheMessage || (applyProc.running
+    statusMessage: root.applyMessage || videoStorage.cacheMessage || (applyProc.running
       ? (root.applyStage === "converting" ? "converting" : "switching")
       : root.openedStore ? "subscribe" : root.online
       ? (catalogProc.running ? "catalogLoading" : root.catalogFailed ? "catalogError" : !root.results.length ? "noResults" : "")
       : (listProc.running ? "loading" : root.listFailed ? root.listError : !root.wallpapers.length ? "empty" : ""))
     statusWarning: root.applyMessage !== "" ||
-      (root.cacheMessage !== "" && root.cacheMessage !== "cacheCleared" && root.cacheMessage !== "cacheAlreadyEmpty") ||
+      videoStorage.cacheWarning ||
       (root.online ? root.catalogFailed : root.listFailed)
 
     onVisibleChanged: {
       if (!visible) root.close()
     }
-    onSceneOptionsRequested: function(options) {
-      optionsSaveProc.command = [root.python, root.script, "scene-options", JSON.stringify(options)]
-      optionsSaveProc.running = true
-    }
-    onRenderSettingsRequested: function(fps, quality) {
-      settingsSaveProc.command = [root.python, root.script, "render-settings", fps, quality]
+    onPlaybackRequested: data => {
+      settingsSaveProc.command = [root.python, root.script, "save-playback", JSON.stringify(data)]
       settingsSaveProc.running = true
     }
     onCloseRequested: root.close()
     onCancelRequested: root.cancelApply()
-    onClearCacheRequested: root.clearCache()
-    onCacheLimitRequested: function(limit) {
-      cacheProc.command = [root.python, root.script, "video-cache", "limit", String(limit)]
-      cacheProc.running = true
-    }
     onPersonalTabRequested: {
       root.personalOnly = true
       root.historyOnly = false
       root.favoritesOnly = false
       root.showCatalog(false)
     }
+    onCancelCapture: if (videoProc.running && videoProc.command[2] === "record-scene") videoProc.signal(15)
     onVideoRequested: function(action, value) {
       if (videoProc.running) return
       root.applyMessage = ""
-      if (action === "optimize") {
+      if (action === "optimize" || action === "record-scene") {
         catalog.optimizedId = ""
-        catalog.optimizationMessage = "optimizing"
+        catalog.optimizationMessage = action === "record-scene" ? "recordingScene" : "optimizing"
       }
-      videoProc.command = [root.python, root.script, action, value]
+      catalog.captureProgress = 0
+      videoProc.command = [root.python, root.script, action, value].concat(action === "record-scene" ? catalog.captureArgs : [])
       videoProc.running = true
     }
     onTabRequested: function(online) {
@@ -403,18 +550,6 @@ Item {
   }
 
   Process {
-    id: optionsSaveProc
-    onRunningChanged: if (!running) fullscreenDelay.restart()
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try { root.sceneOptions = JSON.parse(text) }
-        catch (e) { root.applyMessage = "configError" }
-      }
-    }
-    onExited: function(code) { if (code !== 0) root.applyMessage = "configError" }
-  }
-
-  Process {
     id: languageProc
     running: true
     command: [root.python, root.script, "language"]
@@ -423,6 +558,18 @@ Item {
       const language = languageOut.text.trim()
       if (code === 0 && ["system", "en", "ru"].includes(language)) widgetStrings.preference = language
       else root.applyMessage = "configError"
+    }
+  }
+
+  Process {
+    id: scrollProc
+    running: true
+    command: [root.python, root.script, "scroll-speed"]
+    stdout: StdioCollector { id: scrollOut }
+    onExited: function(code) {
+      if (code !== 0) { root.applyMessage = "configError"; return }
+      try { const data = JSON.parse(scrollOut.text); root.mouseScroll = data.mouse; root.touchpadScroll = data.touchpad }
+      catch (_) { root.applyMessage = "configError" }
     }
   }
 
@@ -443,7 +590,13 @@ Item {
     command: [root.python, root.script, "render-settings"]
     stdout: StdioCollector {
       onStreamFinished: {
-        try { const data = JSON.parse(text); root.renderFps = String(data.fps); root.renderQuality = data.quality }
+        try {
+          const data = JSON.parse(text)
+          root.renderFps = String(data.fps)
+          root.renderQuality = data.quality
+          root.renderConfigured = !!data.configured
+          root.profileBefore = data.before || null
+        }
         catch (e) { root.applyMessage = "configError" }
       }
     }
@@ -454,42 +607,13 @@ Item {
     onExited: function(code) {
       if (code !== 0) root.applyMessage = "configError"
       else {
-        root.renderFps = command[3]
-        root.renderQuality = command[4]
-      }
-    }
-  }
-
-  Process {
-    id: cacheProc
-    stdout: StdioCollector { id: cacheOut }
-    onExited: function(code) {
-      const clearing = root.cacheClearing
-      root.cacheClearing = false
-      if (code !== 0) {
-        root.cacheMessage = code === 8 ? "cacheBusy" : "cacheError"
-      } else {
-        let data
-        try {
-          data = JSON.parse(cacheOut.text)
-          root.cacheLimit = Number(data.limitMiB) || 0
-          root.cacheBytes = Number(data.bytes) || 0
-          root.cacheFiles = Number(data.files) || 0
-          root.cacheActive = !!data.active
-          root.cacheSize = root.formatBytes(root.cacheBytes)
-          if (clearing) {
-            root.cacheFreed = root.formatBytes(Number(data.freedBytes) || 0)
-            root.cacheMessage = (Number(data.freedFiles) || 0) > 0 ? "cacheCleared" : "cacheAlreadyEmpty"
-          } else {
-            root.cacheMessage = ""
-          }
-        } catch (_) {
-          root.cacheMessage = "cacheError"
-        }
-      }
-      if (root.cacheRefreshPending) {
-        root.cacheRefreshPending = false
-        root.refreshCache()
+        const data = JSON.parse(command[3])
+        root.renderConfigured = data.configured
+        root.renderFps = data.fps
+        root.renderQuality = data.quality
+        root.profileBefore = data.before
+        root.sceneOptions = data.options
+        root.scheduleFullscreen()
       }
     }
   }
@@ -504,6 +628,23 @@ Item {
       }
       try { root.favorites = JSON.parse(favoritesOut.text) }
       catch (_) { root.applyMessage = "favoritesError" }
+    }
+  }
+
+  Process {
+    id: diagnosticProc
+    command: root.standalone ? [root.python, root.script, "dependencies", "--json"] : ["/bin/sh", "-c", 'command -v python >/dev/null 2>&1 || exit 127; exec python "$1" dependencies --json', "steam-wallpaper", root.script]
+    stdout: StdioCollector { id: diagnosticOut }
+    onExited: function(code) {
+      if (code !== 0) {
+        root.diagnostics = { error: code === 9 ? "configError" : code === 127 ? "diagPython" : "diagError" }
+        return
+      }
+      try {
+        root.diagnostics = JSON.parse(diagnosticOut.text)
+      } catch (_) {
+        root.diagnostics = { error: "diagError" }
+      }
     }
   }
 
@@ -528,11 +669,23 @@ Item {
 
   Process {
     id: videoProc
+    stderr: SplitParser {
+      onRead: function(line) {
+        if (line.startsWith("capture:")) catalog.captureProgress = Number(line.slice(8))
+      }
+    }
     stdout: StdioCollector { id: videoResult }
     onExited: function(code) {
-      if (command[2] === "optimize") {
+      if (command[2] === "trim-video") {
         catalog.optimizedId = code === 0 ? videoResult.text.trim() : ""
-        catalog.optimizationMessage = code === 0 ? "optimizedReady" : code === 2 ? "noEmbeddedVideo" : "optimizationFailed"
+        catalog.optimizationMessage = code === 0 ? "optimizedReady" : "trimFailed"
+        if (!code) root.refreshLibrary()
+        return
+      }
+      if (command[2] === "optimize" || command[2] === "record-scene") {
+        catalog.optimizedId = code === 0 ? videoResult.text.trim() : ""
+        if (!code && command[2] === "record-scene") catalog.pendingRecording = catalog.optimizedId
+        catalog.optimizationMessage = code === 0 ? "optimizedReady" : code === 11 ? "captureCancelled" : command[2] === "record-scene" ? "recordFailed" : code === 2 ? "noEmbeddedVideo" : "optimizationFailed"
         if (code === 0) root.refreshLibrary()
         return
       }
@@ -620,36 +773,49 @@ Item {
       }
     }
     onExited: function(code) {
-      const messages = ["downloadedOk", "downloadError", "unsupported", "signinNeeded", "noLicense", "steamcmdMissing", "downloadError", "downloadError", "steamcmdBusy", "configError"]
-      root.downloadProgress = ""
-      root.downloadFailed = code !== 0
-      root.downloadNeedsSignin = code === 3 || code === 4
-      root.downloadMessage = messages[code] || "downloadError"
+      root.showDownloadResult(code)
       downloadQueue.finish(code)
+      if (code === 8) return
       if (code === 0 || code === 2) root.refreshLibrary()
       if (!root.catalogOpen)
         Quickshell.execDetached([root.omarchy ? "omarchy-notification-send" : "notify-send", "Steam Workshop", widgetStrings.t(root.downloadMessage)])
     }
   }
 
+  property bool fullscreenPending: false
+  property int fullscreenRetries: 0
+
+  function scheduleFullscreen() {
+    fullscreenRetries = 0
+    fullscreenDelay.interval = 250
+    fullscreenDelay.restart()
+  }
+
   Process {
     id: fullscreenProc
     command: [root.python, root.script, "fullscreen-sync"]
     onExited: function(code) {
-      if (code === 8) fullscreenDelay.restart()
-      else if (code !== 0) root.applyMessage = "fullscreenError"
-      else {
-        if (root.applyMessage === "fullscreenError") root.applyMessage = ""
-        if (root.standalone && !statusProc.running) statusProc.running = true
+      if (root.standalone && !statusProc.running) statusProc.running = true
+      if (root.fullscreenPending) {
+        root.fullscreenPending = false
+        root.scheduleFullscreen()
+        return
       }
+      if ([8, 14, 15].includes(code) && root.fullscreenRetries < 3) {
+        fullscreenDelay.interval = 500 * (1 << root.fullscreenRetries++)
+        fullscreenDelay.restart()
+      } else if (code !== 0) root.applyMessage = "fullscreenError"
+      else if (root.applyMessage === "fullscreenError") root.applyMessage = ""
     }
   }
 
   Connections {
     target: Hyprland
     function onRawEvent(event) {
-      if (event && ["fullscreen", "workspace", "workspacev2", "movewindowv2", "monitorremoved", "monitoradded", "activespecial", "closewindow", "openwindow"].includes(event.name))
-        fullscreenDelay.restart()
+      if (event && ["fullscreen", "workspace", "workspacev2", "movewindowv2", "closewindow",
+          "moveworkspacev2", "activespecial", "activespecialv2", "monitorremoved",
+          "monitoradded", "monitoraddedv2", "configreloaded"].includes(event.name))
+        root.scheduleFullscreen()
     }
   }
 
@@ -658,7 +824,10 @@ Item {
     interval: 650
     running: true
     onTriggered: {
-      if (fullscreenProc.running || applyProc.running) restart()
+      // applyProc schedules a fresh snapshot on exit. Coalesce events while
+      // fullscreen-sync is working instead of polling for lock release.
+      if (applyProc.running || catalog.benchmarkSwitching) return
+      if (fullscreenProc.running) root.fullscreenPending = true
       else fullscreenProc.running = true
     }
   }
@@ -691,7 +860,9 @@ Item {
       onStreamFinished: {
         try {
           const status = JSON.parse(text)
+          root.monitorLayoutActive = !!status.monitorLayout
           root.activeId = status.active
+          root.recoveryPending = !!status.retry
           if (root.historyIds.join(",") !== status.history.join(","))
             root.historyIds = status.history
         } catch (_) {
@@ -705,11 +876,11 @@ Item {
   }
 
   Timer {
-    interval: 10000
+    interval: root.recoveryPending ? 30000 : 10000
     repeat: true
-    running: root.activeId !== ""
+    running: root.activeId !== "" || root.recoveryPending
     onTriggered: {
-      if (!statusProc.running && !applyProc.running) statusProc.running = true
+      if (!statusProc.running && !applyProc.running && !catalog.benchmarkSwitching) statusProc.running = true
     }
   }
 
@@ -724,17 +895,42 @@ Item {
       }
     }
     onExited: function(code) {
+      if (command[2] === "schedule-tick" && !scheduleProc.running) {
+        scheduleProc.command = [root.python, root.script, "schedule"]
+        scheduleProc.running = true
+      }
+      if (command[2] === "playlist-tick" && !playlistProc.running) {
+        playlistProc.command = [root.python, root.script, "playlist"]
+        playlistProc.running = true
+      }
+      if (command[2] === "theme-tick" && !themeBindingProc.running) {
+        themeBindingProc.command = [root.python, root.script, "theme-bindings"]
+        themeBindingProc.running = true
+      }
       root.applyStage = ""
       root.applyProgress = ""
       root.applyId = ""
-      fullscreenDelay.restart()
-      root.applyMessage = code === 0 ? "" : code === 2 ? "unsupported"
+      root.scheduleFullscreen()
+      const action = command[2]
+      const automatic = ["playlist-tick", "schedule-tick", "theme-tick"].includes(action)
+      const repeatedFailure = automatic && root.automaticFailures[action]?.code === code
+      if (automatic) {
+        const failures = Object.assign({}, root.automaticFailures)
+        if (code && code !== 8)
+          failures[action] = {code: code, retryAt: Date.now() + 60000}
+        else
+          delete failures[action]
+        root.automaticFailures = failures
+      }
+      root.applyMessage = code === 0 || (automatic && code === 8) ? "" : code === 2 ? "unsupported"
         : code === 6 ? "rendererMissing" : code === 7 ? "chooseWallpaper" : code === 9 ? "configError"
         : code === 10 ? "rendererOptionsUnsupported" : code === 11 ? "cancelled"
-        : code === 12 ? "videoTimeout" : code === 13 ? "favoritesEmpty" : "error"
+        : code === 12 ? "videoTimeout" : code === 13 ? "favoritesEmpty"
+        : code === 14 ? "playbackFailed" : code === 15 ? "omarchyUnavailable"
+        : code === 16 ? "wallpaperMissing" : code === 17 ? "backgroundDisabled" : "error"
       statusProc.running = true
-      root.refreshCache()
-      if (root.applyMessage && !root.catalogOpen)
+      videoStorage.refreshCache()
+      if (root.applyMessage && !root.catalogOpen && !repeatedFailure)
         Quickshell.execDetached([root.omarchy ? "omarchy-notification-send" : "notify-send", "Steam Workshop", widgetStrings.t(root.applyMessage)])
     }
   }
@@ -745,9 +941,9 @@ Item {
     command: ["inotifywait", "-qm", "-e", "moved_to,create", "--format", "%f", root.backgroundDir]
     stdout: SplitParser {
       onRead: function(filename) {
-        if (filename === "background" && !applyProc.running) {
+        if (filename === "background" && !applyProc.running && !catalog.benchmarkSwitching) {
           statusProc.running = true
-          if (!fullscreenProc.running) fullscreenDelay.restart()
+          if (!fullscreenProc.running) root.scheduleFullscreen()
         }
       }
     }
@@ -760,7 +956,7 @@ Item {
     onTriggered: {
       if (!backgroundWatcher.running) {
         backgroundWatcher.running = true
-        if (!statusProc.running && !applyProc.running) statusProc.running = true
+        if (!statusProc.running && !applyProc.running && !catalog.benchmarkSwitching) statusProc.running = true
       }
     }
   }

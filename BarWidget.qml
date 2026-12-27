@@ -38,7 +38,7 @@ Ui.BarWidget {
       if (button === Qt.MiddleButton) controller.run("random-favorite", "")
       if (button === Qt.RightButton) {
         if (controller.catalogOpen) controller.close()
-        else controller.openCatalog()
+        else controller.start()
       }
     }
   }

@@ -10,9 +10,20 @@ import qs.Ui
 
 FloatingWindow {
   id: root
+  property bool standalone: false
+  signal toggleRequested()
   title: "Steam Workshop Wallpaper"
   color: Commons.Color.background
+  property bool monitorLayoutActive: false
+  signal monitorLayoutRequested(var layout)
   property var ownerScreen: null
+  property var themeBinding: ({})
+  property bool themeBindingBusy: false
+  signal themeBindingRequested(var args)
+  property var schedule: ({})
+  signal scheduleRequested(var args)
+  property var playlist: ({})
+  signal playlistRequested(var args)
   property var groups: []
   property bool groupsBusy: false
   property bool groupsFailed: false
@@ -21,57 +32,27 @@ FloatingWindow {
   signal groupsRequested(var args)
   onGroupChanged: if (!group) selection = ""
   onSelectionChanged: resetScroll()
-  property string previewVideo: ""
-  property string previewImage: ""
-
-  function openPreview(video, image) {
-    previewVideo = video
-    previewImage = image
-    viewer.showFullScreen()
-    viewer.requestActivate()
-  }
 
   onVisibleChanged: {
     if (!visible) {
+      monitorLayout.hide()
       viewer.hide()
+      benchmark.hide()
       settings.hide()
+      optimizer.hide()
+      editor.hide()
+      renameDialog.hide()
       wallpaperSettings.hide()
       collectionsPanel.visible = false
     }
   }
 
-  Window {
+  PreviewWindow {
     id: viewer
     title: root.title
-    color: Commons.Color.background
-    flags: Qt.Window | Qt.FramelessWindowHint
-    visible: false
-
-    Loader {
-      anchors.fill: parent
-      active: viewer.visible
-      sourceComponent: PreviewMedia {
-        videoUrl: root.previewVideo
-        imageUrl: root.previewImage
-      }
-    }
-
-    MouseArea {
-      anchors.fill: parent
-      cursorShape: Qt.PointingHandCursor
-      onClicked: viewer.hide()
-    }
-    Shortcut { sequence: "Escape"; onActivated: viewer.hide() }
-    Button {
-      anchors.top: parent.top
-      anchors.right: parent.right
-      anchors.margins: Commons.Style.space(16)
-      text: "×"
-      bordered: true
-      tooltipText: root.translations.t("close")
-      onClicked: viewer.hide()
-    }
+    strings: root.translations
   }
+
   implicitWidth: Math.min(Commons.Style.space(1100), ownerScreen ? ownerScreen.width - Commons.Style.space(36) : Infinity)
   implicitHeight: Math.min(Commons.Style.space(760), ownerScreen ? ownerScreen.height - Commons.Style.space(72) : Infinity)
   // Hyprland floats fixed-size windows without a user window rule.
@@ -80,8 +61,13 @@ FloatingWindow {
 
   property bool settingsBusy: false
   property var sceneOptions: ({})
+  property var profileBefore: null
+  property bool renderConfigured: false
   property string renderFps: "30"
   property string previewMode: "always"
+  property string mouseScroll: "1"
+  property string touchpadScroll: "1"
+  signal scrollSettingsRequested(string mouse, string touchpad)
   signal previewModeRequested(string mode)
   property string renderQuality: "full"
   property bool online: true
@@ -107,14 +93,12 @@ FloatingWindow {
   property string applyId: ""
   property string applyStage: ""
   property string applyProgress: ""
-  property int cacheLimit: 0
-  property bool cacheOverLimit: false
-  property string cacheSize: "0 B"
-  property int cacheFiles: 0
-  property bool cacheActive: false
-  property string cacheMessage: ""
-  property string cacheFreed: ""
-  property bool cacheBusy: false
+  // Quickshell can load the widget and catalog under separate QML module URLs.
+  required property var storage
+  property var diagnostics: ({})
+  property bool checkingTools: false
+  signal checkTools()
+  signal setupRequested()
   property bool downloading: false
   property var jobs: []
   property bool queuePaused: false
@@ -141,14 +125,9 @@ FloatingWindow {
   property string statusMessage: ""
   property bool statusWarning: false
 
-  signal sceneOptionsRequested(var options)
-  signal renderSettingsRequested(string fps, string quality)
-  property bool standalone: false
-  signal toggleRequested()
+  signal playbackRequested(var data)
   signal closeRequested()
   signal cancelRequested()
-  signal cacheLimitRequested(int limit)
-  signal clearCacheRequested()
   signal tabRequested(bool online)
   signal favoritesTabRequested()
   signal personalTabRequested()
@@ -184,7 +163,7 @@ FloatingWindow {
   readonly property var rows: online ? catalogRows : libraryRows.filter(item =>
     (!favoritesOnly || favorites.includes(item.workshopId)) &&
     (typeFilter === "all" || item.kind === typeFilter) &&
-    (linkId ? item.workshopId === linkId : item.title.toLowerCase().includes(query.toLowerCase())))
+    (linkId ? item.workshopId === linkId : [item.title, item.originalTitle].some(t => t && t.toLowerCase().includes(query.toLowerCase()))))
 
   function workshopId(value) {
     if (/^[0-9]{1,20}$/.test(value)) return value
@@ -200,7 +179,7 @@ FloatingWindow {
 
   function statusText() {
     return root.statusMessage === "cacheCleared"
-      ? root.translations.t("cacheCleared").arg(root.cacheFreed)
+      ? root.translations.t("cacheCleared").arg(root.storage.cacheFreed)
       : root.statusMessage ? root.translations.t(root.statusMessage) : ""
   }
 
@@ -230,39 +209,100 @@ FloatingWindow {
     }
   }
 
-  required property string pluginScript
-  required property string python
+  property int captureProgress: 0
+  signal cancelCapture()
+  readonly property var captureArgs: [optimizer.resolution, optimizer.rate, optimizer.duration, optimizer.quality]
   signal libraryMetadataChanged()
 
+  MonitorLayoutWindow {
+    id: monitorLayout
+    strings: root.translations
+    script: root.pluginScript
+    wallpapers: root.wallpapers
+    layoutActive: root.monitorLayoutActive
+    onApplyRequested: layout => root.monitorLayoutRequested(layout)
+  }
   WallpaperSettingsWindow {
+    themeBinding: root.themeBinding
+    themeBindingBusy: root.themeBindingBusy
+    onThemeBindingRequested: args => root.themeBindingRequested(args)
     id: wallpaperSettings
     strings: root.translations
     script: root.pluginScript
-    python: root.python
     onSaved: root.libraryMetadataChanged()
+  }
+
+  RenameWindow {
+    id: renameDialog
+    strings: root.translations
+    script: root.pluginScript
+    onSaved: root.libraryMetadataChanged()
+  }
+
+  required property string pluginScript
+  property string pendingRecording: ""
+  signal trimRequested(string key, int start, int end, int fade)
+  onWallpapersChanged: {
+    if (!pendingRecording) return
+    const item = wallpapers.find(row => row.workshopId === pendingRecording && row.recordingUrl)
+    if (item) {
+      pendingRecording = ""
+      if (visible && !videoBusy) editor.open(item)
+    }
+  }
+  TrimWindow {
+    id: editor
+    strings: root.translations
+    script: root.pluginScript
+    onSaveCut: (key, start, end, fade) => root.trimRequested(key, start, end, fade)
+  }
+  OptimizeWindow {
+    id: optimizer
+    strings: root.translations
+    onChosen: (action, key) => root.videoRequested(action, key)
+  }
+
+  readonly property bool benchmarkSwitching: benchmark.switching
+  signal benchmarkFinished()
+  BenchmarkWindow {
+    id: benchmark
+    onSwitchingChanged: if (!switching) root.benchmarkFinished()
+    onVideoSelected: key => root.itemRequested(key, true)
+    canRecord: !!root.activeItem && root.activeItem.kind === "scene" && root.activeId === benchmark.result.item && !root.videoBusy
+    onRecordRequested: optimizer.open(root.activeItem)
+    strings: root.translations
+    script: root.pluginScript
+    transientParent: root.contentItem.Window.window
   }
 
   SettingsWindow {
     id: settings
     strings: root.translations
     transientParent: root.contentItem.Window.window
-    busy: root.cacheBusy || root.applying
-    overLimit: root.cacheOverLimit
-    cacheSize: root.cacheSize
-    cacheFiles: root.cacheFiles
-    cacheActive: root.cacheActive
-    cacheStatus: root.cacheMessage === "cacheCleared" ? root.translations.t("cacheCleared").arg(root.cacheFreed)
-      : root.cacheMessage ? root.translations.t(root.cacheMessage) : ""
-    canClear: root.cacheFiles > 0 && !root.applying && !root.downloading && !root.cacheBusy
-    onClearRequested: root.clearCacheRequested()
-    onSaved: function(fps, quality, options, limit, mode, language) {
+    busy: root.storage.cacheBusy || root.applying
+    overLimit: root.storage.cacheOverLimit
+    diagnostics: root.diagnostics
+    checkingTools: root.checkingTools
+    onCheckTools: root.checkTools()
+    sceneStorage: root.storage.sceneStorage
+    storageBusy: root.storage.storageBusy || root.videoBusy
+    onStorageRequested: token => root.storage.requestStorage(token)
+    cacheSize: root.storage.cacheSize
+    cacheFiles: root.storage.cacheFiles
+    cacheActive: root.storage.cacheActive
+    cacheStatus: root.storage.cacheMessage === "cacheCleared" ? root.translations.t("cacheCleared").arg(root.storage.cacheFreed)
+      : root.storage.cacheMessage ? root.translations.t(root.storage.cacheMessage) : ""
+    canClear: root.storage.cacheFiles > 0 && !root.applying && !root.downloading && !root.storage.cacheBusy
+    onClearRequested: if (!root.applying) root.storage.clearCache()
+    onSaved: function(fps, quality, options, limit, mode, language, mouse, touchpad, configured, before) {
+      if (mouse !== root.mouseScroll || touchpad !== root.touchpadScroll) root.scrollSettingsRequested(mouse, touchpad)
       if (language !== root.translations.preference) root.languageRequested(language)
       if (mode !== root.previewMode) root.previewModeRequested(mode)
-      if (limit !== root.cacheLimit) root.cacheLimitRequested(limit)
-      if (fps !== root.renderFps || quality !== root.renderQuality)
-        root.renderSettingsRequested(fps, quality)
-      if (JSON.stringify(options) !== JSON.stringify(root.sceneOptions))
-        root.sceneOptionsRequested(options)
+      root.storage.setCacheLimit(limit)
+      if (fps !== root.renderFps || quality !== root.renderQuality || configured !== root.renderConfigured
+          || JSON.stringify(options) !== JSON.stringify(root.sceneOptions)
+          || JSON.stringify(before) !== JSON.stringify(root.profileBefore))
+        root.playbackRequested({ fps, quality, configured, options, before })
     }
   }
 
@@ -278,6 +318,11 @@ FloatingWindow {
       strings: root.translations
       anchors.fill: parent
       z: 110
+      schedule: root.schedule
+      wallpapers: root.wallpapers
+      onScheduleRequested: args => root.scheduleRequested(args)
+      playlist: root.playlist
+      onPlaylistRequested: args => root.playlistRequested(args)
       groups: root.groups
       busy: root.groupsBusy
       failed: root.groupsFailed
@@ -329,18 +374,23 @@ FloatingWindow {
         }
 
         Button {
-          visible: root.standalone
-          text: root.translations.t("togglePlayback")
-          enabled: !root.applying
+          text: root.translations.t("setupTitle")
           bordered: true
-          onClicked: root.toggleRequested()
+          onClicked: root.setupRequested()
         }
 
         Button {
           text: root.translations.t("settings")
           bordered: true
-          enabled: !root.settingsBusy && !root.cacheBusy && !root.applying
-          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.cacheLimit, root.previewMode)
+          enabled: !root.settingsBusy && !root.storage.cacheBusy && !root.applying
+          onClicked: settings.open(root.renderFps, root.renderQuality, root.sceneOptions, root.storage.cacheLimit, root.previewMode, root.mouseScroll, root.touchpadScroll, root.renderConfigured, root.profileBefore)
+        }
+
+        Button {
+          text: root.translations.t("monitorLayout")
+          bordered: true
+          enabled: !root.applying && !root.benchmarkSwitching && !root.videoBusy
+          onClicked: monitorLayout.open()
         }
 
         CatalogTab {
@@ -432,6 +482,14 @@ FloatingWindow {
               && !root.isUnsupported(root.matchingItem) && (!!root.matchingItem || !root.queuedIds.includes(root.linkId))
             : root.online && !root.catalogBusy
           onClicked: root.submitSearch()
+        }
+
+        Button {
+          visible: root.standalone
+          text: root.translations.t("togglePlayback")
+          enabled: !root.applying
+          bordered: true
+          onClicked: root.toggleRequested()
         }
 
         Button {
@@ -560,6 +618,12 @@ FloatingWindow {
             text: root.optimizationMessage ? root.translations.t(root.optimizationMessage) : ""
           }
           Button {
+            visible: root.optimizationMessage === "recordingScene"
+            text: root.captureProgress + "%  ·  " + root.translations.t("cancel")
+            bordered: true
+            onClicked: root.cancelCapture()
+          }
+          Button {
             visible: root.optimizedId !== "" && root.optimizationMessage === "optimizedReady"
             text: root.translations.t("apply")
             bordered: true
@@ -567,7 +631,7 @@ FloatingWindow {
             onClicked: root.itemRequested(root.optimizedId, true)
           }
           Button {
-            visible: root.optimizationMessage !== "optimizing"
+            visible: root.optimizationMessage !== "optimizing" && root.optimizationMessage !== "recordingScene"
             text: "×"
             tooltipText: root.translations.t("close")
             onClicked: root.optimizationMessage = ""
@@ -597,7 +661,7 @@ FloatingWindow {
             onWheel: function(event) {
               if (!event.angleDelta.y) return
               const maxY = Math.max(gallery.originY, gallery.contentHeight - gallery.height + gallery.originY)
-              const step = gallery.cellHeight * 0.8 * event.angleDelta.y / 120
+              const step = gallery.cellHeight * 0.8 * Number(root.mouseScroll) * event.angleDelta.y / 120
               gallery.contentY = Math.max(gallery.originY, Math.min(maxY, gallery.contentY - step))
               event.accepted = true
             }
@@ -611,7 +675,7 @@ FloatingWindow {
               if (!delta) return
               const maxY = Math.max(gallery.originY, gallery.contentHeight - gallery.height + gallery.originY)
               const distance = event.pixelDelta.y ? delta * 2 : gallery.cellHeight * 0.8 * delta / 120
-              gallery.contentY = Math.max(gallery.originY, Math.min(maxY, gallery.contentY - distance))
+              gallery.contentY = Math.max(gallery.originY, Math.min(maxY, gallery.contentY - distance * Number(root.touchpadScroll)))
               event.accepted = true
             }
           }
@@ -692,12 +756,12 @@ FloatingWindow {
                   anchors.fill: parent
                   mode: root.previewMode
                   remote: !!card.modelData.remote
-                  paused: !root.visible || collectionsPanel.visible || viewer.visible || wallpaperSettings.visible || settings.visible || gallery.moving
+                  paused: !root.visible || collectionsPanel.visible || viewer.visible || benchmark.visible || wallpaperSettings.visible || settings.visible || gallery.moving
                     || card.y + card.height <= gallery.contentY || card.y >= gallery.contentY + gallery.height
                   videoUrl: card.modelData.kind === "video" && card.modelData.file && !card.modelData.missing
                     ? Commons.Util.fileUrl(card.modelData.file) : ""
                   imageUrl: onlinePreview.thumbnail ? onlinePreview.thumbnail.fullSource : preview.source
-                  onClicked: root.openPreview(videoUrl.toString(), imageUrl.toString())
+                  onClicked: viewer.open(videoUrl.toString(), imageUrl.toString())
                 }
 
                 Rectangle {
@@ -736,31 +800,16 @@ FloatingWindow {
 
                 RowLayout {
                   id: sceneActions
-                  visible: card.local && ["scene", "video"].includes(card.modelData.kind)
+                  visible: !root.online && card.local && (card.modelData.kind === "scene" || !!card.modelData.recordingUrl)
                   anchors.top: parent.top
                   anchors.right: parent.right
                   anchors.margins: Commons.Style.space(8)
                   spacing: Commons.Style.space(6)
                   z: 2
                   OverlayButton {
-                    text: card.modelData.renderSettings ? card.modelData.renderSettings.fps + " FPS" : "⚙"
-                    tooltipText: root.translations.t("wallpaperSettings")
-                    Accessible.name: tooltipText
-                    enabled: !root.settingsBusy && !root.applying && !card.modelData.missing
-                    onClicked: wallpaperSettings.open(card.modelData, root.renderFps, root.renderQuality)
-                  }
-                  OverlayButton {
-                    visible: !root.online && card.modelData.kind === "scene"
-                    text: root.translations.t("optimize")
+                    text: root.translations.t(card.modelData.recordingUrl ? "trimVideo" : "optimize")
                     enabled: !root.videoBusy && !root.applying
-                    onClicked: root.videoRequested("optimize", card.itemId)
-                  }
-                  OverlayButton {
-                    visible: !root.online && card.modelData.kind === "scene"
-                    text: "ⓘ"
-                    tooltipText: root.translations.t("optimizeHelp")
-                    enabled: !root.videoBusy
-                    onClicked: root.optimizationMessage = "optimizeHelp"
+                    onClicked: card.modelData.recordingUrl ? editor.open(card.modelData) : optimizer.open(card.modelData)
                   }
                 }
               }
@@ -770,14 +819,44 @@ FloatingWindow {
                 Layout.margins: Commons.Style.space(8)
                 spacing: Commons.Style.space(6)
 
-                Label {
+                RowLayout {
                   Layout.fillWidth: true
-                  text: card.modelData.title
-                  textFormat: Text.PlainText
-                  elide: Text.ElideRight
-                  maximumLineCount: 1
-                  font.bold: true
-                  color: card.playing ? Commons.Color.accent : root.palette.text
+                  Label {
+                    Layout.fillWidth: true
+                    text: card.modelData.title
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                    font.bold: true
+                    color: card.playing ? Commons.Color.accent : root.palette.text
+                  }
+                  Button {
+                    visible: card.local && ["scene", "video"].includes(card.modelData.kind)
+                    enabled: !root.settingsBusy && !root.applying && !card.modelData.missing
+                    text: card.modelData.renderSettings ? card.modelData.renderSettings.fps + " FPS" : "⚙"
+                    foreground: card.modelData.renderSettings ? Commons.Color.accent : root.palette.text
+                    tooltipText: root.translations.t("wallpaperSettings")
+                    Accessible.name: tooltipText
+                    onClicked: wallpaperSettings.open(card.modelData, root.renderFps, root.renderQuality)
+                  }
+                  Controls.ToolButton {
+                    visible: card.local
+                    text: "✎"
+                    Accessible.name: root.translations.t("renameWallpaper")
+                    Controls.ToolTip.text: Accessible.name
+                    Controls.ToolTip.visible: hovered
+                    Layout.preferredHeight: root.typeScale.body + 4
+                    Layout.preferredWidth: Commons.Style.space(26)
+                    padding: 0
+                    background: Rectangle { color: "transparent" }
+                    contentItem: Label {
+                      text: "✎"
+                      color: Commons.Color.accent
+                      horizontalAlignment: Text.AlignHCenter
+                      verticalAlignment: Text.AlignVCenter
+                    }
+                    onClicked: renameDialog.open(card.modelData)
+                  }
                 }
 
                 RowLayout {
@@ -938,6 +1017,12 @@ FloatingWindow {
         visible: !!root.resources.count || !!root.resources.overlap
         spacing: Commons.Style.space(6)
 
+        Button {
+          enabled: !root.applying && !root.videoBusy
+          text: root.translations.t("benchTitle")
+          bordered: true
+          onClicked: benchmark.open()
+        }
         Item { Layout.fillWidth: true }
 
         Rectangle {
@@ -966,14 +1051,14 @@ FloatingWindow {
         }
 
         ResourceChip {
-          visible: root.resources.fb !== undefined
+          visible: !!root.resources.count
           label: "VRAM"
-          value: Commons.I18n.formatNumber(root.resources.fb) + " MiB"
+          value: root.resources.fb == null ? "—" : Commons.I18n.formatNumber(root.resources.fb) + " MiB"
         }
         ResourceChip {
-          visible: root.resources.sm !== undefined
+          visible: !!root.resources.count
           label: "GPU"
-          value: root.resources.sm + "%"
+          value: root.resources.sm == null ? "—" : root.resources.sm + "%"
         }
         ResourceChip {
           visible: root.resources.dec !== undefined
@@ -981,9 +1066,26 @@ FloatingWindow {
           value: root.resources.dec + "%"
         }
         ResourceChip {
-          visible: root.resources.ram !== undefined
+          visible: !!root.resources.count
+          label: "CPU"
+          value: root.resources.cpu == null ? "—" : root.resources.cpu + "%"
+        }
+        ResourceChip {
+          visible: !!root.resources.count
           label: "RAM"
-          value: Commons.I18n.formatNumber(root.resources.ram) + " MiB"
+          value: root.resources.ram == null ? "—" : Commons.I18n.formatNumber(root.resources.ram) + " MiB"
+        }
+      }
+
+      Repeater {
+        model: root.resources.adapters || []
+        delegate: Label {
+          required property var modelData
+          Layout.fillWidth: true
+          color: Commons.Color.muted
+          text: modelData.vendor + " · " + modelData.card + " · "
+            + root.translations.t("deviceUsage") + " · GPU " + (modelData.gpu == null ? "—" : modelData.gpu + "%")
+            + " · VRAM " + (modelData.vram == null ? "—" : modelData.vram + " MiB")
         }
       }
 

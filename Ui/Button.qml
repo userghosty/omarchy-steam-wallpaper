@@ -7,6 +7,7 @@ Controls.AbstractButton {
   property string iconText: ""
   property string tooltipText: ""
   property bool bordered: false
+  property bool leftAlign: false
   property bool focusable: true
   focusPolicy: focusable ? Qt.StrongFocus : Qt.NoFocus
   property bool selected: false
@@ -23,7 +24,7 @@ Controls.AbstractButton {
     text: root.text || root.iconText
     color: root.foreground
     font.pixelSize: 14
-    horizontalAlignment: Text.AlignHCenter
+    horizontalAlignment: root.leftAlign ? Text.AlignLeft : Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter
     elide: Text.ElideRight
   }

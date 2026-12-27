@@ -24,6 +24,10 @@ def active(unit):
 
 
 class Hyprland:
+    @staticmethod
+    def monitor_names():
+        return outputs()
+
     def __init__(self):
         session = os.environ["HYPRLAND_INSTANCE_SIGNATURE"]
         self.session = hashlib.sha256(session.encode()).hexdigest()[:16]

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Io
 import qs.Commons as Commons
 import qs.Ui
@@ -9,8 +10,11 @@ Window {
   id: root
   required property PluginStrings strings
   required property string script
-  required property string python
   readonly property var typeScale: Commons.Style.font
+  property var themeBinding: ({})
+  property bool themeBindingBusy: false
+  signal themeBindingRequested(var args)
+  property bool scene: false
   property string key: ""
   property string name: ""
   property string fps: "30"
@@ -28,6 +32,7 @@ Window {
   function open(item, globalFps, globalQuality) {
     if (writer.running) return
     key = item.workshopId
+    scene = item.kind === "scene"
     name = item.title
     custom = !!item.renderSettings
     fps = custom ? String(item.renderSettings.fps) : globalFps
@@ -38,7 +43,7 @@ Window {
   }
 
   function save(reset) {
-    writer.command = [python, script, "wallpaper-settings", key].concat(reset ? ["reset"] : [fps, quality])
+    writer.command = [Quickshell.env("LWM_PYTHON") || "python", script, "wallpaper-settings", key].concat(reset ? ["reset"] : [fps, quality])
     writer.running = true
   }
 
@@ -53,6 +58,13 @@ Window {
     }
   }
 
+  ScenePropertiesWindow {
+    id: propertiesWindow
+    strings: root.strings
+    script: root.script
+    transientParent: root
+  }
+  onVisibleChanged: if (!visible) propertiesWindow.hide()
   Shortcut { sequence: "Escape"; onActivated: root.hide() }
   component Copy: Text {
     textFormat: Text.PlainText
@@ -70,6 +82,11 @@ Window {
     enabled: !writer.running
     spacing: 14
     Copy { text: root.name; font.bold: true; elide: Text.ElideRight }
+    Button {
+      visible: root.scene
+      text: root.strings.t("sceneProperties")
+      onClicked: propertiesWindow.open(root.key)
+    }
     RowLayout {
       Copy { text: "FPS" }
       Dropdown {
@@ -93,6 +110,21 @@ Window {
     Copy {
       wrapMode: Text.Wrap
       text: root.strings.t(root.failed ? "wallpaperSaveFailed" : "wallpaperSettingsHint")
+    }
+    Copy {
+      visible: !!root.themeBinding.theme
+      wrapMode: Text.Wrap
+      text: root.strings.t("themeBindingHint").arg(root.themeBinding.theme)
+    }
+    RowLayout {
+      visible: !!root.themeBinding.theme
+      Layout.fillWidth: true
+      Button {
+        enabled: !root.themeBindingBusy
+        text: root.strings.t(root.themeBinding.bindings?.[root.themeBinding.theme] === root.key ? "themeUnbind" : "themeBind")
+        onClicked: root.themeBindingRequested(root.themeBinding.bindings?.[root.themeBinding.theme] === root.key
+          ? ["unbind",root.themeBinding.theme] : ["bind",root.themeBinding.theme,root.key])
+      }
     }
     RowLayout {
       Layout.fillWidth: true

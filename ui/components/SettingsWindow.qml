@@ -24,9 +24,18 @@ Window {
   readonly property var themePalette: Commons.Color.popups
   property string languageChoice: "system"
   property string previewMode: "always"
-  property string fps: "30"
-  property string quality: "full"
-  property var draft: ({})
+  property string mouseScroll: "1"
+  property string touchpadScroll: "1"
+  PlaybackProfiles { id: profiles }
+  property alias fps: profiles.fps
+  property alias quality: profiles.quality
+  property alias draft: profiles.options
+  property var diagnostics: ({})
+  property bool checkingTools: false
+  signal checkTools()
+  property var sceneStorage: ({})
+  property bool storageBusy: false
+  signal storageRequested(string token)
   property string cacheSize: ""
   property bool busy: false
   property bool overLimit: false
@@ -34,23 +43,26 @@ Window {
   property int cacheFiles: 0
   property bool cacheActive: false
   property bool canClear: false
+  property string confirmToken: ""
   property string cacheStatus: ""
-  signal saved(string fps, string quality, var options, int limit, string mode, string language)
+  signal saved(string fps, string quality, var options, int limit, string mode, string language, string mouse, string touchpad, bool configured, var before)
   signal clearRequested()
 
-  function open(savedFps, savedQuality, options, savedLimit, mode) {
+  function open(savedFps, savedQuality, options, savedLimit, mode, mouse, touchpad, configured, before) {
+    confirmToken = ""
+    storageRequested("")
+    mouseScroll = mouse
+    touchpadScroll = touchpad
     languageChoice = strings.preference
     previewMode = mode
     limit = savedLimit
-    fps = savedFps
-    quality = savedQuality
-    draft = Object.assign({}, options)
+    profiles.load(savedFps, savedQuality, options, !!configured, before)
     show()
     requestActivate()
   }
 
   function save() {
-    saved(fps, quality, draft, limit, previewMode, languageChoice)
+    saved(fps, quality, draft, limit, previewMode, languageChoice, mouseScroll, touchpadScroll, profiles.configured, profiles.before)
     hide()
   }
 
@@ -73,6 +85,39 @@ Window {
       ColumnLayout {
         width: scroll.availableWidth - Commons.Style.space(12)
         spacing: Commons.Style.space(14)
+
+        Section {
+          title: root.strings.t("profileTitle")
+          GridLayout {
+            Layout.fillWidth: true
+            columns: width < Commons.Style.space(540) ? 2 : 5
+            Button {
+              Layout.fillWidth: true
+              Layout.preferredWidth: 1
+              text: root.strings.t("profileNone")
+              selected: !profiles.before
+              bordered: true
+              onClicked: profiles.disable()
+            }
+            Repeater {
+              model: profiles.presets
+              delegate: Button {
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                text: modelData.name
+                bordered: true
+                selected: profiles.current === modelData.name
+                onClicked: profiles.select(modelData)
+              }
+            }
+          }
+          Hint {
+            color: root.themePalette.text
+            text: root.strings.t(!profiles.configured ? "profileOriginal" : "profile" + profiles.current)
+          }
+          Hint { text: root.strings.t("profilePriority"); color: root.themePalette.text; opacity: 0.85 }
+        }
 
         Section {
           title: root.strings.t("generalSettings")
@@ -103,6 +148,58 @@ Window {
         }
 
         Section {
+          title: root.strings.t("diagTitle")
+          Hint { text: root.strings.t("diagHint"); color: root.themePalette.text }
+          Button {
+            text: root.strings.t(root.checkingTools ? "diagChecking" : "diagCheck")
+            enabled: !root.checkingTools
+            bordered: true
+            onClicked: root.checkTools()
+          }
+          Hint {
+            visible: !!root.diagnostics.error
+            color: Commons.Color.warning
+            text: root.diagnostics.error ? root.strings.t(root.diagnostics.error) : ""
+          }
+          Repeater {
+            model: root.diagnostics.widget ? ["widget", "video", "downloads", "scenes", "recording"] : []
+            delegate: RowLayout {
+              id: toolRow
+              required property string modelData
+              readonly property var issues: root.diagnostics[modelData] || []
+              Layout.fillWidth: true
+              Label { text: root.strings.t("diag_" + toolRow.modelData) }
+              Hint {
+                horizontalAlignment: Text.AlignRight
+                color: toolRow.issues.length ? Commons.Color.warning : Commons.Color.accent
+                text: toolRow.issues.length ? toolRow.issues.map(name => root.strings.toolName(name)).join(", ")
+                  : root.strings.t("diagFound")
+              }
+            }
+          }
+        }
+
+        Section {
+          title: root.strings.t("scrollSettings")
+          Repeater {
+            model: ["mouse", "touchpad"]
+            delegate: RowLayout {
+              id: scrollRow
+              required property string modelData
+              Layout.fillWidth: true
+              Label { text: root.strings.t(scrollRow.modelData === "mouse" ? "scrollMouse" : "scrollTouchpad"); Layout.fillWidth: true }
+              Dropdown {
+                Layout.preferredWidth: Commons.Style.space(230)
+                showLabel: false
+                value: scrollRow.modelData === "mouse" ? root.mouseScroll : root.touchpadScroll
+                options: ["0.5", "0.75", "1", "1.5", "2", "3"].map(v => ({ value: v, label: Math.round(Number(v) * 100) + "%" }))
+                onChanged: v => { if (scrollRow.modelData === "mouse") root.mouseScroll = v; else root.touchpadScroll = v }
+              }
+            }
+          }
+        }
+
+        Section {
           title: root.strings.t("playbackSettings")
 
           RowLayout {
@@ -113,7 +210,7 @@ Window {
               showLabel: false
               value: root.fps
               options: ["15", "30", "60", "120"]
-              onChanged: v => root.fps = v
+              onChanged: v => { profiles.configured = true; root.fps = v }
             }
           }
           Hint { text: root.strings.t("fpsHint") }
@@ -126,7 +223,7 @@ Window {
               showLabel: false
               value: root.quality
               options: ["full", "half", "quarter"].map(v => ({ value: v, label: root.strings.t("quality_" + v) }))
-              onChanged: v => root.quality = v
+              onChanged: v => { profiles.configured = true; root.quality = v }
             }
           }
           Hint { text: root.strings.t("qualityHint") }
@@ -245,6 +342,50 @@ Window {
             }
           }
           Hint { text: root.cacheStatus || root.strings.t(root.cacheActive ? "cacheActiveHint" : "cacheIdleHint") }
+        }
+
+        Section {
+          title: root.strings.t("storageTitle")
+          Hint { text: root.strings.t("storageHint") }
+          Label {
+            visible: !!root.sceneStorage.total
+            text: root.strings.t("storageSize").arg(root.sceneStorage.total || "").arg(root.sceneStorage.files || 0)
+          }
+          Hint {
+            visible: !!root.sceneStorage.error || !!root.sceneStorage.freed
+            text: root.sceneStorage.error ? root.strings.t(root.sceneStorage.error)
+              : root.strings.t("storageFreed").arg(root.sceneStorage.freed || "")
+          }
+          Hint {
+            visible: root.confirmToken !== ""
+            text: root.strings.t("storageConfirm").arg(root.sceneStorage.available || "")
+            color: Commons.Color.warning
+          }
+          RowLayout {
+            Layout.fillWidth: true
+            Button {
+              text: root.strings.t(root.confirmToken ? "cancel" : "refresh")
+              bordered: true
+              enabled: !root.storageBusy
+              onClicked: {
+                if (root.confirmToken) root.confirmToken = ""
+                else root.storageRequested("")
+              }
+            }
+            Item { Layout.fillWidth: true }
+            Button {
+              text: root.confirmToken ? root.strings.t("storageDelete")
+                : root.strings.t("storageClean").arg(root.sceneStorage.available || "0 B")
+              enabled: !!root.sceneStorage.token && !root.busy && !root.storageBusy
+              bordered: true
+              onClicked: {
+                if (root.confirmToken) {
+                  root.storageRequested(root.confirmToken)
+                  root.confirmToken = ""
+                } else root.confirmToken = root.sceneStorage.token
+              }
+            }
+          }
         }
       }
     }

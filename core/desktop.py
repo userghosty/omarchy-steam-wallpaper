@@ -69,6 +69,10 @@ class Omarchy:
 
 
 class Offline:
+    @staticmethod
+    def monitor_names():
+        return []
+
     unit = None
 
     def current(self, player):

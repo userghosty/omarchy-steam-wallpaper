@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from core.wallpaper import playback as backend
+from fake_desktop import FakeDesktop
 
 
 class FakeCommands:
@@ -60,8 +61,11 @@ class SceneStartupTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.wallpaper = backend.Wallpaper({})
+        self.wallpaper = backend.Wallpaper({}, desktop=FakeDesktop())
         self.wallpaper.startup_interval = 0
+        for name in ("poll_interval", "video_timeout", "transition_timeout",
+                     "layer_timeout", "reconcile_timeout", "background_timeout"):
+            setattr(self.wallpaper, name, 0)
         environment = patch.dict(os.environ, {
             "XDG_RUNTIME_DIR": str(self.root),
             "WAYLAND_DISPLAY": "wayland-test",
@@ -74,6 +78,20 @@ class SceneStartupTests(unittest.TestCase):
         with patch("core.wallpaper.playback.subprocess.run", side_effect=fake.run), \
              patch("core.wallpaper.playback.subprocess.check_output", side_effect=fake.check_output):
             return self.wallpaper.start_scene("/scene", "renderer", "/assets", config)
+
+    def test_distinct_renderer_arguments_and_fallback(self):
+        fake = FakeCommands(frame_on_run=True)
+        fake.check_output = lambda *args, **kwargs: json.dumps(
+            [{"name": "DP-1"}, {"name": "DP-2"}, {"name": "DP-3"}]).encode()
+        self.wallpaper.item = lambda key: {"kind": "scene", "dir": "/scene/" + key}
+        self.start(fake, {"fps": 30, "quality": "full", "options": {},
+                          "layout": {"DP-1": "333", "DP-2": "444"}})
+        cmd = fake.run_calls[0]
+        self.assertEqual([cmd[i+1:i+4] for i, value in enumerate(cmd) if value == "--screen-root"],
+                         [["DP-1", "--bg", "/scene/333"],
+                          ["DP-2", "--bg", "/scene/444"],
+                          ["DP-3", "--bg", "/scene"]])
+        self.assertEqual(cmd[-1], "/scene")
 
     def test_rejects_unsupported_options_before_stopping_scene(self):
         (self.root / "render-settings.json").write_text(json.dumps({"fps": 15, "quality": "half"}))
@@ -95,6 +113,15 @@ class SceneStartupTests(unittest.TestCase):
         with patch("core.wallpaper.renderer.state_dir", return_value=self.root), \
              patch("core.wallpaper.renderer.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout="--fps --resolution", stderr="")):
             self.wallpaper.validate_scene_options("renderer")
+
+    def test_renderer_ipc_has_timeouts(self):
+        fake = FakeCommands(frame_on_run=True)
+        with patch("subprocess.run", side_effect=fake.run) as run, \
+                patch("subprocess.check_output", side_effect=fake.check_output) as query:
+            self.wallpaper.start_scene("/scene", "renderer", "/assets")
+            self.wallpaper.stop_scene()
+        for call in run.call_args_list + query.call_args_list:
+            self.assertGreater(call.kwargs.get("timeout", 0), 0, call.args)
 
     def test_start_succeeds_when_renderer_stays_active(self):
         fake = FakeCommands(frame_after_polls=2)

@@ -8,16 +8,28 @@ Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 
 [Marketplace](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Releases](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [Changelog](CHANGELOG.md)
 
+**Stable release:** v2.0.0. Multi-monitor layouts remain experimental and currently support Workshop scenes and videos. See [testing notes](docs/TESTING.md) for verified scenarios and remaining hardware and clean-OS coverage.
+
 ![Steam Workshop Wallpaper catalog](docs/images/catalog.png)
 
 *The screenshots use original demo artwork. Workshop results vary.*
 
 ## Features
 
+- Open **Monitors** to assign downloaded Workshop scenes or Workshop videos to individual displays using linux-wallpaperengine. Unassigned and newly connected displays use the first selected wallpaper. Global renderer settings apply to the layout. Apply a regular wallpaper to exit the layout. Automatic playlist and schedule rotation pauses while the layout is active.
+- Open **Scene properties** from a scene’s individual settings to edit author-defined booleans, sliders, choices and colors supported by the renderer. Save and reapply. Reset restores the authored defaults.
+- In a wallpaper’s individual settings, choose **Bind to current theme**. The wallpaper will be restored when that Omarchy theme is activated again. Use **Unbind from theme** to remove the association.
 - Browse and search the Steam Workshop by name, link, or ID.
 - Filter by type, age rating, genre, and resolution, or sort by popularity and date.
 - Download wallpapers with SteamCMD and see estimated progress when available.
 - Apply video and scene wallpapers from your local library.
+- In Collections, open **Schedule**, select a daily time and a wallpaper or collection, save each entry, and enable the schedule. Collection entries select the first available member. Scheduled changes take priority over playlist rotation and wait until fullscreen playback ends.
+- Choose a playback profile in Settings. Gaming unloads wallpapers in fullscreen at a 30 FPS desktop limit. Balanced caps playback at 30 FPS and Performance at 60 FPS. Battery uses 15 FPS at medium quality and pauses scenes on battery. Save and reapply. Per-wallpaper FPS and quality take precedence. Choose **No profile** to restore your previous settings, even after switching profiles or restarting.
+- Click the gear beside a downloaded wallpaper title to set its FPS and quality. Reapply the wallpaper to use the new values. Click the FPS label and select **Use global settings** to remove the override.
+- Run a 15-second benchmark from the catalog to see average and peak CPU, RAM, GPU and VRAM usage. Whole-device readings include other applications.
+- Try suggested FPS or quality changes for the current playback, compare averages automatically and restore the original settings. Suggestions use at least five wallpaper-specific readings averaging 20% CPU (one core) or 25% GPU. Reapplying from the catalog uses global settings.
+- In **My wallpapers**, open **Trim** on a scene recording and choose a **Loop crossfade** of 250, 500 or 1000 ms. Save a separate copy to see the blend. The selection must be at least three times the transition length and the copy is shorter by about one transition.
+- After benchmarking a scene, select its recording, trimmed clip or extracted video and choose **Compare with video**. The plugin switches temporarily, samples for 15 seconds and restores the scene. Keep other applications unchanged during both measurements.
 - Adjust quality and FPS, and toggle back to your previous background from the bar.
 
 Tested on Omarchy 4.6.1 with Hyprland (x86_64). The installation command below installs the current `main` branch.
@@ -28,7 +40,7 @@ Mark downloaded wallpapers with a star to collect them in the **Favorites** tab.
 
 ## Install
 
-Version 1.8.0 requires Qt Multimedia to load the widget. On Arch, install `qt6-multimedia` and a playback backend such as `qt6-multimedia-ffmpeg` if missing.
+The widget requires Qt Multimedia to load the widget. On Arch, install `qt6-multimedia` and a playback backend such as `qt6-multimedia-ffmpeg` if missing.
 
 On Omarchy, run
 
@@ -52,11 +64,28 @@ The widget's scripts use Python 3.9 or later, curl, and inotifywait. Omarchy and
 
 The widget checks for Python, curl, and inotifywait when opened. On Omarchy, install the widget's dependencies with `sudo pacman -S python curl inotify-tools`. Python runs the widget scripts, curl loads the catalog, and inotifywait detects background changes. SteamCMD and the scene renderer are optional and are only needed for their respective features, as described below.
 
+Open **Settings → Diagnostics → Check dependencies** to see missing tools for the catalog, local video, Workshop downloads, scenes and recording. Local video needs FFmpeg and FFprobe. Downloads need SteamCMD. If the assets folder is missing, check your Wallpaper Engine installation and the **Custom paths** section.
+
+From the plugin directory, run `python plugin.py dependencies --json`. An empty list means the checked tools were found. The recording check runs the renderer with `--help`. It does not test Steam login, licensing, playback or GPU compatibility.
+
+### Install tools from the wizard
+
+Choose Workshop or downloaded scenes in **Get started**. When the relevant program is missing, open its setup preview to review the archive URL, size, destination and command. Only **Download and install** starts the transfer. This requires Linux x86_64, curl and Python with `tarfile.data_filter`. No administrator privileges are needed.
+
+- The [Valve SteamCMD bootstrapper](https://developer.valvesoftware.com/wiki/SteamCMD) goes in `~/.local/opt/steam-workshop-steamcmd`. It needs 32-bit libraries. SteamCMD handles first-run updates and sign-in.
+- [linux-wallpaperengine v0.9.12 Generic Portable](https://github.com/WallpaperEngineLover/linux-wallpaperengine-kde/releases/tag/v0.9.12) goes in `~/.local/opt/steam-workshop-renderer`. Install Wallpaper Engine through Steam separately to supply scene assets.
+
+The wizard checks a pinned SHA-256 digest before extraction. A changed archive requires a new digest in the plugin. Existing directories and custom paths are preserved. Removing the plugin leaves these tools and SteamCMD data in place.
+
 ### Upgrading from an older custom installation
 
 This version uses its own playback and SteamCMD account state; it does not automatically import settings or the last selection from older custom versions. After upgrading, choose a wallpaper from **Downloaded** before using the left-click toggle, and sign in to SteamCMD again if prompted. Downloaded Workshop files remain in their Steam library. Hard-coded renderer paths may need to be configured again. Custom mappings from a Workshop item to a separate local video are not supported by this version.
 
 ## Use
+
+When you first open the catalog, **Get started** offers three starting tabs. Local videos open **My wallpapers**, Workshop opens **Catalog**, and installed scenes open **Downloaded**. The wizard checks dependencies without installing packages or signing in to Steam.
+
+**Save and open** remembers the starting tab for the first visit after each shell restart. **Skip** keeps the catalog as the default. Esc closes the wizard without saving. If you already have settings or a library, select **Get started** in the catalog header to change the starting tab.
 
 1. **Right-click** the picture icon in the top bar to open the Steam Workshop catalog in a separate window.
 2. Open **Downloaded** for items in your Steam library, or **Catalog** to browse and search Steam. The search field also accepts a Workshop URL or item ID. Press **Ctrl+F** to focus it or **Esc** to close the window.
@@ -65,7 +94,7 @@ This version uses its own playback and SteamCMD account state; it does not autom
 
 5. **Scroll up or down** over the bar icon to cycle forward or backward through favorites in the order you starred them. The list wraps at both ends.
 
-**Download queue** — start a download, then use **Queue** on more cards or paste a Workshop ID or link. Downloads run one at a time in selection order. Select a waiting title to remove it, or clear all waiting items without interrupting the current download. On failure, retry or skip the current item. After SteamCMD sign-in, reopen the catalog and press **Retry**. Closing the catalog keeps the queue running. Restarting the shell clears the queue.
+**Download queue** — start a download, then use **Queue** on more cards or paste a Workshop ID or link. Downloads run one at a time in selection order. Select a waiting title to remove it, or clear all waiting items without interrupting the current download. On failure, retry or skip the current item. After SteamCMD sign-in, reopen the catalog and press **Retry**. Closing the catalog keeps the queue running. The queue survives shell restarts and reboots. It waits for an existing SteamCMD operation, skips installed items and resumes unfinished downloads in order. Failed jobs stay paused until you retry or skip them.
 
 **Collections** opens your saved groups. Use **+** on a downloaded or personal wallpaper to add it to one or more groups, or create a group with that wallpaper. Open a collection to search and filter it. Select any other tab to leave it. Deleting a collection requires a second click and keeps your files and favorites intact.
 
@@ -95,11 +124,19 @@ The **Scene settings** section in **Settings** controls fullscreen and battery p
 
 ### Apply scene wallpapers
 
-Omarchy plays supported video files directly. For Workshop scenes, install the [generic portable release of linux-wallpaperengine](https://github.com/WallpaperEngineLover/linux-wallpaperengine-kde/releases) and install Wallpaper Engine in Steam so its assets are present. The generic portable renderer has been tested at version `v0.9.12`. Put its launcher on your session's PATH or configure the absolute path to the launcher. Keep the release files next to it as packaged.
+Omarchy plays supported video files directly. Scenes and still-background switching require the built-in Omarchy Background service (omarchy.background) to be enabled. For Workshop scenes, install the [generic portable release of linux-wallpaperengine](https://github.com/WallpaperEngineLover/linux-wallpaperengine-kde/releases) and install Wallpaper Engine in Steam so its assets are present. The generic portable renderer has been tested at version `v0.9.12`. Put its launcher on your session's PATH or configure the absolute path to the launcher. Keep the release files next to it as packaged.
 
 Scene rendering depends on graphics drivers and the effects the Linux renderer supports. The widget handles scene and video projects. Web and application projects are outside its scope.
 
 The renderer is also detected at `~/.local/opt/steam-workshop-renderer/linux-wallpaperengine`. A configured renderer path takes priority, followed by PATH and this location. Other installation locations require an explicit path in the configuration below.
+
+### Recordings and optimized videos
+
+**Settings → Recordings and optimized videos** shows the total size of MP4 files in `optimized`. The video cache limit does not apply to these files.
+
+Remove unwanted recordings, cuts or extracted videos from the library first. Open Settings, select **Free** and check the amount. **Delete from disk** permanently removes all eligible copies immediately. Cancelling Settings cannot undo this action.
+
+Library files, current and restore wallpapers, modified exports and older files without plugin metadata stay on disk. If the selection changes, select **Refresh** and review the amount again.
 
 ## Uninstall
 

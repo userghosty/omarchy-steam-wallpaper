@@ -7,11 +7,11 @@ import tempfile
 import time
 from pathlib import Path
 
-from core.files import write_bytes
-from core.hyprland import active, outputs
 from core.paths import find_tool, state_dir
 from core.wallpaper.state import read_state
 from core.wallpaper.options import load as load_scene_options, arguments as scene_arguments, validate as validate_options
+from core.files import write_bytes
+from core.hyprland import active, outputs
 from core.constants import SCENE_UNIT
 from core.steam import library
 
@@ -35,9 +35,9 @@ class SceneRenderer:
 
     def stop_scene(self):
         if self.scene_active():
-            subprocess.run(["systemctl", "--user", "stop", self.unit], check=True, timeout=12)
+            subprocess.run(["systemctl", "--user", "stop", self.unit], check=True, timeout=15)
 
-    def scene_tools(self):
+    def scene_paths(self):
         renderer = find_tool(self.settings, "renderer", "linux-wallpaperengine")
         assets = self.settings.get("assets") or ""
         if not assets:
@@ -46,7 +46,13 @@ class SceneRenderer:
                 if candidate.is_dir():
                     assets = str(candidate)
                     break
-        if not renderer or not isinstance(assets, str) or not Path(assets).is_absolute() or not Path(assets).is_dir():
+        if not isinstance(assets, str) or not Path(assets).is_absolute() or not Path(assets).is_dir():
+            assets = None
+        return renderer, assets
+
+    def scene_tools(self):
+        renderer, assets = self.scene_paths()
+        if not renderer or not assets:
             raise MissingRenderer()
         return renderer, assets
 
@@ -64,7 +70,15 @@ class SceneRenderer:
         quality = value.get("quality", "full")
         if fps not in (15, 30, 60, 120) or quality not in ("full", "half", "quarter"):
             raise ValueError("Invalid rendering settings")
-        return {"fps": fps, "quality": quality, "options": validate_options(value.get("options", {}))}
+        from core.wallpaper.scene_properties import validate
+        result = {"fps": fps, "quality": quality, "options": validate_options(value.get("options", {}))}
+        properties = validate(value.get("properties", {}))
+        if properties:
+            result["properties"] = properties
+        if "layout" in value:
+            from core.wallpaper.monitor_layout import validate as validate_layout
+            result["layout"] = validate_layout(value["layout"])
+        return result
 
     def validate_scene_options(self, renderer, config=None):
         config = self.scene_config(config)
@@ -76,6 +90,10 @@ class SceneRenderer:
             requested.append("--control-file")
         if quality != "full":
             requested.append("--resolution")
+        if config.get("layout"):
+            requested.extend(["--screen-root", "--bg"])
+        if config.get("properties"):
+            requested.append("--set-property")
         if not requested:
             return
         try:
@@ -110,10 +128,16 @@ class SceneRenderer:
                 write_bytes(control_file, b"fps-battery=off\n")
                 cmd.extend(["--control-file", str(control_file)])
             cmd.extend(extra_args)
+            for key, value in config.get("properties", {}).items():
+                cmd.extend(["--set-property", key + "=" + value])
             if quality != "full":
                 cmd.extend(["--resolution", quality])
-            for monitor in monitors:
-                cmd.extend(["--screen-root", monitor, "--bg", path, "--scaling", "fill"])
+            from core.wallpaper.monitor_layout import resolve
+            paths = resolve(self, config.get("layout", {}))
+            for name in monitors:
+                cmd.extend(["--screen-root", name, "--bg", paths.get(name, path), "--scaling", "fill"])
+            if config.get("layout"):
+                cmd.append(path)  # Default for newly connected outputs.
             try:
                 subprocess.run(cmd, check=True, timeout=15)
                 stable_polls = 0
@@ -135,7 +159,7 @@ class SceneRenderer:
                             write_bytes(destination, Path(frame).read_bytes())
                         if battery_pause:
                             write_bytes(control_file, b"fps-battery=0\n")
-                            subprocess.run(["systemctl", "--user", "kill", "--kill-whom=main", "--signal=USR1", self.unit], check=True, timeout=12)
+                            subprocess.run(["systemctl", "--user", "kill", "--kill-whom=main", "--signal=USR1", self.unit], check=True, timeout=3)
                         return
                     time.sleep(self.startup_interval)
                 raise RuntimeError("Renderer startup timed out")

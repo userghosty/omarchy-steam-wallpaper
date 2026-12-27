@@ -3,26 +3,41 @@
 import json
 import os
 import signal
-import time
 import tempfile
+import time
 import subprocess
 from pathlib import Path
 
 from core.desktop import legacy
+from core.wallpaper.desktop import DesktopUnavailable
 from core.wallpaper.options import load
-from core.wallpaper.state import read_fullscreen, same_selection, save_state
-from core.wallpaper.video import LOCAL_INPUT, state_lock
+from core.wallpaper.state import read_fullscreen, same_selection, save_state, state_lock
+from core.wallpaper.video import LOCAL_INPUT
 
 
 def fullscreen_visible():
     def query(command):
         return json.loads(subprocess.check_output(["hyprctl", command, "-j"], timeout=3))
 
-    visible = {workspace["id"] for screen in query("monitors") if not screen.get("disabled")
-               for workspace in (screen["activeWorkspace"], screen.get("specialWorkspace") or {})
-               if workspace.get("id")}
-    return any(window.get("fullscreen") == 2 and window["workspace"]["id"] in visible
-               and window.get("mapped") and not window.get("hidden") for window in query("clients"))
+    # Omarchy requires all visible outputs. Standalone reacts to any covered
+    # output. A special workspace sits above its regular one.
+    try:
+        visible = set()
+        for screen in query("monitors"):
+            if screen.get("disabled") or screen.get("dpmsStatus") is False:
+                continue
+            if screen.get("mirrorOf") not in (None, "", "none"):
+                continue
+            special = screen.get("specialWorkspace") or {}
+            visible.add(special.get("id") or screen["activeWorkspace"]["id"])
+        if not visible:
+            raise DesktopUnavailable("No visible Hyprland outputs")
+        covered = {window["workspace"]["id"] for window in query("clients")
+                   if window.get("fullscreen") == 2 and window.get("mapped")
+                   and not window.get("hidden")}
+        return visible.issubset(covered) if legacy() else bool(visible & covered)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
+        raise DesktopUnavailable("Cannot determine fullscreen state") from error
 
 
 def video_frame(source, path):
@@ -69,7 +84,10 @@ def resume(player, marker, saved, state):
         if state["kind"] == "video":
             target = str(player.restore_target(state["target"]))
             if player.current() == saved["poster"]:
-                player.set_background(target)
+                if legacy():
+                    player.activate_video(target)
+                else:
+                    player.set_background(target)
                 if target != state["target"]:
                     save_state(player.playback, dict(state, target=target))
         else:
@@ -121,14 +139,25 @@ def sync(player, fullscreen):
                 return
             save_state(marker, dict(mode=mode, playback=state, poster=str(poster)))
             try:
-                player.set_background(poster)
+                if legacy():
+                    if state["kind"] == "scene":
+                        player.stop_scene()
+                    player.activate_static(poster)
+                else:
+                    player.set_background(poster)
             except Exception:
-                if player.current() != str(poster):
+                if legacy():
+                    try:
+                        player.restore_previous(target, state["id"], state["kind"], player.previous_scene_config(state))
+                        marker.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+                elif player.current() != str(poster):
                     marker.unlink(missing_ok=True)
                     if not legacy() and state["kind"] == "video":
                         player.set_background(target)
                 raise
-            if state["kind"] == "scene":
+            if not legacy() and state["kind"] == "scene":
                 player.stop_scene()
             if legacy():
                 release_parked_renderer(poster)

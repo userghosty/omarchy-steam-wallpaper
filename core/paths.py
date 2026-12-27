@@ -26,6 +26,15 @@ def current_background():
     return state_dir() / "current"
 
 
+def portable_tool(key):
+    base = Path.home() / ".local/opt"
+    if key == "steamcmd":
+        return base / "steam-workshop-steamcmd/steamcmd.sh"
+    if key == "renderer":
+        return base / "steam-workshop-renderer/linux-wallpaperengine"
+    raise ValueError("Unknown tool")
+
+
 def find_tool(settings, key, executable):
     configured = settings.get(key) or ""
     if not isinstance(configured, str):
@@ -36,8 +45,8 @@ def find_tool(settings, key, executable):
     found = shutil.which(executable)
     if found:
         return found
-    if key == "renderer":
-        path = Path.home() / ".local/opt/steam-workshop-renderer/linux-wallpaperengine"
+    if key in ("renderer", "steamcmd"):
+        path = portable_tool(key)
         if path.is_file() and os.access(path, os.X_OK):
             return str(path)
     return None

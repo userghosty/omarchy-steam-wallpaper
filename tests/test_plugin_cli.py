@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -92,6 +93,14 @@ esac
             path.write_text(invalid)
             self.assertNotEqual(self.run_plugin("wallpaper-settings", "123", "reset").returncode, 0)
             self.assertEqual(path.read_text(), invalid)
+    def test_rename_and_reset_preserve_workshop_metadata(self):
+        original = (self.item / "project.json").read_bytes()
+        self.assertEqual(self.run_plugin("rename", "123", "  Ночная сцена  ").returncode, 0)
+        row, = json.loads(self.run_plugin("list").stdout)
+        self.assertEqual((row["title"], row["originalTitle"]), ("Ночная сцена", "Example"))
+        self.assertEqual(self.run_plugin("rename", "123", "").returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("list").stdout)[0]["title"], "Example")
+        self.assertEqual((self.item / "project.json").read_bytes(), original)
 
     def test_status_json_includes_history_and_preserves_plain_status(self):
         self.assertEqual(self.run_plugin("status").stdout, "")
@@ -110,6 +119,8 @@ esac
         key = result.stdout.strip()
         row, = json.loads(self.run_plugin("list").stdout)
         self.assertEqual(row["workshopId"], key)
+        self.assertEqual(self.run_plugin("rename", key, "Мои обои").returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("list").stdout)[0]["title"], "Мои обои")
         preview = Path(row["file"])
         self.assertTrue(preview.is_file())
         self.assertNotEqual(preview, source)
@@ -123,6 +134,35 @@ esac
         self.assertEqual(json.loads(self.run_plugin("collections").stdout)[0]["ids"], [])
         self.assertEqual(json.loads(self.run_plugin("list").stdout), [])
         self.assertTrue(source.is_file())
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
+    def test_scene_storage_cleanup_after_removal(self):
+        from core.wallpaper.local import import_generated
+
+        state = self.root / "state/omarchy/kaba4ok.live-wallpaper"
+        folder = state / "optimized"
+        folder.mkdir(parents=True)
+        source = folder / "output.mp4"
+        dest = folder / "Recorded-123.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=128x96:d=1",
+                        str(source)], check=True)
+        size = source.stat().st_size
+        key = import_generated(state, source, dest)
+
+        def storage(*args):
+            result = self.run_plugin("scene-storage", *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+
+        self.assertEqual(storage()["available"], 0)
+        self.assertEqual(self.run_plugin("remove-video", key).returncode, 0)
+        info = storage()
+        self.assertEqual(info["available"], size)
+        self.assertNotEqual(self.run_plugin("scene-storage", "clean").returncode, 0)
+        self.assertTrue(dest.exists())
+        self.assertEqual(storage("clean", info["token"])["freedBytes"], size)
+        self.assertFalse(dest.exists())
+        self.assertEqual(storage()["files"], 0)
 
     def test_named_collections_persist_independently(self):
         def groups(*args):
@@ -171,6 +211,26 @@ esac
             self.assertNotEqual(self.run_plugin("language", "invalid").returncode, 0)
             self.assertEqual(self.run_plugin("language").stdout.strip(), code)
 
+    def test_balanced_explicitly_configures_default_video_limits(self):
+        self.assertFalse(json.loads(self.run_plugin("render-settings").stdout)["configured"])
+        self.assertEqual(self.run_plugin("render-settings", "30", "full").returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("render-settings").stdout),
+                         {"configured": True, "fps": 30, "quality": "full"})
+
+    def test_profile_snapshot_and_passthrough_reset(self):
+        before = {"fps": "30", "quality": "full", "configured": False,
+                  "fullscreen": "continue", "battery": "continue"}
+        data = {"fps": "15", "quality": "half", "configured": True, "before": before,
+                "options": {"fullscreen": "pause", "battery": "pause"}}
+        self.assertEqual(self.run_plugin("save-playback", json.dumps(data)).returncode, 0)
+        self.assertEqual(json.loads(self.run_plugin("render-settings").stdout)["before"], before)
+        self.assertEqual(json.loads(self.run_plugin("scene-options").stdout)["battery"], "pause")
+        data.update(fps="30", quality="full", configured=False, before=None,
+                    options={"fullscreen": "continue", "battery": "continue"})
+        self.assertEqual(self.run_plugin("save-playback", json.dumps(data)).returncode, 0)
+        self.assertFalse(json.loads(self.run_plugin("render-settings").stdout)["configured"])
+        self.assertEqual(json.loads(self.run_plugin("scene-options").stdout)["fullscreen"], "continue")
+
     def test_preview_mode_is_independent_of_video_conversion(self):
         self.assertEqual(self.run_plugin("preview-mode").stdout.strip(), "always")
         for mode in ("hover", "off", "always"):
@@ -209,6 +269,68 @@ esac
         self.config.unlink()
         self.assertEqual(self.run_plugin("list").returncode, 0)
         self.assertEqual(self.run_plugin("toggle").returncode, 7)
+
+    def test_restored_queue_skips_installed_and_preserves_signin_pause(self):
+        for key in ("123", "456", "456"):
+            self.assertEqual(self.run_plugin("download-queue", "enqueue", key, key).returncode, 0)
+        self.assertEqual(self.run_plugin("download-queued", "123").returncode, 0)
+        self.assertEqual(self.run_plugin("download-queued", "456").returncode, 3)
+        data = json.loads(self.run_plugin("download-queue").stdout)
+        self.assertEqual(data, {"jobs": [{"itemId": "456", "title": "456"}], "paused": True, "error": 3})
+        self.assertEqual(self.run_plugin("download-queued", "456").returncode, 8)
+        self.assertFalse(json.loads(self.run_plugin("download-queue", "retry", "456").stdout)["paused"])
+
+    def test_interrupted_queue_parent_recovers_after_steam_child_finishes(self):
+        state = self.root / "state/omarchy/kaba4ok.live-wallpaper"
+        state.mkdir(parents=True)
+        (state / "steam-user").write_text("testuser")
+        # A local fake SteamCMD, with no network or credentials.
+        self.steamcmd.write_text(f'''#!{sys.executable}
+import sys, time
+from pathlib import Path
+root = Path({str(self.root)!r})
+if "+licenses_for_app" in sys.argv:
+    print("License packageID 123:")
+elif "+workshop_download_item" in sys.argv:
+    (root / "started").touch()
+    deadline = time.monotonic() + 8
+    while not (root / "release").exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    folder = root / "library/steamapps/workshop/content/431960/456"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "project.json").write_text('{{"type":"scene"}}')
+    (folder / "scene.pkg").write_bytes(b"complete")
+    print("Success. Downloaded item 456 to example")
+''')
+        curl = self.root / "curl"
+        curl.write_text("#!/bin/sh\nexit 1\n")
+        curl.chmod(0o755)
+        self.assertEqual(self.run_plugin("download-queue", "enqueue", "456", "Example").returncode, 0)
+        proc = subprocess.Popen([sys.executable, str(PLUGIN), "download-queued", "456"],
+                                env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            deadline = time.monotonic() + 5
+            while not (self.root / "started").exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertTrue((self.root / "started").exists())
+            proc.kill()
+            proc.wait(timeout=5)
+            self.assertEqual(self.run_plugin("download-queued", "456").returncode, 8)
+            self.assertEqual(json.loads(self.run_plugin("download-queue").stdout)["jobs"][0]["itemId"], "456")
+            (self.root / "release").touch()
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                result = self.run_plugin("download-queued", "456")
+                if result.returncode != 8:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(self.run_plugin("download-queue").stdout)["jobs"], [])
+        finally:
+            (self.root / "release").touch()
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
 
     def test_login_session_and_download(self):
         self.assertEqual(self.run_plugin("steam-session").stdout, "")
