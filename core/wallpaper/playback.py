@@ -24,7 +24,7 @@ from core.wallpaper.desktop import (
 )
 from core.wallpaper.recovery import PlaybackRecovery
 from core.wallpaper.renderer import MissingRenderer, SceneRenderer, UnsupportedRendererOptions
-from core.wallpaper.state import WALLPAPER_ID, read_fullscreen, read_favorites, read_state, save_state
+from core.wallpaper.state import WALLPAPER_ID, read_fullscreen, read_favorites, read_state, same_selection, save_state
 from core.wallpaper.verification import PlaybackVerification, STILL_SUFFIXES, THEME_CLIP_SUFFIXES
 from core.wallpaper.video import prepare_video, video_settings
 
@@ -386,8 +386,8 @@ class Wallpaper(SceneRenderer, PlaybackVerification, PlaybackRecovery):
                 target = state.get("target")
                 if (not status["active"] and state.get("id") and state.get("kind") in ("video", "scene")
                         and isinstance(target, str) and self.current_is(target) and Path(target).is_file()):
-                    marker = read_state(self.state / "fullscreen.json")
-                    if not (marker.get("mode") == "game" and marker.get("playback") == state):
+                    marker = read_fullscreen(self.state / "fullscreen.json")
+                    if not (marker.get("mode") == "game" and same_selection(marker.get("playback"), state)):
                         status["retry"] = True
                 print(json.dumps(status))
             else:

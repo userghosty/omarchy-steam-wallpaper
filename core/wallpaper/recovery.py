@@ -8,7 +8,7 @@ from pathlib import Path
 from core.files import lock_file
 from core.wallpaper.desktop import DesktopError, DesktopUnavailable, VIDEO_SUFFIXES, WallpaperMissing
 from core.wallpaper.renderer import MissingRenderer
-from core.wallpaper.state import read_state, save_state
+from core.wallpaper.state import read_fullscreen, same_selection, save_state
 
 
 class PlaybackRecovery:
@@ -84,8 +84,8 @@ class PlaybackRecovery:
     def reconcile_scene(self, state, target):
         # Without a separate poster, game mode keeps the scene's backdrop.
         # Only fullscreen.resume should restart this intentionally stopped scene.
-        marker = read_state(self.state / "fullscreen.json")
-        if (marker.get("mode") == "game" and marker.get("playback") == state
+        marker = read_fullscreen(self.state / "fullscreen.json")
+        if (marker.get("mode") == "game" and same_selection(marker.get("playback"), state)
                 and marker.get("poster") == target):
             return
         if not Path(target).is_file():

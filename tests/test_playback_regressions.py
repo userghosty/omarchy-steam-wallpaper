@@ -1026,6 +1026,19 @@ class FullscreenModeTests(PlaybackCase):
         self.assertFalse(marker.exists())
         self.assertEqual(self.scene_starts[-1][3], self.current_config)
 
+    def test_history_edit_does_not_restart_parked_scene_on_status(self):
+        self.active_scene("333")
+        save_state(self.player.playback, dict(self.playback(), history=["333", "123"]))
+        fullscreen.sync(self.player, True)
+        save_state(self.player.playback, dict(self.playback(), history=["333"]))
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(self.player.run("status", "--json"), ExitCode.SUCCESS)
+        self.assertNotIn("retry", json.loads(output.getvalue()))
+        self.assertFalse(self.fake.scene_service)
+        fullscreen.sync(self.player, False)
+        self.assertEqual(self.player.active(), "333")
+        self.assertEqual(self.playback()["history"], ["333"])
+
     def test_status_keeps_scene_stopped_without_game_poster(self):
         self.add_scene("333")
         self.active_scene("333")
