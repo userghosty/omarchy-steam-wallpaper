@@ -50,6 +50,9 @@ class Omarchy:
             time.sleep(0.1)
         raise RuntimeError("Background did not change")
 
+    def scene_target(self, player, current):
+        return player.static_background(current)
+
     def static_background(self, player, current):
         def image(path):
             return bool(path) and Path(path).suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"} and Path(path).is_file()
@@ -78,4 +81,7 @@ class Offline:
 def adapter():
     if legacy():
         return Omarchy()
+    if profile() == "hyprland" and os.getenv("HYPRLAND_INSTANCE_SIGNATURE") and os.getenv("WAYLAND_DISPLAY"):
+        from core.hyprland import Hyprland
+        return Hyprland()
     return Offline()

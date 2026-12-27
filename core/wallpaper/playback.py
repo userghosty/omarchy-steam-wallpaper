@@ -79,6 +79,8 @@ class Wallpaper(SceneRenderer):
         return found[0]
 
     def restore_target(self, path):
+        if not path or path == "@scene":
+            return path
         # Older versions stored the imported source as the desktop background.
         key = local.reference_id(Path(path))
         if (self.state / "videos" / (key + ".json")).is_file():
@@ -99,6 +101,8 @@ class Wallpaper(SceneRenderer):
         kind = item["kind"]
         if kind not in {"scene", "video"}:
             return ExitCode.UNSUPPORTED
+        if not self.unit:
+            raise RuntimeError("Playback requires a Hyprland session")
         current = self.current()
         previous_id = self.active()
         saved = self.read_playback()
@@ -111,7 +115,7 @@ class Wallpaper(SceneRenderer):
             renderer, assets = self.scene_tools()
             config = self.scene_config()
             self.validate_scene_options(renderer, config)
-            target = self.static_background(current)
+            target = self.desktop.scene_target(self, current)
         else:
             target = prepare_video(item["file"], self.state, personal=bool(local.LOCAL_ID.fullmatch(item_id)))
         self.state.mkdir(parents=True, exist_ok=True)
@@ -121,6 +125,8 @@ class Wallpaper(SceneRenderer):
                 self.start_scene(item["dir"], renderer, assets, config)
             self.set_background(target)
             state = {"id": item_id, "kind": kind, "target": self.current(), "restore": restore}
+            if not state["target"]:
+                raise RuntimeError("Wallpaper stopped before commit")
             if config is not None:
                 state["scene"] = config
             history = [key for key in history_ids(saved) if key != item_id]
