@@ -48,31 +48,37 @@ ShellRoot {
           if (status === Image.Error) Qt.quit()
         }
       }
-      VideoOutput {
-        id: output
+      Loader {
         anchors.fill: parent
-        fillMode: VideoOutput.PreserveAspectCrop
-        Connections {
-          target: output.videoSink
-          function onVideoFrameChanged() {
-            if (surface.ready) return
-            surface.ready = true
-            if (root.paused) player.pause()
+        active: !root.still
+        sourceComponent: Item {
+          VideoOutput {
+            id: output
+            anchors.fill: parent
+            fillMode: VideoOutput.PreserveAspectCrop
+            Connections {
+              target: output.videoSink
+              function onVideoFrameChanged() {
+                if (surface.ready) return
+                surface.ready = true
+                if (root.paused) player.pause()
+              }
+            }
           }
-        }
-      }
-      MediaPlayer {
-        id: player
-        source: root.still ? "" : root.source
-        loops: MediaPlayer.Infinite
-        videoOutput: output
-        Component.onCompleted: if (!root.still) play()
-        onErrorOccurred: Qt.quit()
-      }
-      Connections {
-        target: root
-        function onPausedChanged() {
-          if (!root.still) root.paused ? player.pause() : player.play()
+          MediaPlayer {
+            id: player
+            source: root.source
+            loops: MediaPlayer.Infinite
+            videoOutput: output
+            Component.onCompleted: play()
+            onErrorOccurred: Qt.quit()
+          }
+          Connections {
+            target: root
+            function onPausedChanged() {
+              root.paused ? player.pause() : player.play()
+            }
+          }
         }
       }
     }

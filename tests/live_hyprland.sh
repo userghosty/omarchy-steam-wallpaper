@@ -50,7 +50,49 @@ sleep 0.35
 python3 -c 'from core.hyprland import Hyprland; Hyprland().pause(False)'
 sleep 0.35
 [[ "$paused" != "$(frame)" ]]
+# Exercise the real still service without requiring an external fullscreen app.
+./linux-live-wallpaper scene-options '{"fullscreen":"game"}'
+LWM_DESKTOP=hyprland python3 - <<'PYTHON'
+import subprocess
+import time
+
+from core.wallpaper.fullscreen import sync
+from core.wallpaper.playback import Wallpaper
+
+def capture():
+    return subprocess.check_output(["grim", "-o", "LWMAUDIT", "-t", "ppm", "-"], timeout=4)
+
+player = Wallpaper({})
+video = player.current()
+sync(player, True)
+poster = player.state / "game-frame.png"
+assert poster.is_file() and player.current() == str(poster)
+# The compositor can still be fading in the new layer after service readiness.
+deadline = time.monotonic() + 5
+still = capture()
+while time.monotonic() < deadline:
+    time.sleep(0.35)
+    current = capture()
+    pixels = current.split(b"\n", 3)[-1]
+    if current == still and len(set(pixels[::97])) > 32:
+        break
+    still = current
+else:
+    raise AssertionError("No stable, non-blank Gaming mode poster")
+time.sleep(0.35)
+assert still == capture()
+sync(player, False)
+assert player.current() == video
+time.sleep(1)
+frame = capture()
+for _ in range(3):
+    time.sleep(0.35)
+    current = capture()
+    assert current != frame and current != still
+    frame = current
+PYTHON
 hyprctl output remove LWMAUDIT
+[[ $(./linux-live-wallpaper status) == "$id" ]]
 mv "$work/state/linux-live-wallpaper/playback.json" "$work/interrupted"
 ./linux-live-wallpaper toggle
 if systemctl --user is-active --quiet "$unit"; then exit 1; fi
