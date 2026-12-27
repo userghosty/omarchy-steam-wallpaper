@@ -8,12 +8,12 @@ ShellRoot {
     standalone: true
     online: false
     ownerScreen: Quickshell.screens[0] ?? null
-    Component.onCompleted: openCatalog()
+    Component.onCompleted: start()
   }
 
   IpcHandler {
     target: "manager"
-    function show(): void { controller.openCatalog() }
+    function show(): void { controller.start() }
     function quit(): void { Qt.quit() }
   }
 }

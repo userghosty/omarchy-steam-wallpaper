@@ -25,6 +25,13 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
+    def test_launcher_defaults_to_local_until_a_tab_is_selected(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ, LWM_PYTHON=sys.executable):
+            self.assertEqual(self.setup_command()["tab"], "downloaded")
+            self.setup_command("finish", "personal")
+            self.assertEqual(self.setup_command()["tab"], "personal")
+
     def test_new_install_is_read_only_until_finished(self):
         self.assertTrue(self.setup_command()["firstRun"])
         self.assertFalse(self.state.exists())

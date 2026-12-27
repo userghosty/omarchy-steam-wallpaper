@@ -66,9 +66,11 @@ Window {
     }
   }
   component Caption: Text {
-    color: Commons.Color.popups.text
-    font.family: Commons.Style.font.family
-    font.pixelSize: Commons.Style.font.body
+    readonly property var typeScale: Commons.Style.font
+    readonly property var popupColors: Commons.Color.popups
+    color: popupColors.text
+    font.family: typeScale.family
+    font.pixelSize: typeScale.body
   }
   ColumnLayout {
     anchors.fill: parent

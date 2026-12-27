@@ -1,6 +1,5 @@
 """Read and atomically update wallpaper playback state."""
 
-from core.files import lock_file
 import fcntl
 import json
 import os
@@ -8,6 +7,8 @@ import re
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
+
+from core.files import lock_file
 
 WALLPAPER_ID = re.compile(r"(?:[0-9]{1,20}|local-[a-f0-9]{64})")
 

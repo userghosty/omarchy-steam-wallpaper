@@ -9,6 +9,7 @@ import qs.Ui
 
 Window {
   id: root
+  property bool standalone: false
   required property PluginStrings strings
   required property string script
   required property var diagnostics
@@ -59,14 +60,15 @@ Window {
 
   Process {
     id: lookup
-    command: ["/bin/sh", "-c", 'command -v python >/dev/null 2>&1 || exit 127; exec python "$1" setup', "steam-wallpaper", root.script]
+    command: root.standalone ? [Quickshell.env("LWM_PYTHON"), root.script, "setup"]
+      : ["/bin/sh", "-c", 'command -v python >/dev/null 2>&1 || exit 127; exec python "$1" setup', "steam-wallpaper", root.script]
     stdout: StdioCollector { id: lookupOut }
     onExited: function(code) {
       if (code !== 0) { root.chosen(""); return }
       let data
       try { data = JSON.parse(lookupOut.text) }
       catch (_) { root.chosen(""); return }
-      if (data.firstRun) root.open(true)
+      if (data.firstRun && !root.standalone) root.open(true)
       else {
         root.checked = true
         root.chosen(data.tab)

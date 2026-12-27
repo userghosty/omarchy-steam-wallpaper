@@ -8,9 +8,11 @@ Window {
   id: dialog
   component Label: Text {
     textFormat: Text.PlainText
-    color: Commons.Color.popups.text
-    font.family: Commons.Style.font.family
-    font.pixelSize: Commons.Style.font.body
+    readonly property var typeScale: Commons.Style.font
+    readonly property var popupColors: Commons.Color.popups
+    color: popupColors.text
+    font.family: typeScale.family
+    font.pixelSize: typeScale.body
   }
   required property PluginStrings strings
   property var scene: ({})

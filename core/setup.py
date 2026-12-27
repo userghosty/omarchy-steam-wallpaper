@@ -1,5 +1,7 @@
 """First catalog launch and the user's preferred starting tab."""
 
+import os
+
 from core.wallpaper.state import read_state, save_state
 
 TABS = ("personal", "catalog", "downloaded")
@@ -21,4 +23,5 @@ def setup(state, config, args):
     existing = (config.is_file() or (state / "steam-user").is_file()
                 or any(state.glob("*.json")) or any((state / "videos").glob("local-*.json"))
                 or any((state / "optimized").glob("*.mp4")))
-    return {"firstRun": not existing, "tab": "catalog"}
+    default_tab = "downloaded" if os.getenv("LWM_PYTHON") else "catalog"
+    return {"firstRun": not existing, "tab": default_tab}

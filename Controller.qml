@@ -305,6 +305,7 @@ Item {
 
   Components.SetupWindow {
     id: setup
+    standalone: root.standalone
     script: root.script
     strings: widgetStrings
     diagnostics: root.diagnostics

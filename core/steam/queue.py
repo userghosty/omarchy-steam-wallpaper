@@ -1,10 +1,10 @@
 """Durable Workshop FIFO. Queue edits never wait for the SteamCMD session."""
 
-from core.files import lock_file
 import fcntl
 from contextlib import contextmanager
 
 from core.errors import ExitCode
+from core.files import lock_file
 from core.steam.library import ITEM_ID
 from core.wallpaper.state import read_state, save_state
 

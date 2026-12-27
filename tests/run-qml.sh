@@ -7,7 +7,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/tests"
 cp tests/tst_*.qml "$tmp/tests/"
 ln -s "$PWD/ui" "$tmp/ui"
-for file in BarWidget.qml ui/components/*.qml tests/tst_*.qml; do
+for file in BarWidget.qml Controller.qml shell.qml wallpaper.qml Commons/*.qml Ui/*.qml ui/components/*.qml tests/tst_*.qml; do
   "$qt/qmlformat" "$file" >/dev/null
 done
 ffmpeg -v error -f lavfi -i testsrc2=size=128x72:rate=12:duration=2 \
