@@ -1,0 +1,6 @@
+#!/bin/bash
+phase=1; test -f /qa/restarting && phase=2
+until test -e /qa/ready-$phase; do sleep .3; done
+export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2 HYPRLAND_NO_SD_VARS=1
+timeout 95 Hyprland -c /qa/test.lua >hypr.log 2>&1
+echo "Hyprland exited" >login-failure.log

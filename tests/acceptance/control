@@ -1,0 +1,50 @@
+#!/bin/bash
+# Runs only in the disposable guest. vdb is the empty evidence disk.
+set -eu
+[[ $EUID == 0 && $0 == /qa/control && -b /dev/vdb ]]
+grep -qw 'lwm_qa=1' /proc/cmdline
+modprobe uinput
+chown qa /dev/uinput
+phase=1
+if [[ -f /qa/restarting ]]; then
+    phase=2
+else
+    pacman -U --noconfirm /qa/*.pkg.tar.zst
+fi
+pacman -Qk linux-live-wallpaper
+if [[ -f /qa/omarchy.zst ]]; then
+    tar --zstd -xf /qa/omarchy.zst -C / usr/bin usr/share/omarchy
+    tar --zstd -xf /qa/settings.zst -C / usr/share/omarchy
+    tar --zstd -xf /qa/font.zst -C / usr/share/fonts
+fi
+cd /home/qa
+touch "/qa/ready-$phase"
+for i in {1..100}; do
+    [[ -e done-$phase ]] && break
+    sleep 1
+done
+if [[ ! -e done-$phase ]]; then
+    echo "Probe timeout"
+    tail hypr.log
+    poweroff
+    exit 1
+fi
+journalctl -b --no-pager -p err | tail -6
+if [[ -f /qa/omarchy.zst ]]; then
+    cat result
+    tar cf /dev/vdb -- *.png *.log result
+elif [[ $phase == 1 ]]; then
+    cat result-1
+    touch /qa/restarting
+    systemctl reboot
+    exit
+else
+    cat result-2
+    find .local/state/linux-live-wallpaper -type f -exec sha256sum {} + >state.sha
+    pacman -R --noconfirm linux-live-wallpaper
+    test ! -e /usr/bin/linux-live-wallpaper
+    sha256sum --quiet -c state.sha
+    echo "removal OK"
+    tar cf /dev/vdb -- *.png *.log result-* state.sha
+fi
+poweroff
