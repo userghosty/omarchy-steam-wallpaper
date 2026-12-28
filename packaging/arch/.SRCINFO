@@ -1,6 +1,6 @@
 pkgbase = linux-live-wallpaper
 	pkgdesc = Standalone Workshop catalog and live wallpapers for Hyprland
-	pkgver = 2.0.0.r161.gf308e68
+	pkgver = 3.0.0beta1
 	pkgrel = 1
 	url = https://github.com/userghosty/omarchy-steam-wallpaper
 	arch = any
@@ -22,6 +22,6 @@ pkgbase = linux-live-wallpaper
 	optdepends = libnotify: desktop notifications
 	optdepends = inotify-tools: watch background changes on Omarchy
 	source = standalone.tar.gz
-	sha256sums = 7e61e5d13c6da4f19ee85cc6f19f790c3e686f09f968af4d73ffb514eaff9d05
+	sha256sums = a0804f89a928aad4cda3dfe2e8285bc9b649b43192eaf22285fc8449ccbffe4b
 
 pkgname = linux-live-wallpaper
