@@ -1,4 +1,4 @@
-# Owner acceptance for d11d91f
+# Owner acceptance for 06a7d09
 
 Use two disposable guests with separate writable disks, a Wayland login, default XDG paths and private snapshots. Never mount a live home or share a writable Steam library. Run as the guest user. Record PASS, FAIL or BLOCKED per step, display size, GPU, versions and elapsed time. Omit credentials, account names and raw user data.
 
@@ -7,12 +7,12 @@ Use two disposable guests with separate writable disks, a Wayland login, default
 Transfer candidate.tar.gz, v2.tar.gz and SHA256SUMS to ~/qa in each guest. To recreate them in a new directory from the integration repository run
 
     out=$(mktemp -d)
-    git archive --prefix=candidate/ --format=tar.gz d11d91f28b88d40f27eb3e116b5ccb0c4cfe70c7 > "$out/candidate.tar.gz"
+    git archive --prefix=candidate/ --format=tar.gz 06a7d09b5e2fac48c6af12c1d87f6794fd2ab892 > "$out/candidate.tar.gz"
     git archive --prefix=v2/ --format=tar.gz 0d3b2d7ec74ba51c35fa915b9eb7e6127ecec199 > "$out/v2.tar.gz"
     (cd "$out" && sha256sum *.tar.gz > SHA256SUMS)
     echo "$out"
 
-Use source mode. The private PKGBUILD targets f308e68. In each guest stop on any failed prerequisite. Provision missing dependencies separately with owner approval.
+Use source mode. The private PKGBUILD targets 06a7d09. In each guest stop on any failed prerequisite. Provision missing dependencies separately with owner approval.
 
     cd ~/qa
     sha256sum -c SHA256SUMS

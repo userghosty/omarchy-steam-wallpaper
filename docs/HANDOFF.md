@@ -1,43 +1,47 @@
-# Development handoff
+# 3.0.0-beta.1 handoff · unpublished
 
-## Standalone branch
+Branch integration/standalone-v2-main includes audited 8b3ef5b and upstream 4202477. Source 06a7d09b5e2fac48c6af12c1d87f6794fd2ab892 includes the draft changelog and manifest. Later commits pin the package and update instructions only. Stable remains v2.0.0. Python uses 3.0.0b1 and Arch uses 3.0.0beta1-1 for the same prerelease. No tag or public package.
 
-See [standalone setup](STANDALONE.md) and [migration audit](ARCHITECTURE.md). The shared controller now owns the queue.
+## Run in a disposable guest
 
-## Original plugin state
+Follow [owner acceptance](OWNER-ACCEPTANCE.md) for prerequisite checks, archive verification and video generation. From the extracted candidate in a Hyprland login run
 
-Version 1.8.0 includes hover and full-screen previews, local collections, a sequential download queue, a settings window and an optional video cache limit. The queue lives in the widget and resets when the shell restarts. The plugin runs as an Omarchy bar widget and opens a separate Workshop catalog window on right-click. Left-click toggles the selected wallpaper and the previous background.
+    cd ~/qa/candidate
+    ./linux-live-wallpaper --help
+    ./linux-live-wallpaper
+    ./linux-live-wallpaper status --json
+    ./linux-live-wallpaper --quit
 
-Playback now verifies the desktop before reporting success or saving state and rolls back failed switches. It confirms the background link, layers on every active monitor, OWE readiness and render status for videos, native Omarchy theme intro/loop clips for animated theme stills, and the scene service plus renderer layer (`linux-wallpaperengine` or the portable release's `desktop` namespace). `status` performs one lock-protected reconciliation: matching wallpapers recover after a shell restart or temporary outage, while manual external changes are preserved. Scene activation uses a plain copy of a theme still with intro/loop clips in the plugin state directory so native theme intros do not collide with the scene renderer. Playback, missing-Omarchy and missing-source errors map to exit codes 14–16 with English and Russian widget messages.
+Use a second terminal for status and quit. Closing the window keeps the controller resident. Toggle playback off before quitting to release the layer. With the package installed use linux-live-wallpaper without ./ instead. On Omarchy use automatic detection so the panel and catalog share state. Never run old and new resident versions together.
 
-On 2026-12-18 the checkout was verified live with a baseline video: theme still intro/loop toggle, video apply, scene apply/reapply/toggle, manual animated and plain background changes, forced shell unsuspend and `omarchy restart shell` recovery. The baseline link and `playback.json` were restored afterwards. The installed plugin was not replaced. See [TESTING.md](TESTING.md) for the automated and live coverage and remaining live checks.
+## Local artifacts and rebuild
 
-The catalog supports search, downloaded wallpapers, type and age-rating filters, and online genre and resolution filters. Steam supplies the tags and can restrict the results it returns. Local downloads can be filtered by type.
+The build directory on the QA machine is ~/Codex-проекты/wallpaper-beta-qa/integration/beta-06a7d09/. It contains standalone.tar.gz, linux-live-wallpaper-3.0.0beta1-1-any.pkg.tar.zst and transaction logs. Transfer only owner/candidate.tar.gz, owner/v2.tar.gz and owner/SHA256SUMS to ~/qa for source tests. Use the current branch's acceptance instructions rather than older documentation embedded in the fixed source archive.
 
-Downloaded wallpapers can be marked with a star and collected in the Favorites tab. The list is stored in the plugin state directory. Commit `3eaf072` added this feature; it is listed under `1.6.0` in the changelog.
+From the branch checkout, as an unprivileged user with build dependencies already installed, run
 
-Omarchy Marketplace update request [#18263](https://github.com/omacom/omarchy-plugin-marketplace/issues/18263) was open and awaiting manual review when this handoff was updated. It targets commit `e9d4b8b` (the v1.5.0 release preparation), although its title still mentions v1.3.0. Check the issue for its current status before submitting another update. Do not edit the issue or the marketplace page without the project owner's explicit permission.
+    build=$(mktemp -d)
+    cp packaging/arch/PKGBUILD "$build/"
+    git archive --prefix=linux-live-wallpaper/ --format=tar.gz 06a7d09b5e2fac48c6af12c1d87f6794fd2ab892 > "$build/standalone.tar.gz"
+    (cd "$build" && makepkg --printsrcinfo > .SRCINFO && makepkg)
+    cmp "$build/.SRCINFO" packaging/arch/.SRCINFO
 
-## Continue on another computer
+Only in a disposable guest approved for package transactions, with no existing installation or conflicting launcher links, run
 
-Clone the repository into a separate project directory:
+    sudo pacman -U "$build/linux-live-wallpaper-3.0.0beta1-1-any.pkg.tar.zst"
+    pacman -Qk linux-live-wallpaper
+    linux-live-wallpaper --help
+    linux-live-wallpaper
 
-```bash
-mkdir -p ~/Codex-проекты
-git clone https://github.com/userghosty/omarchy-steam-wallpaper.git ~/Codex-проекты/omarchy-steam-wallpaper
-cd ~/Codex-проекты/omarchy-steam-wallpaper
-```
+After exercising playback and toggling it off, run
 
-See the root README for installation, optional SteamCMD and renderer setup, and configurable paths. These tools, Wallpaper Engine assets, downloaded wallpapers, account sessions, and machine-specific settings are external to this repository. Configure or sign in again on the laptop as needed.
+    linux-live-wallpaper --quit
+    sudo pacman -R linux-live-wallpaper
 
-Run the checks in [TESTING.md](TESTING.md). UI and playback checks need a working Omarchy session. The previous manual checks were performed on a desktop PC; a clean installation on the laptop has not yet been verified.
+Verify the launcher is gone and the guest library and profile remain. Restore the snapshot.
 
-The installed plugin on this machine had no user-specific runtime changes: its QML, `core/` and `i18n/` files matched this checkout. Its manifest, README and docs were older. It was not updated during this handoff refresh.
+## Evidence and outstanding gates
 
-## Download progress: current approach and remaining questions
-
-The catalog window shows an estimated percentage while SteamCMD is downloading. The estimate compares the growth of temporary files under the Workshop download directory with the item size reported by the Workshop page; it is hidden when the size is unknown or ambiguous. Automated tests cover progress and error handling without a Steam account.
-
-Do not treat the displayed percentage as exact network progress. Updates, retries, preallocation, multiple libraries, cleanup, and concurrent Steam activity can change how those files grow. A real download on the desktop PC showed values from 28% to 99% and completed successfully; see [TESTING.md](TESTING.md).
-
-Valve's `ISteamUGC::GetItemDownloadInfo` may provide downloaded and total bytes, but it is not established whether a separate process can observe a SteamCMD download through that API. Any new dependency requires the project owner's approval.
+- 304 Python and 17 Qt Quick tests passed. Two-way v2 comparison passed on 23 fixture files from the verified archives. Plugin validation, compilation and desktop validation passed. Standalone qmllint still warns about PanelWindow at wallpaper.qml:29.
+- Private pacman root with copied host package metadata verified 106 entries, zero missing. Offscreen catalog launch, IPC reopen, quit, CLI favorites and scale passed with an absolute short XDG_RUNTIME_DIR. Removal left no files or links under the private /usr and retained state checksums. Clean dependency resolution is unverified.
+- Run [A and B](OWNER-ACCEPTANCE.md) before distribution. Record results for clean Arch, actual Omarchy panel upgrade and rollback, systemd services, licensed downloads and scenes, real fullscreen transitions, monitor changes and extended process/descriptor checks. The software Wayland probe used Sway. Independent profiles sharing one Steam library remain unqualified. See [audit](CONTROLLER-AUDIT.md) and [historical notes](HANDOFF-LEGACY.md).

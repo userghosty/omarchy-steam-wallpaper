@@ -25,7 +25,7 @@
 * The v2 comparison used tag commit 0d3b2d7, 23 fixture files and 15 queries. It checked ordinary reads, writes from the new launcher, reads by v2, interrupted profile save, edits by v2 and recovery by the new launcher. Configuration, media and synthetic metadata remained isolated. No credential migration was attempted.
 * The local package 2.0.0.r161.gf308e68-1 passed makepkg and a private pacman install. All 105 entries were present, including the watcher. CLI favorites and profile reads, offscreen startup, IPC reactivation and exit passed. Removal left no files or links under the test root's /usr. Profile checksums were unchanged. The namespace used copied host package metadata, so a clean dependency closure remains unproven.
 
-## Reproduction
+## Historical reproduction at e2baa57 (see HANDOFF.md for the current package)
 
 Run in a disposable profile with a short, private XDG_RUNTIME_DIR, no host session sockets and a separate checkout of the exact old tag.
 
