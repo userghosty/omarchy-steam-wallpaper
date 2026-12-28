@@ -1,0 +1,39 @@
+["1234567"]
+[{"name": "QA", "ids": ["1234567"]}]
+{"fps": 60, "quality": "half", "configured": true}
+2.0.0
+["1234567"]
+[{"name": "QA", "ids": ["1234567"]}]
+{"fps": 60, "quality": "half", "configured": true}
+{"active": "", "history": []}
+Running as unit: qa-panel.service; invocation ID: a6116ab0a68b4a9e84a667dd2520c9df
+ok
+Enabled and moved kaba4ok.live-wallpaper
+    PID    PPID S COMMAND
+3.0.0-beta.1
+["1234567"]
+[{"name": "QA", "ids": ["1234567"]}]
+{"fps": 60, "quality": "half", "configured": true}
+{"active": "", "history": []}
+Running as unit: qa-panel.service; invocation ID: 46b613e2d0d54e68aa99eeb95c97202a
+ok
+pointer {'x': 1151, 'y': 13}
+pointer {'x': 1151, 'y': 13}
+Usage: linux-live-wallpaper [--quit | COMMAND [ARGS...]]
+Without a command, open the catalog. CLI examples: list, status --json, toggle.
+Desktop: omarchy
+["1234567", "7654321"]
+["1234567", "7654321"]
+1484 /usr/bin/inotifywait -m -r -q -e close_write,create,delete,move --format %w%f /home/qa/.config/omarchy/plugins
+1517 inotifywait -m -q -e create,delete,delete_self,moved_to --format %w|%e|%f /dev /dev/input /run/udev/data
+1637 inotifywait -qm -e moved_to,create --format %f /home/qa/.local/state/omarchy/current
+2205 inotifywait -qm -e moved_to,create --format %f /home/qa/.local/state/omarchy/current
+    PID    PPID S COMMAND
+2.0.0
+["1234567", "7654321"]
+[{"name": "QA", "ids": ["1234567"]}]
+{"fps": 60, "quality": "half", "configured": true}
+{"active": "", "history": []}
+Running as unit: qa-panel.service; invocation ID: a7910dc3c16b423fbedbe679f2d3601e
+ok
+    PID    PPID S COMMAND

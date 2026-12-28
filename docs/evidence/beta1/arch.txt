@@ -1,0 +1,59 @@
+["Virtual-1",1280,720]
+Desktop: hyprland
+pointer {'x': 880, 'y': 69}
+ipc-reopen=0
+/qa/probe: line 26:   372 Killed                     $app > catalog.log 2>&1
+["local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b"]
+apply=0
+{"active": "local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b", "history": ["local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b"]}
+  linux-live-wallpaper-media-52532264b7702787.service loaded active running [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml
+{"fullscreen": "game", "battery": "continue", "post": "default", "shadows": "default", "volumetrics": "default", "msaa": "default"}
+pointer {'x': 1205, 'y': 71}
+["fullprobe",2]
+[{"name": "Test", "ids": ["local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b"]}]
+[{"name": "Test", "ids": ["local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b", "local-b1f2170e8b521124e5ecb9ef99542b8370dc93e73683439c0f56b3a08282447e"]}]
+{"name": "Test", "mode": "ordered", "minutes": 1, "start": true}
+{"name": "Test", "mode": "ordered", "minutes": 1, "start": false, "lastRotation": 1798488353.3490028}
+{"active": "local-b1f2170e8b521124e5ecb9ef99542b8370dc93e73683439c0f56b3a08282447e", "history": ["local-b1f2170e8b521124e5ecb9ef99542b8370dc93e73683439c0f56b3a08282447e", "local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b"]}
+{}
+{"entries": {"20:05": {"kind": "wallpaper", "target": "local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b"}}}
+{"entries": {"20:05": {"kind": "wallpaper", "target": "local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b"}}, "enabled": true}
+{"entries": {"20:05": {"kind": "wallpaper", "target": "local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b"}}, "enabled": true, "last": "2026-12-28T20:05"}
+{"active": "local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b", "history": ["local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b", "local-b1f2170e8b521124e5ecb9ef99542b8370dc93e73683439c0f56b3a08282447e"]}
+{"entries": {"20:05": {"kind": "wallpaper", "target": "local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b"}}, "enabled": false, "last": "2026-12-28T20:05"}
+{"active": "", "history": ["local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b", "local-b1f2170e8b521124e5ecb9ef99542b8370dc93e73683439c0f56b3a08282447e"]}
+renderer-restart=0
+["Virtual-1",1280,720]
+["QA2",1280,720]
+Dec 28 20:05:55 archlinux systemd[304]: linux-live-wallpaper-media-52532264b7702787.service: Sent signal SIGKILL to main process 941 (qs) on client request.
+Dec 28 20:05:55 archlinux systemd[304]: linux-live-wallpaper-media-52532264b7702787.service: Killed unit cgroup '/user.slice/user-1000.slice/user@1000.service/app.slice/linux-
+Dec 28 20:05:55 archlinux systemd[304]: linux-live-wallpaper-media-52532264b7702787.service: Failed with result 'signal'.
+["Virtual-1",1280,720]
+Usage: linux-live-wallpaper [--quit | COMMAND [ARGS...]]
+Without a command, open the catalog. CLI examples: list, status --json, toggle.
+Desktop: hyprland
+110
+["local-3a68c7eecba3ac5583a432762ca29ad42f87c9a2665ffbcaab7ec033c40eab9b"]
+106 total files, 0 missing files
+reboot: Restarting system
+106 total files, 0 missing files
+removal OK
+Dec 28 20:05:33 archlinux systemd[304]: Started [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:37 archlinux systemd[304]: Stopped [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:37 archlinux systemd[304]: Started [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:40 archlinux systemd[304]: Stopped [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:40 archlinux systemd[304]: Started [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:47 archlinux systemd[304]: Stopped [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:47 archlinux systemd[304]: Started [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:50 archlinux systemd[304]: Stopped [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:50 archlinux systemd[304]: Started [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:53 archlinux systemd[304]: Stopped [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:53 archlinux systemd[304]: Started [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:54 archlinux systemd[304]: Stopped [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:55 archlinux systemd[304]: Started [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:05:56 archlinux systemd[304]: Started [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+Dec 28 20:06:00 archlinux systemd[304]: Stopped [systemd-run] /usr/bin/qs -p /usr/lib/linux-live-wallpaper/wallpaper.qml.
+motion 238186 changed pixels
+resumed 263073 changed pixels
+poster 0 changed pixels
+Guest assertions passed

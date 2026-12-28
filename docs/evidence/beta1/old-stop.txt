@@ -1,0 +1,7 @@
+    603       1 S /usr/bin/inotifywait -m -r -q -e close_write,create,delete,move --format %w%f /home/qa/.config/omarchy/plugins
+   1021       1 S /usr/bin/inotifywait -qm -e moved_to,create --format %f /home/qa/.local/state/omarchy/current
+   1021       1 S /usr/bin/inotifywait -qm -e moved_to,create --format %f /home/qa/.local/state/omarchy/current
+   1516       1 S /usr/bin/inotifywait -m -r -q -e close_write,create,delete,move --format %w%f /home/qa/.config/omarchy/plugins
+   1021       1 S /usr/bin/inotifywait -qm -e moved_to,create --format %f /home/qa/.local/state/omarchy/current
+   2485       1 S /usr/bin/inotifywait -m -r -q -e close_write,create,delete,move --format %w%f /home/qa/.config/omarchy/plugins
+   2666       1 S /usr/bin/inotifywait -qm -e moved_to,create --format %f /home/qa/.local/state/omarchy/current
