@@ -12,6 +12,8 @@ https://github.com/user-attachments/assets/9eeb9e22-c62f-4191-a70e-7ea2d26ed87e
 
 [Маркетплейс](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Релизы](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [История версий](CHANGELOG.md)
 
+**Версия в разработке:** 3.0.0-beta.1 (не опубликована). [Инструкция](docs/HANDOFF.md).
+
 **Стабильный релиз:** v2.0.0. Раздельные обои на мониторах остаются экспериментальной функцией и поддерживают сцены и видео Workshop. Результаты проверок и оставшиеся ограничения описаны в [TESTING.md](docs/TESTING.md).
 
 ![Каталог Steam Workshop Wallpaper](docs/images/catalog.png)

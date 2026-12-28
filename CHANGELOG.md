@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0-beta.1 (unreleased draft)
+
+- Run the catalog on Hyprland without Omarchy or keep the existing Omarchy bar widget and profile.
+- Import local videos, reopen the resident catalog and resume persistent download queues.
+- Save interface scale from 80% to 125% and retain individual FPS and quality overrides from v2.
+- Coordinate playlist rotation, scheduled actions and renderer ownership across controllers.
+- Recover interrupted profile saves and Gaming Mode transitions and stop orphaned background watchers.
+- Keep multi-monitor layouts experimental. Live upgrade and licensed Workshop checks remain pending. See [handoff](docs/HANDOFF.md).
+
 ## 2.0.0
 
 - Recheck fullscreen mode, theme generation and manual background changes before applying prepared automatic wallpapers.

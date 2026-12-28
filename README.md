@@ -11,6 +11,8 @@ https://github.com/user-attachments/assets/9eeb9e22-c62f-4191-a70e-7ea2d26ed87e
 [Download the trailer in Full HD](https://github.com/userghosty/omarchy-steam-wallpaper/releases/download/v2.0.0/Flow-Rice-Polished.mp4)
 [Marketplace](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Releases](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [Changelog](CHANGELOG.md)
 
+**Development snapshot:** 3.0.0-beta.1 (unreleased). See [handoff](docs/HANDOFF.md).
+
 **Stable release:** v2.0.0. Multi-monitor layouts remain experimental and currently support Workshop scenes and videos. See [testing notes](docs/TESTING.md) for verified scenarios and remaining hardware and clean-OS coverage.
 
 ![Steam Workshop Wallpaper catalog](docs/images/catalog.png)
