@@ -6,6 +6,9 @@ English | [Русский](README.ru.md)
 
 Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.
 
+https://github.com/user-attachments/assets/9eeb9e22-c62f-4191-a70e-7ea2d26ed87e
+
+[Download the trailer in Full HD](https://github.com/userghosty/omarchy-steam-wallpaper/releases/download/v2.0.0/Flow-Rice-Polished.mp4)
 [Marketplace](https://plugins.omarchy.org/plugin.html?id=kaba4ok.live-wallpaper) · [Releases](https://github.com/userghosty/omarchy-steam-wallpaper/releases) · [Changelog](CHANGELOG.md)
 
 **Stable release:** v2.0.0. Multi-monitor layouts remain experimental and currently support Workshop scenes and videos. See [testing notes](docs/TESTING.md) for verified scenarios and remaining hardware and clean-OS coverage.
@@ -82,6 +85,8 @@ The wizard checks a pinned SHA-256 digest before extraction. A changed archive r
 This version uses its own playback and SteamCMD account state; it does not automatically import settings or the last selection from older custom versions. After upgrading, choose a wallpaper from **Downloaded** before using the left-click toggle, and sign in to SteamCMD again if prompted. Downloaded Workshop files remain in their Steam library. Hard-coded renderer paths may need to be configured again. Custom mappings from a Workshop item to a separate local video are not supported by this version.
 
 ## Use
+
+Choose **Settings → General → Interface scale** (80–125%) and save. Select 100% to reset. The catalog limits zoom on smaller screens to keep controls in view. Wallpaper size and the Omarchy bar are unaffected.
 
 When you first open the catalog, **Get started** offers three starting tabs. Local videos open **My wallpapers**, Workshop opens **Catalog**, and installed scenes open **Downloaded**. The wizard checks dependencies without installing packages or signing in to Steam.
 

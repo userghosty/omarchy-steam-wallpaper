@@ -434,7 +434,11 @@ Item {
       previewProc.command = [root.python, root.script, "preview-mode", mode]
       previewProc.running = true
     }
-    settingsBusy: scrollProc.running || languageProc.running || previewProc.running || !root.profileSnapshot || settingsReadProc.running || settingsSaveProc.running
+    onScaleRequested: percent => {
+      scaleProc.command = [root.python, root.script, "ui-scale", percent]
+      scaleProc.running = true
+    }
+    settingsBusy: scaleProc.running || scrollProc.running || languageProc.running || previewProc.running || !root.profileSnapshot || settingsReadProc.running || settingsSaveProc.running
     sceneOptions: root.sceneOptions
     profileBefore: root.profileBefore
     renderConfigured: root.renderConfigured
@@ -613,6 +617,19 @@ Item {
       if (code !== 0) { root.applyMessage = "configError"; return }
       try { const data = JSON.parse(scrollOut.text); root.mouseScroll = data.mouse; root.touchpadScroll = data.touchpad }
       catch (_) { root.applyMessage = "configError" }
+    }
+  }
+
+  Process {
+    id: scaleProc
+    running: true
+    command: [root.python, root.script, "ui-scale"]
+    stdout: StdioCollector { id: scaleOut }
+    onExited: function(code) {
+      const percent = scaleOut.text.trim()
+      if (code === 0 && ["80", "90", "100", "110", "125"].includes(percent))
+        widgetStrings.scalePercent = percent
+      else root.applyMessage = "configError"
     }
   }
 

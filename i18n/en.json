@@ -179,6 +179,7 @@
   "scrollSettings": "Catalog scrolling",
   "scrollMouse": "Mouse",
   "scrollTouchpad": "Touchpad",
+  "uiScale": "Interface scale",
   "previewMode": "Thumbnail animation",
   "preview_always": "Always",
   "preview_hover": "On hover",

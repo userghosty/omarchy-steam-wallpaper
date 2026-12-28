@@ -37,6 +37,8 @@ Window {
   }
   Shortcut { sequence: "Escape"; onActivated: viewer.hide() }
   Button {
+    scale: viewer.strings.uiScale
+    transformOrigin: Item.TopRight
     anchors.top: parent.top
     anchors.right: parent.right
     anchors.margins: Commons.Style.space(16)
