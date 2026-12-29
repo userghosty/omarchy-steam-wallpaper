@@ -1,7 +1,7 @@
-# Private snapshot 06a7d09. See docs/HANDOFF.md.
+# Source snapshot 72c94f6b6ceba01d27593c25ca721d5a62b3f0e0. See docs/RELEASE-3.0.0-beta.1.md.
 pkgname=linux-live-wallpaper
 pkgver=3.0.0beta1
-pkgrel=1
+pkgrel=2
 pkgdesc='Standalone Workshop catalog and live wallpapers for Hyprland'
 arch=('any')
 url='https://github.com/userghosty/omarchy-steam-wallpaper'
@@ -15,7 +15,7 @@ optdepends=('steamcmd: Workshop downloads'
             'inotify-tools: watch background changes on Omarchy')
 checkdepends=('desktop-file-utils')
 source=('standalone.tar.gz')
-sha256sums=('a0804f89a928aad4cda3dfe2e8285bc9b649b43192eaf22285fc8449ccbffe4b')
+sha256sums=('06302efeef1d86e93dd532c8d915a1474824308587e6d45db5e0cd6964cf8945')
 
 check() {
     cd "$srcdir/$pkgname"
