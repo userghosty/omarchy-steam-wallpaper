@@ -1,7 +1,8 @@
 # Changelog
 
-## 3.0.0-beta.1 (unreleased draft)
+## 3.0.0-beta.1 (unreleased)
 
+- Delete managed Workshop downloads and related video conversions from the context menu. Keep favorites and skip missing playlist and schedule entries.
 - Run the catalog on Hyprland without Omarchy or keep the existing Omarchy bar widget and profile.
 - Import local videos, reopen the resident catalog and resume persistent download queues.
 - Save interface scale from 80% to 125% and retain individual FPS and quality overrides from v2.

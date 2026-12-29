@@ -1,7 +1,7 @@
 [project]
 name = "omarchy-steam-wallpaper"
 version = "3.0.0b1"
-description = "Steam Workshop wallpaper widget for Omarchy"
+description = "Workshop wallpaper manager for Omarchy and standalone Hyprland"
 requires-python = ">=3.9"
 license = {text = "MIT"}
 

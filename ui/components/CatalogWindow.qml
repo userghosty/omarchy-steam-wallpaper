@@ -12,6 +12,50 @@ FloatingWindow {
   id: root
   property bool standalone: false
   signal toggleRequested()
+  signal removalRequested(string key, string token)
+  property bool removalBusy: false
+  property var removalInfo: null
+  property string removalKey: ""
+
+  function showRemoval(key, info) {
+    removalKey = key
+    removalInfo = info
+    removalDialog.open()
+  }
+
+  Controls.Dialog {
+    id: removalDialog
+    anchors.centerIn: parent
+    modal: true
+    width: Math.min(420, root.width - 24)
+    title: root.translations.t("removeWorkshop")
+    contentItem: ColumnLayout {
+      Controls.Label {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        text: root.removalInfo ? root.translations.t("removeWorkshopConfirm")
+          .arg(root.removalInfo.title).arg(Number(root.removalInfo.bytes).toLocaleString(Qt.locale(), "f", 0))
+          : root.translations.t("removeWorkshopFailed")
+      }
+      RowLayout {
+        Layout.alignment: Qt.AlignRight
+        Controls.Button {
+          text: root.translations.t("cancel")
+          onClicked: removalDialog.close()
+        }
+        Controls.Button {
+          visible: !!root.removalInfo
+          enabled: !root.removalBusy && !root.downloading && !root.applying && !root.videoBusy
+          text: root.translations.t("deleteCollection")
+          onClicked: {
+            removalDialog.close()
+            root.removalRequested(root.removalKey, root.removalInfo.token)
+          }
+        }
+      }
+    }
+  }
   title: "Steam Workshop Wallpaper"
   color: Commons.Color.background
   property bool monitorLayoutActive: false
@@ -691,6 +735,20 @@ FloatingWindow {
 
           delegate: Rectangle {
             id: card
+            TapHandler {
+              acceptedButtons: Qt.RightButton
+              enabled: card.local && !card.modelData.personal && /^[0-9]+$/.test(card.itemId)
+              onTapped: removalMenu.popup()
+            }
+            Controls.Menu {
+              id: removalMenu
+              Controls.MenuItem {
+                text: "🗑  " + root.translations.t("removeWorkshop")
+                enabled: !root.removalBusy && !root.downloading && !root.applying && !root.videoBusy
+                  && !root.queuedIds.includes(card.itemId)
+                onTriggered: root.removalRequested(card.itemId, "")
+              }
+            }
             required property var modelData
             readonly property string itemId: modelData.workshopId
             readonly property bool local: !modelData.remote || !!modelData.downloaded

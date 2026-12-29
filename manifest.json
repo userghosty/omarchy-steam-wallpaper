@@ -4,7 +4,7 @@
   "name": "Steam Workshop Wallpaper",
   "version": "3.0.0-beta.1",
   "author": "kaba4ok",
-  "description": "Preview and download Steam Workshop wallpapers, play local videos and organize collections from the Omarchy bar.",
+  "description": "Preview, download and remove managed Steam Workshop wallpapers, play local videos and organize collections from the Omarchy bar.",
   "kinds": [
     "bar-widget"
   ],

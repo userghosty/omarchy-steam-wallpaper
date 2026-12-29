@@ -164,6 +164,10 @@ def video_settings(state):
     return {"fps": settings.get("fps", 30), "quality": settings.get("quality", "full")}
 
 
+def cache_key(signature):
+    return hashlib.sha256(json.dumps(signature).encode()).hexdigest()
+
+
 def prepare_video(source, state, *, personal=False, settings=None):
     if settings is None:
         settings = video_settings(state)
@@ -179,7 +183,7 @@ def prepare_video(source, state, *, personal=False, settings=None):
     signature = [str(source), info.st_size, info.st_mtime_ns, fps, quality]
     if personal:
         signature.extend(["local-only", info.st_ctime_ns, info.st_ino, passthrough])
-    key = hashlib.sha256(json.dumps(signature).encode()).hexdigest()
+    key = cache_key(signature)
     cache = cache_dir(state)
     cache.mkdir(parents=True, exist_ok=True)
     suffix = ".mkv" if passthrough else ".mp4"

@@ -1,4 +1,7 @@
 {
+  "removeWorkshop": "Delete download",
+  "removeWorkshopConfirm": "Delete “%1” (%2 bytes) and its cached video copies? Active layouts will stop. Favorites are kept.",
+  "removeWorkshopFailed": "Could not delete this download. Check for active downloads, imported files or an external Steam library.",
   "togglePlayback": "Toggle playback",
   "monitorLayout": "Monitors",
   "monitorLayoutHint": "Choose downloaded Workshop wallpapers for each display. Other displays use the first selected wallpaper. Global rendering options apply.",

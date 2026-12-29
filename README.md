@@ -2,6 +2,8 @@
 
 English | [Русский](README.ru.md)
 
+**3.0.0-beta.1** · Right-click a downloaded Workshop wallpaper to delete its managed files and cached video copies. Favorites survive. [Installation, limits and recovery](docs/RELEASE-3.0.0-beta.1.md).
+
 **Standalone preview** · Run `./linux-live-wallpaper` from this branch to open the catalog without the Omarchy bar. See [installation and test limits](docs/STANDALONE.md).
 
 Browse, download, and apply Wallpaper Engine wallpapers from your Omarchy bar.

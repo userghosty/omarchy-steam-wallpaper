@@ -380,6 +380,12 @@ Item {
 
   Components.CatalogWindow {
     id: catalog
+    removalBusy: removalProc.running
+    onRemovalRequested: (key, token) => {
+      if (removalProc.running) return
+      removalProc.command = [root.python, root.script, "remove-workshop", key].concat(token ? [token] : [])
+      removalProc.running = true
+    }
     title: root.standalone ? "Linux Live Wallpaper Manager" : "Steam Workshop Wallpaper"
     standalone: root.standalone
     onToggleRequested: root.run("toggle", "")
@@ -804,6 +810,20 @@ Item {
     id: listRefreshTimer
     interval: 50
     onTriggered: root.refreshLibrary()
+  }
+
+  Process {
+    id: removalProc
+    stdout: StdioCollector { id: removalOut }
+    onExited: function(code) {
+      if (command.length === 5) {
+        root.refreshLibrary()
+        videoStorage.refreshCache()
+        statusProc.running = true
+      }
+      if (code) catalog.showRemoval("", null)
+      else if (command.length === 4) catalog.showRemoval(command[3], JSON.parse(removalOut.text))
+    }
   }
 
   Process {

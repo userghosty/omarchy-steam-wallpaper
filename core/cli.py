@@ -332,6 +332,10 @@ def dispatch(action):
         except FileNotFoundError:
             pass
         return ExitCode.SUCCESS
+    if action == "remove-workshop" and len(sys.argv) in (3, 4):
+        from core.steam.removal import remove
+        print(json.dumps(remove(backend.Wallpaper(load_settings(config)), *sys.argv[2:])))
+        return ExitCode.SUCCESS
     if action == "download-queue":
         from core.steam.queue import update
         print(json.dumps(update(state, sys.argv[2:])))

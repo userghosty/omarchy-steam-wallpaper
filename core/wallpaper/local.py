@@ -145,12 +145,16 @@ def remove_video(state, key):
             favorites = read_favorites(path)
             if key in favorites:
                 save_state(path, [item for item in favorites if item != key])
-        history = playback.get("history", [])
-        if playback.get("id") == key or key in history:
-            if playback.get("id") == key:
-                playback = {}
-            playback["history"] = [item for item in history if item != key]
-            save_state(state / "playback.json", playback)
+        forget_playback(state, playback, key)
         reference.unlink()
         (folder / (key + ".jpg")).unlink(missing_ok=True)
         (folder / (key + ".mp4")).unlink(missing_ok=True)
+
+
+def forget_playback(state, playback, key):
+    history = playback.get("history", [])
+    if playback.get("id") == key or key in history:
+        if playback.get("id") == key:
+            playback = {}
+        playback["history"] = [item for item in history if item != key]
+        save_state(state / "playback.json", playback)

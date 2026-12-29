@@ -17,20 +17,21 @@ VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".mov", ".m4v"}
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 
 
-def steam_apps(settings):
+def steam_apps(settings, *, shared_only=False):
     home = Path.home()
     data = Path(os.environ.get("XDG_DATA_HOME", home / ".local/share"))
     roots = [
         data / "Steam", home / ".steam/steam", home / ".steam/root",
         home / ".var/app/com.valvesoftware.Steam/.local/share/Steam",
         home / "snap/steam/common/.local/share/Steam", home / "Steam",
-        state_dir(), portable_tool("steamcmd").parent,
     ]
+    if not shared_only:
+        roots.extend((state_dir(), portable_tool("steamcmd").parent))
     extra = settings.get("steam_roots", [])
     if isinstance(extra, list):
         roots.extend(Path(root) for root in extra if isinstance(root, str))
     steamcmd = settings.get("steamcmd")
-    if isinstance(steamcmd, str):
+    if not shared_only and isinstance(steamcmd, str):
         try:
             steamcmd_path = Path(steamcmd).expanduser()
             if steamcmd_path.is_absolute():
